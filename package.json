@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "rspeedy dev",
     "build": "rspeedy build",
-    "build:release": "node -e \"const cp = require('node:child_process'); const r = cp.spawnSync(process.execPath, ['./node_modules/@lynx-js/rspeedy/bin/rspeedy.js', 'build'], { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production', PUBLIC_API_URL: process.env.PUBLIC_API_URL || 'https://api.mini-games.codeandcafe.com' } }); process.exit(r.status ?? 1);\"",
+    "build:release": "node -e \"const cp = require('node:child_process'); const r = cp.spawnSync(process.execPath, ['./node_modules/@lynx-js/rspeedy/bin/rspeedy.js', 'build'], { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production', PUBLIC_API_URL: process.env.PUBLIC_API_URL || 'https://api-mini-games.codeandcafe.com' } }); process.exit(r.status ?? 1);\"",
     "build:all": "npm run build",
     "build:web-preview": "npm run build && rsbuild build --config rsbuild.web-preview.config.ts",
     "build:android-web": "rsbuild build --config rsbuild.android-web.config.ts",

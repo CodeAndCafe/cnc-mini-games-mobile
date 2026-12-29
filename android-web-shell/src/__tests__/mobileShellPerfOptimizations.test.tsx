@@ -254,7 +254,7 @@ describe('Mobile web-shell performance optimizations', () => {
 
   it('returns parsed object from readPreloadedPostListCache without redundant JSON.stringify', () => {
     const savedAt = Date.now() - 5_000;
-    const apiBase = 'https://api.mini-games.codeandcafe.com';
+    const apiBase = 'https://api-mini-games.codeandcafe.com';
     const expectedKeyProbe = (() => {
       let h = 0x811c9dc5;
       for (let i = 0; i < apiBase.length; i += 1) {

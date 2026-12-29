@@ -40,7 +40,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
-    setApiBaseUrl('https://api.mini-games.codeandcafe.com');
+    setApiBaseUrl('https://api-mini-games.codeandcafe.com');
     setAuthToken(null);
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   });
@@ -370,7 +370,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     ekView.unmount();
   });
 
-  it('launches Rauthy OIDC SSO from ProfileScreen to api.mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {
+  it('launches Rauthy OIDC SSO from ProfileScreen to api-mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {
     const bridgeCalls: Array<{ name: string; data: Record<string, unknown> }> = [];
 
     (globalThis as unknown as Record<string, unknown>).NativeModules = {
@@ -426,7 +426,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
         bridgeCalls.some(
           (c) =>
             c.name === 'auth.openSso' &&
-            c.data.url === 'https://api.mini-games.codeandcafe.com/auth/rauthy',
+            c.data.url === 'https://api-mini-games.codeandcafe.com/auth/rauthy',
         ),
       ).toBe(true);
     });
@@ -563,7 +563,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
 
     const loginReq = requests.find((r) => r.method === 'POST' && r.url.endsWith('/api/users/login'));
     expect(loginReq).toBeDefined();
-    expect(loginReq?.url).toBe('https://api.mini-games.codeandcafe.com/api/users/login');
+    expect(loginReq?.url).toBe('https://api-mini-games.codeandcafe.com/api/users/login');
     expect(JSON.parse(loginReq?.body ?? '{}')).toEqual({
       username: 'hieublog',
       password: 'BlogPass123!',

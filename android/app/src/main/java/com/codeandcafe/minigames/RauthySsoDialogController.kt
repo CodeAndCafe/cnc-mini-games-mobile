@@ -236,7 +236,7 @@ internal class RauthySsoDialogController(
     ).toInt()
 
     companion object {
-        private val ALLOWED_SSO_HOSTS = setOf("api.mini-games.codeandcafe.com", "api.codeandcafe.com")
+        private val ALLOWED_SSO_HOSTS = setOf("api-mini-games.codeandcafe.com", "api.codeandcafe.com")
         private val ALLOWED_CALLBACK_HOSTS = setOf("mini-games.codeandcafe.com", "codeandcafe.com")
         private const val SSO_CALLBACK_PATH = "/auth/sso-callback"
 

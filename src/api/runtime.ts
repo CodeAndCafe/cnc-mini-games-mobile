@@ -1,7 +1,7 @@
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 export type EventSourceCtor = new (url: string) => EventSource;
 
-export const DEFAULT_PRODUCTION_API_URL = 'https://api.mini-games.codeandcafe.com';
+export const DEFAULT_PRODUCTION_API_URL = 'https://api-mini-games.codeandcafe.com';
 
 export const API_ENDPOINTS = {
   HEALTH: '/health',

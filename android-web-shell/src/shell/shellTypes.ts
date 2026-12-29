@@ -109,7 +109,7 @@ declare global {
 
 declare const __CNC_BUNDLE_URL__: string | undefined;
 
-export const DEFAULT_API_BASE_URL = 'https://api.mini-games.codeandcafe.com';
+export const DEFAULT_API_BASE_URL = 'https://api-mini-games.codeandcafe.com';
 export const MOBILE_PREFIX = '/_mobile/';
 export const BUNDLE_URL =
   typeof __CNC_BUNDLE_URL__ === 'string' && __CNC_BUNDLE_URL__.length > 0

@@ -105,7 +105,7 @@ class MiniGamesAndroidShellTest {
         assertTrue(
             RauthySsoDialogController.isTrustedSsoComponents(
                 "https",
-                "api.mini-games.codeandcafe.com",
+                "api-mini-games.codeandcafe.com",
                 "/auth/rauthy",
             ),
         )
@@ -119,7 +119,7 @@ class MiniGamesAndroidShellTest {
         assertFalse(
             RauthySsoDialogController.isTrustedSsoComponents(
                 "http",
-                "api.mini-games.codeandcafe.com",
+                "api-mini-games.codeandcafe.com",
                 "/auth/rauthy",
             ),
         )

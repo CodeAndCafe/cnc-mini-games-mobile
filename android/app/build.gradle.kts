@@ -28,7 +28,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "API_BASE_URL", "\"https://api.mini-games.codeandcafe.com\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://api-mini-games.codeandcafe.com\"")
     }
 
     dependenciesInfo {

@@ -48,5 +48,5 @@ npm run preview:web
 ## Environment Configuration
 
 See `.env.example`, `.env.development`, and `.env.production`:
-- `PUBLIC_API_URL` defaults to `https://api.mini-games.codeandcafe.com` in production and `http://localhost:3001` in local development.
+- `PUBLIC_API_URL` defaults to `https://api-mini-games.codeandcafe.com` in production and `http://localhost:3001` in local development.
 - Configure `scripts/verify-apk.sh` against your built release APK (`com.codeandcafe.minigames`, `CNC Mini Games`, `>= 83` `.webp` assets, zero localhost/secret leaks).

@@ -171,7 +171,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 unzip -q "$APK_PATH" -d "$TMP_DIR"
 
-EXPECTED_API_URL="${EXPECTED_API_URL:-https://api.mini-games.codeandcafe.com}"
+EXPECTED_API_URL="${EXPECTED_API_URL:-https://api-mini-games.codeandcafe.com}"
 WEB_BUNDLE_FILE="$(find "$TMP_DIR/assets/mobile" -maxdepth 3 -type f \( -name 'main.web.bundle' -o -name 'main.*.web.bundle' \) | head -n 1)"
 if [[ -n "$WEB_BUNDLE_FILE" ]] && grep -aFq "$EXPECTED_API_URL" "$WEB_BUNDLE_FILE"; then
   pass "Production API URL ${EXPECTED_API_URL} wired in ${WEB_BUNDLE_FILE#"$TMP_DIR/"}"
@@ -185,10 +185,10 @@ else
   fail "Missing ${EXPECTED_API_URL} in DEX bytecode"
 fi
 
-if grep -aERq "10\.0\.2\.2:3001|localhost:3001|127\.0\.0\.1:3001|games-api\.codeandcafe\.com|account\?v=info" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then
-  fail "Dev/emulator, stale games-api, or legacy SSO portal URL leaked into release APK"
+if grep -aERq "10\.0\.2\.2:3001|localhost:3001|127\.0\.0\.1:3001|games-api\.codeandcafe\.com|api\.mini-games\.codeandcafe\.com|account\?v=info" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then
+  fail "Dev/emulator, stale games-api/api.mini-games, or legacy SSO portal URL leaked into release APK"
 else
-  pass "Zero dev/emulator, stale games-api, or legacy SSO portal URLs in assets or DEX"
+  pass "Zero dev/emulator, stale games-api/api.mini-games, or legacy SSO portal URLs in assets or DEX"
 fi
 
 if grep -aERq --exclude='*.wasm' "[A-Za-z]:\\\\Users\\\\|/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then
