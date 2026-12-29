@@ -525,6 +525,7 @@ export interface GunnyRoomStreamCallbacks {
   ) => void;
   onRematch?: (payload: GunnyRematchPayload) => void;
   onWaitingRoom?: (snapshot: GunnyRoomSnapshot) => void;
+  onRoomClosed?: (reason?: string) => void;
 }
 
 export function subscribeGunnyRoomStream(
@@ -607,12 +608,33 @@ export function subscribeGunnyRoomStream(
     }
   };
 
+  const handleRoomClosed = (evt: MessageEvent) => {
+    if (closed) return;
+    closed = true;
+    let reason: string | undefined;
+    try {
+      const parsed = asRecord(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      if (parsed && typeof parsed.reason === 'string' && parsed.reason.trim()) {
+        reason = parsed.reason.trim();
+      }
+    } catch {
+      // Ignore malformed room_closed packet
+    }
+    try {
+      es?.close();
+    } catch {
+      // Ignore teardown errors
+    }
+    callbacks.onRoomClosed?.(reason);
+  };
+
   try {
     es = new EventSource(url);
     es.addEventListener('connected', handleData);
     es.addEventListener('state_update', handleData);
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
+    es.addEventListener('room_closed', handleRoomClosed);
   } catch {
     es = null;
   }

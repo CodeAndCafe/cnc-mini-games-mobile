@@ -775,6 +775,7 @@ export interface MonopolyRoomStreamCallbacks {
   ) => void;
   onRematch?: (payload: MonopolyRematchPayload) => void;
   onWaitingRoom?: (snapshot: MonopolyRoomSnapshot) => void;
+  onRoomClosed?: (reason?: string) => void;
 }
 
 export function subscribeOnlineRoomStream(
@@ -856,10 +857,22 @@ export function subscribeOnlineRoomStream(
         // Ignore malformed rematch packets
       }
     };
+    const handleRoomClosed = (evt: MessageEvent) => {
+      if (closed) return;
+      closed = true;
+      let reason: string | undefined;
+      try {
+        const p = JSON.parse(String(evt.data ?? '{}')) as { reason?: unknown } | null;
+        if (typeof p?.reason === 'string' && p.reason.trim()) reason = p.reason.trim();
+      } catch { /* ignore */ }
+      try { es?.close(); } catch { /* ignore */ }
+      callbacks.onRoomClosed?.(reason);
+    };
     es.addEventListener('state_update', handleMsg);
     es.addEventListener('resync', handleResync);
     es.addEventListener('connected', handleMsg);
     es.addEventListener('rematch', handleRematch);
+    es.addEventListener('room_closed', handleRoomClosed);
   } catch {
     es = null;
   }

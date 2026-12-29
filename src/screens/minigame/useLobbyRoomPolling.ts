@@ -69,6 +69,8 @@ export function useLobbyRoomController<TRoom extends LobbyRoomBase>({
   leaveRoomRef.current = leaveRoom;
   const onLaunchRef = useRef(onLaunchOnlineRoom);
   onLaunchRef.current = onLaunchOnlineRoom;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const leaveWaitingRoomIfNeeded = useCallback(async (room: TRoom | null) => {
     'background only';
@@ -161,7 +163,19 @@ export function useLobbyRoomController<TRoom extends LobbyRoomBase>({
             onLaunchRef.current(fresh);
           }
         })
-        .catch(() => {});
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          const status =
+            err && typeof err === 'object' && 'status' in err
+              ? Number((err as { status?: unknown }).status)
+              : 0;
+          if (status === 404 || status === 410) {
+            cancelled = true;
+            setActiveRoom(null);
+            activeRoomRef.current = null;
+            onCloseRef.current();
+          }
+        });
     };
 
     const timer = setInterval(pollOnce, pollIntervalMs);

@@ -483,6 +483,7 @@ export function subscribeUnoRoomStream(
   config: UnoOverlayConfig,
   onSnapshot: (snapshot: UnoRoomSnapshot) => void,
   onRematch?: (event: UnoRematchEvent) => void,
+  onRoomClosed?: (reason?: string) => void,
 ): () => void {
   if (!config.roomId || !config.apiBaseUrl || typeof EventSource !== 'function') {
     return () => {};
@@ -540,12 +541,33 @@ export function subscribeUnoRoomStream(
     }
   };
 
+  const handleRoomClosed = (evt: MessageEvent) => {
+    if (closed) return;
+    closed = true;
+    let reason: string | undefined;
+    try {
+      const parsed = asRec(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      if (parsed && typeof parsed.reason === 'string' && parsed.reason.trim()) {
+        reason = parsed.reason.trim();
+      }
+    } catch {
+      // Ignore malformed room_closed packet
+    }
+    try {
+      es?.close();
+    } catch {
+      // Ignore close error
+    }
+    onRoomClosed?.(reason);
+  };
+
   try {
     es = new EventSource(url);
     es.addEventListener('connected', handlePacket);
     es.addEventListener('state_update', handlePacket);
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
+    es.addEventListener('room_closed', handleRoomClosed);
   } catch {
     es = null;
   }
