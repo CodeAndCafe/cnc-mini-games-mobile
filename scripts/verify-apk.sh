@@ -185,10 +185,10 @@ else
   fail "Missing ${EXPECTED_API_URL} in DEX bytecode"
 fi
 
-if grep -aERq "10\.0\.2\.2:3001|localhost:3001|127\.0\.0\.1:3001|games-api\.codeandcafe\.com" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then
-  fail "Dev/emulator or stale games-api URL leaked into release APK"
+if grep -aERq "10\.0\.2\.2:3001|localhost:3001|127\.0\.0\.1:3001|games-api\.codeandcafe\.com|account\?v=info" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then
+  fail "Dev/emulator, stale games-api, or legacy SSO portal URL leaked into release APK"
 else
-  pass "Zero dev/emulator or stale games-api URLs in assets or DEX"
+  pass "Zero dev/emulator, stale games-api, or legacy SSO portal URLs in assets or DEX"
 fi
 
 if grep -aERq --exclude='*.wasm' "[A-Za-z]:\\\\Users\\\\|/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/" "$TMP_DIR/assets/mobile" "$TMP_DIR"/classes*.dex 2>/dev/null; then

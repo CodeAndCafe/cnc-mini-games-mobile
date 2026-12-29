@@ -21,6 +21,8 @@ import {
   useAppearanceSummary,
 } from './AppearanceLanguageSheet';
 import {
+  CNC_BLOG_CREATE_ACCOUNT_URL,
+  CNC_BLOG_FORGOT_PASSWORD_URL,
   RAUTHY_ACCOUNT_PORTAL_URL,
   RESEND_COOLDOWN_SECONDS,
   isEmailNotVerifiedError,
@@ -41,7 +43,7 @@ export function LoginScreen({ initialUsername }: LoginScreenProps = {}) {
   if (__MAIN_THREAD__) return null;
   useSuppressSnowfallOnSurface('auth');
 
-  const { t, locale, auth, navigateAuth, navigateReplace, openExternalUrl } = useApp();
+  const { t, locale, auth, navigateReplace, openExternalUrl } = useApp();
   const appearanceSummary = useAppearanceSummary();
 
   const primaryIconColor = 'var(--color-01)';
@@ -387,7 +389,7 @@ export function LoginScreen({ initialUsername }: LoginScreenProps = {}) {
                   className="auth-text-link-hit"
                   bindtap={() => {
                     'background only';
-                    navigateAuth('forgot-password');
+                    openExternalUrl(CNC_BLOG_FORGOT_PASSWORD_URL);
                   }}
                 >
                   <text className="auth-text-link">{t('pages.login.forgot_password')}</text>
@@ -450,7 +452,7 @@ export function LoginScreen({ initialUsername }: LoginScreenProps = {}) {
                 className="auth-text-link-hit"
                 bindtap={() => {
                   'background only';
-                  navigateAuth('register');
+                  openExternalUrl(CNC_BLOG_CREATE_ACCOUNT_URL);
                 }}
               >
                 <text className="auth-text-link auth-text-link--bold">

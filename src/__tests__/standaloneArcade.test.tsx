@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, fireEvent, render, waitFor } from '@lynx-js/react/testing-library';
+import { act, createEvent, fireEvent, render, waitFor } from '@lynx-js/react/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveStoredGuestToken, setApiBaseUrl, setAuthToken } from '../api/client';
@@ -7,6 +7,7 @@ import { MONOPOLY_RULE_PRESETS } from '../api/minigames';
 import { App } from '../App';
 import { resetNativeStorageForTest } from '../lib/nativeStorage';
 import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
+import { RAUTHY_ACCOUNT_PORTAL_URL } from '../screens/auth/authValidation';
 import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
 import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
 import { RoomLobbySheet } from '../screens/minigame/RoomLobbySheet';
@@ -454,6 +455,114 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     await waitFor(() => {
       expect(fetchUrls.some((u) => u.includes('/auth/logout'))).toBe(true);
       expect(getByText('Đăng nhập bằng CNC SSO')).toBeTruthy();
+    });
+  });
+
+  it('supports cnc-blog username/email + password login (POST /api/users/login) from ProfileScreen -> LoginScreen and uses clean https://sso.codeandcafe.com/ portal URL', async () => {
+    expect(RAUTHY_ACCOUNT_PORTAL_URL).toBe('https://sso.codeandcafe.com/');
+
+    const bridgeCalls: Array<{ name: string; data: Record<string, unknown> }> = [];
+    (globalThis as unknown as Record<string, unknown>).NativeModules = {
+      bridge: {
+        call: vi.fn((name: string, data: Record<string, unknown>, cb?: (res: unknown) => void) => {
+          bridgeCalls.push({ name, data });
+          cb?.({ opened: true, ok: true });
+        }),
+      },
+    };
+
+    const requests: Array<{ method: string; url: string; body?: string }> = [];
+    globalThis.fetch = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      requests.push({
+        method,
+        url,
+        body: typeof init?.body === 'string' ? init.body : undefined,
+      });
+
+      if (url.endsWith('/api/users/login') && method === 'POST') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              token: 'blog-jwt-123',
+              userId: 'blog-user-1',
+              userRole: 'user',
+              username: 'hieublog',
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes('/api/users/profile') && method === 'GET') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'blog-user-1',
+              username: 'hieublog',
+              fullName: 'Hieu Blog Member',
+              email: 'hieu@codeandcafe.com',
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ entries: [], total: 0, myEntry: null, matches: [] }), {
+          status: 200,
+        }),
+      );
+    }) as unknown as typeof fetch;
+
+    const { container, getAllByText, getByText } = render(<App />);
+
+    // Open Account tab -> tap primary Đăng nhập -> opens LoginScreen with username/password + SSO
+    fireEvent.tap(getByText('Tài khoản'));
+    await waitFor(() => {
+      expect(getAllByText('Đăng nhập').length).toBeGreaterThanOrEqual(2);
+    });
+    const signInMatches = getAllByText('Đăng nhập');
+    fireEvent.tap(signInMatches[signInMatches.length - 1]);
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('input').length).toBeGreaterThanOrEqual(2);
+      expect(getByText('Đăng nhập bằng CNC SSO')).toBeTruthy();
+    });
+
+    // Tapping Account Portal opens clean https://sso.codeandcafe.com/
+    fireEvent.tap(getByText('Cổng tài khoản CNC SSO'));
+    expect(
+      bridgeCalls.some(
+        (c) => c.name === 'browser.openUrl' && c.data.url === 'https://sso.codeandcafe.com/',
+      ),
+    ).toBe(true);
+
+    // Fill cnc-blog username & password and submit -> POST /api/users/login
+    const inputs = container.querySelectorAll('input');
+    expect(inputs.length).toBeGreaterThanOrEqual(2);
+    const userEvt = createEvent('bindEvent:input', inputs[0], {});
+    Object.assign(userEvt, { detail: { value: 'hieublog' } });
+    const passEvt = createEvent('bindEvent:input', inputs[1], {});
+    Object.assign(passEvt, { detail: { value: 'BlogPass123!' } });
+    act(() => {
+      inputs[0].dispatchEvent(userEvt);
+      inputs[1].dispatchEvent(passEvt);
+    });
+
+    const loginButtons = getAllByText('Đăng nhập');
+    fireEvent.tap(loginButtons[loginButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(getByText('Hieu Blog Member')).toBeTruthy();
+      expect(getByText('@hieublog')).toBeTruthy();
+    });
+
+    const loginReq = requests.find((r) => r.method === 'POST' && r.url.endsWith('/api/users/login'));
+    expect(loginReq).toBeDefined();
+    expect(loginReq?.url).toBe('https://api.mini-games.codeandcafe.com/api/users/login');
+    expect(JSON.parse(loginReq?.body ?? '{}')).toEqual({
+      username: 'hieublog',
+      password: 'BlogPass123!',
     });
   });
 });

@@ -347,10 +347,22 @@ export function ProfileScreen() {
 
                 <view className="auth-action-stack">
                   <view
+                    className="btn-primary"
+                    accessibility-element={true}
+                    accessibility-label={t('common.signIn')}
+                    accessibility-traits="button"
+                    bindtap={() => {
+                      'background only';
+                      navigateAuth('login');
+                    }}
+                  >
+                    <text className="btn-primary-text">{t('common.signIn')}</text>
+                  </view>
+                  <view
                     className={
                       ssoLoading
-                        ? 'btn-primary auth-sso-btn btn-primary--disabled'
-                        : 'btn-primary auth-sso-btn'
+                        ? 'btn-outline auth-sso-btn btn-primary--disabled'
+                        : 'btn-outline auth-sso-btn'
                     }
                     accessibility-element={true}
                     accessibility-label={t('pages.login.sso_login')}
@@ -363,21 +375,9 @@ export function ProfileScreen() {
                     <view className="auth-sso-badge">
                       <text className="auth-sso-badge-text">ID</text>
                     </view>
-                    <text className="btn-primary-text">
+                    <text className="btn-outline-text">
                       {ssoLoading ? t('pages.login.ssoRedirecting') : t('pages.login.sso_login')}
                     </text>
-                  </view>
-                  <view
-                    className="btn-outline"
-                    accessibility-element={true}
-                    accessibility-label={t('common.signIn')}
-                    accessibility-traits="button"
-                    bindtap={() => {
-                      'background only';
-                      navigateAuth('login');
-                    }}
-                  >
-                    <text className="btn-outline-text">{t('common.signIn')}</text>
                   </view>
                   <view className="auth-portal-row">
                     <view

@@ -82,8 +82,10 @@ export const INITIAL_VISIBLE_POSTS = 4;
 export const USER_ID_COPIED_DURATION_MS = 2000;
 export const RESEND_COOLDOWN_SECONDS = 60;
 export const DEFAULT_ACTIVATION_EXPIRY_HOURS = 24;
-export const RAUTHY_RECOVERY_URL = 'https://sso.codeandcafe.com';
-export const RAUTHY_ACCOUNT_PORTAL_URL = 'https://sso.codeandcafe.com/auth/v1/account?v=info';
+export const RAUTHY_RECOVERY_URL = 'https://sso.codeandcafe.com/';
+export const RAUTHY_ACCOUNT_PORTAL_URL = 'https://sso.codeandcafe.com/';
+export const CNC_BLOG_CREATE_ACCOUNT_URL = 'https://codeandcafe.com/create-account';
+export const CNC_BLOG_FORGOT_PASSWORD_URL = 'https://codeandcafe.com/forgot-password';
 export const WEB_SITE_BASE_URL = 'https://mini-games.codeandcafe.com';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
