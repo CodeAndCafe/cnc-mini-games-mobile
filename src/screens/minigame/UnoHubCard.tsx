@@ -63,9 +63,7 @@ const PARTY_HOUSE_RULES: ReadonlyArray<{ key: UnoPartyRuleFlagKey; labelKey: str
   { key: 'forcePlay', labelKey: 'minigame.uno.ruleForcePlay' },
 ];
 
-function pickText(locale: LanguageCode, vi: string, en: string, ja: string): string {
-  if (locale === 'en') return en;
-  if (locale === 'ja') return ja;
+function pickText(_locale: LanguageCode, vi: string, _en?: string, _ja?: string): string {
   return vi;
 }
 

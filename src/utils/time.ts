@@ -5,8 +5,6 @@ export { resolveMediaUrl };
 
 export type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
 
-const EN_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-
 function pad2(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
@@ -18,7 +16,7 @@ function parseDateSafe(input: string): Date | null {
 
 export function formatPostDate(
   dateStr?: string,
-  locale: LanguageCode = 'vi',
+  _locale: LanguageCode = 'vi',
   compact = false,
 ): string {
   if (!dateStr) {
@@ -32,21 +30,10 @@ export function formatPostDate(
   const year = parsed.getFullYear();
   const month = parsed.getMonth();
   const day = parsed.getDate();
-  const resolvedLocale: LanguageCode =
-    locale === 'en' || locale === 'ja' || locale === 'vi' ? locale : 'vi';
 
-  if (resolvedLocale === 'vi') {
-    return compact
-      ? `${pad2(day)}/${pad2(month + 1)}/${year}`
-      : `${day} tháng ${month + 1}, ${year}`;
-  }
-  if (resolvedLocale === 'ja') {
-    return compact
-      ? `${year}/${pad2(month + 1)}/${pad2(day)}`
-      : `${year}年${month + 1}月${day}日`;
-  }
-  const monthName = EN_SHORT_MONTHS[month] ?? EN_SHORT_MONTHS[0];
-  return compact ? `${day} ${monthName} ${year}` : `${monthName} ${day}, ${year}`;
+  return compact
+    ? `${pad2(day)}/${pad2(month + 1)}/${year}`
+    : `${day} tháng ${month + 1}, ${year}`;
 }
 
 export function formatRelativeTime(
@@ -78,11 +65,7 @@ export function formatRelativeTime(
   if (diffDays < 30) {
     return t('comments.daysAgo', { count: diffDays });
   }
-  if (locale) {
-    return formatPostDate(dateStr, locale, true);
-  }
-  const monthName = EN_SHORT_MONTHS[parsed.getMonth()] ?? EN_SHORT_MONTHS[0];
-  return `${parsed.getDate()} ${monthName} ${parsed.getFullYear()}`;
+  return formatPostDate(dateStr, locale ?? 'vi', true);
 }
 
 export function formatLastSeenLabel(

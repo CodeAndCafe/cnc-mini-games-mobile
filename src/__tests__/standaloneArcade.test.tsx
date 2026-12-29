@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom/vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { act, createEvent, fireEvent, render, waitFor } from '@lynx-js/react/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,11 +9,13 @@ import { MONOPOLY_RULE_PRESETS } from '../api/minigames';
 import { App } from '../App';
 import { resetNativeStorageForTest } from '../lib/nativeStorage';
 import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
+import { AppearanceLanguageSheet } from '../screens/auth/AppearanceLanguageSheet';
 import { RAUTHY_ACCOUNT_PORTAL_URL } from '../screens/auth/authValidation';
 import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
 import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
 import { RoomLobbySheet } from '../screens/minigame/RoomLobbySheet';
 import { UnoLobbySheet } from '../screens/minigame/UnoLobbySheet';
+import { AppProvider } from '../store/AppContext';
 
 function getLynxObj(): Record<string, unknown> {
   const g = globalThis as unknown as { lynx?: Record<string, unknown> };
@@ -564,5 +568,32 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       username: 'hieublog',
       password: 'BlogPass123!',
     });
+  });
+
+  it('enforces Vietnamese-only locale: removes en/ja bundles and hides language picker in AppearanceLanguageSheet while keeping theme controls', () => {
+    const projectRoot = path.resolve(__dirname, '../..');
+    expect(fs.existsSync(path.join(projectRoot, 'src/locales/vi.json'))).toBe(true);
+    expect(fs.existsSync(path.join(projectRoot, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(projectRoot, 'src/locales/ja.json'))).toBe(false);
+
+    const view = render(
+      <AppProvider initialTheme="dark" initialLocale="vi">
+        <AppearanceLanguageSheet open={true} onClose={vi.fn()} />
+      </AppProvider>,
+    );
+
+    // Theme mode controls and palette presets remain intact in Vietnamese
+    expect(view.getByText('Giao diện')).toBeTruthy();
+    expect(view.getByText('Hệ thống')).toBeTruthy();
+    expect(view.getByText('Sáng')).toBeTruthy();
+    expect(view.getByText('Tối')).toBeTruthy();
+
+    // Zero multi-language switcher labels
+    expect(view.queryByText('EN')).toBeNull();
+    expect(view.queryByText('JA')).toBeNull();
+    expect(view.queryByText('Tiếng Anh')).toBeNull();
+    expect(view.queryByText('Tiếng Nhật')).toBeNull();
+    expect(view.queryByText('Ngôn ngữ')).toBeNull();
+    view.unmount();
   });
 });

@@ -283,9 +283,9 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
       expect(bridgeCalls.some((c) => c.name === 'minigame.openMonopoly')).toBe(true);
     });
 
-    // Verify minigame NavIcon resolves hex colors cleanly
+    // Verify minigame NavIcon resolves hex colors cleanly (Vietnamese-only locale)
     const iconView = render(
-      <AppProvider initialTheme="dark" initialLocale="ja">
+      <AppProvider initialTheme="dark" initialLocale="vi">
         <NavIcon name="minigame" size={21} color="var(--color-01)" filled />
         <BottomTabBar />
       </AppProvider>,
@@ -293,7 +293,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     const imgSrc = iconView.container.querySelector('image')?.getAttribute('src') ?? '';
     expect(imgSrc.startsWith('data:image/svg+xml,')).toBe(true);
     expect(decodeURIComponent(imgSrc)).not.toContain('var(--');
-    expect(iconView.getByText('ミニゲーム')).toBeTruthy();
+    expect(iconView.getByText('Mini Game')).toBeTruthy();
     iconView.unmount();
   });
 
@@ -368,13 +368,10 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     }
 
     const viJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8')) as Record<string, Record<string, string>>;
-    const enJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/en.json'), 'utf8')) as Record<string, Record<string, string>>;
-    const jaJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'), 'utf8')) as Record<string, Record<string, string>>;
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
     expect(viJson.tabs.minigame).toBe('Mini Game');
-    expect(enJson.tabs.minigame).toBe('Mini Game');
-    expect(jaJson.tabs.minigame).toBe('ミニゲーム');
-    expect(Object.keys(viJson.minigame).sort()).toEqual(Object.keys(enJson.minigame).sort());
-    expect(Object.keys(jaJson.minigame).sort()).toEqual(Object.keys(enJson.minigame).sort());
+    expect(Object.keys(viJson.minigame).length).toBeGreaterThan(20);
   });
 
   it('enforces Vietnamese Monopoly 40-tile board, 3rd doubles jail, mandatory auction, rent, housing shortage downgrade, CH11 chain draw, 10% mortgage transfer, and anti-fake-bankruptcy', () => {
@@ -756,16 +753,11 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     }
     expect(hitTestTileFromNorm(0.5, 0.5)).toBe(-1);
 
-    // 100% vi/en/ja parity across all UI strings & all 40 tile short labels
+    // Vietnamese-only UI strings & all 40 tile short labels
     const sVi = getMonopolyStrings('vi');
-    const sEn = getMonopolyStrings('en');
-    const sJa = getMonopolyStrings('ja');
-    expect(Object.keys(sVi).sort()).toEqual(Object.keys(sEn).sort());
-    expect(Object.keys(sVi).sort()).toEqual(Object.keys(sJa).sort());
+    expect(Object.keys(sVi).length).toBeGreaterThan(40);
     for (const tile of BOARD_TILES) {
       expect(getTileShortName(tile, 'vi').length).toBeGreaterThan(0);
-      expect(getTileShortName(tile, 'en').length).toBeGreaterThan(0);
-      expect(getTileShortName(tile, 'ja').length).toBeGreaterThan(0);
     }
   });
 

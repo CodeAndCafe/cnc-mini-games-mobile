@@ -485,10 +485,7 @@ export function parseMonopolyLaunchConfig(
     typeof rec.maxPlayers === 'number' && Number.isFinite(rec.maxPlayers)
       ? Math.max(2, Math.min(4, Math.round(rec.maxPlayers)))
       : 4;
-  const locale: LocaleCode =
-    rec.locale === 'en' || rec.locale === 'ja' || rec.locale === 'vi'
-      ? rec.locale
-      : defaults.locale;
+  const locale: LocaleCode = 'vi';
   const theme: ThemeMode =
     rec.theme === 'light' || rec.theme === 'dark' ? rec.theme : defaults.theme;
   const themePreset: ThemePresetId =

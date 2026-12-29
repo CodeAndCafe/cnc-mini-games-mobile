@@ -781,7 +781,7 @@ export function verifyKittensResult(
 // ---------------------------------------------------------------------------
 export function resolveVerifiedBadgeMeta(
   envelope: GameResultEnvelope | null | undefined,
-  locale: LocaleCode,
+  _locale: LocaleCode = 'vi',
 ): VerifiedBadgeMeta | null {
   if (!envelope) return null;
   const shortDigest = envelope.digest.slice(0, 8).toUpperCase();
@@ -789,57 +789,24 @@ export function resolveVerifiedBadgeMeta(
     return {
       tone: 'warning',
       shortDigest,
-      label:
-        locale === 'vi'
-          ? 'Cảnh báo xác thực'
-          : locale === 'ja'
-            ? '検証警告'
-            : 'Verification Warning',
-      detail:
-        locale === 'vi'
-          ? `${envelope.violations.length} lỗi toàn vẹn`
-          : locale === 'ja'
-            ? `整合性警告 (${envelope.violations.length})`
-            : `${envelope.violations.length} integrity check(s) failed`,
+      label: 'Cảnh báo xác thực',
+      detail: `${envelope.violations.length} lỗi toàn vẹn`,
     };
   }
   if (envelope.verificationSource === 'server_verified') {
     return {
       tone: 'server',
       shortDigest,
-      label:
-        locale === 'vi'
-          ? 'Máy chủ đã xác thực'
-          : locale === 'ja'
-            ? 'サーバー検証済み'
-            : 'Server Verified',
+      label: 'Máy chủ đã xác thực',
       detail: envelope.rankedEligible
-        ? locale === 'vi'
-          ? `Xếp hạng ELO · #${shortDigest}`
-          : locale === 'ja'
-            ? `ランク反映 · #${shortDigest}`
-            : `Ranked · #${shortDigest}`
-        : locale === 'vi'
-          ? `Không xếp hạng · #${shortDigest}`
-          : locale === 'ja'
-            ? `アンランク · #${shortDigest}`
-            : `Unranked · #${shortDigest}`,
+        ? `Xếp hạng ELO · #${shortDigest}`
+        : `Không xếp hạng · #${shortDigest}`,
     };
   }
   return {
     tone: 'local',
     shortDigest,
-    label:
-      locale === 'vi'
-        ? 'Đã xác thực cục bộ'
-        : locale === 'ja'
-          ? 'ローカル検証済み'
-          : 'Local Verified',
-    detail:
-      locale === 'vi'
-        ? `Chơi offline · #${shortDigest}`
-        : locale === 'ja'
-          ? `オフライン · #${shortDigest}`
-          : `Offline match · #${shortDigest}`,
+    label: 'Đã xác thực cục bộ',
+    detail: `Chơi offline · #${shortDigest}`,
   };
 }

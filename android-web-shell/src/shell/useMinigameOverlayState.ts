@@ -238,10 +238,7 @@ export function parseUnoOverlayConfig(
     rawAvatar === 'owl'
       ? rawAvatar
       : 'fox';
-  const locale: LocaleCode =
-    rec.locale === 'en' || rec.locale === 'ja' || rec.locale === 'vi'
-      ? rec.locale
-      : defaults.locale;
+  const locale: LocaleCode = 'vi';
   const theme: ThemeMode =
     rec.theme === 'light' || rec.theme === 'dark' ? rec.theme : defaults.theme;
   const themePreset: ThemePresetId =
@@ -338,10 +335,7 @@ export function parseKittensOverlayConfig(
     rawAvatar === 'king'
       ? rawAvatar
       : 'bomber';
-  const locale: LocaleCode =
-    rec.locale === 'en' || rec.locale === 'ja' || rec.locale === 'vi'
-      ? rec.locale
-      : defaults.locale;
+  const locale: LocaleCode = 'vi';
   const theme: ThemeMode =
     rec.theme === 'light' || rec.theme === 'dark' ? rec.theme : defaults.theme;
   const themePreset: ThemePresetId =

@@ -1,4 +1,4 @@
-export type LanguageCode = 'en' | 'vi' | 'ja';
+export type LanguageCode = 'vi';
 
 export type ThemeMode = 'dark' | 'light';
 

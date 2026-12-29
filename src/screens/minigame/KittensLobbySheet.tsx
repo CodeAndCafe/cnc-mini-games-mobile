@@ -46,22 +46,19 @@ export interface KittensLobbySheetProps {
   onClose: () => void;
 }
 
-function getModeName(mode: KittensGameMode, locale: LanguageCode): string {
+function getModeName(mode: KittensGameMode, _locale: LanguageCode): string {
   const m = KITTENS_MODE_OPTIONS.find((item) => item.id === mode);
-  if (!m) return mode;
-  return locale === 'en' ? m.nameEn : locale === 'ja' ? m.nameJa : m.nameVi;
+  return m ? m.nameVi : mode;
 }
 
-function getAvatarName(avatarId: KittensAvatarId, locale: LanguageCode): string {
+function getAvatarName(avatarId: KittensAvatarId, _locale: LanguageCode): string {
   const av = KITTENS_AVATAR_OPTIONS.find((item) => item.id === avatarId);
-  if (!av) return avatarId;
-  return locale === 'en' ? av.nameEn : locale === 'ja' ? av.nameJa : av.nameVi;
+  return av ? av.nameVi : avatarId;
 }
 
-function getThemeName(themeId: KittensTableThemeId, locale: LanguageCode): string {
+function getThemeName(themeId: KittensTableThemeId, _locale: LanguageCode): string {
   const th = KITTENS_TABLE_THEME_OPTIONS.find((item) => item.id === themeId);
-  if (!th) return themeId;
-  return locale === 'en' ? th.nameEn : locale === 'ja' ? th.nameJa : th.nameVi;
+  return th ? th.nameVi : themeId;
 }
 
 export const KittensLobbySheet = memo(function KittensLobbySheet({

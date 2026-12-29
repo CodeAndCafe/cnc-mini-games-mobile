@@ -90,10 +90,8 @@ function rulesMatchPreset(
 
 function getTokenLabel(
   token: (typeof MONOPOLY_TOKEN_OPTIONS)[number],
-  locale: LanguageCode,
+  _locale: LanguageCode,
 ): string {
-  if (locale === 'en') return token.nameEn;
-  if (locale === 'ja') return token.nameJa;
   return token.nameVi;
 }
 

@@ -232,22 +232,18 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     expect(isMinigameSurfacePresent(root)).toBe(true);
     expect(isSnowfallSuppressedSurfacePresent(root)).toBe(true);
 
-    // 100% recursive vi/en/ja locale parity for minigame.gunny.*
+    // Vietnamese-only locale bundle integrity (en.json / ja.json removed)
     const viJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8')) as {
       minigame: { gunny: Record<string, string> };
     };
-    const enJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/en.json'), 'utf8')) as {
-      minigame: { gunny: Record<string, string> };
-    };
-    const jaJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'), 'utf8')) as {
-      minigame: { gunny: Record<string, string> };
-    };
-    expect(Object.keys(viJson.minigame.gunny).sort()).toEqual(Object.keys(enJson.minigame.gunny).sort());
-    expect(Object.keys(jaJson.minigame.gunny).sort()).toEqual(Object.keys(enJson.minigame.gunny).sort());
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
+    expect(Object.keys(viJson.minigame.gunny).length).toBeGreaterThan(20);
 
-    // Overlay strings vi/en/ja parity
-    expect(Object.keys(getGunnyStrings('vi')).sort()).toEqual(Object.keys(getGunnyStrings('en')).sort());
-    expect(Object.keys(getGunnyStrings('ja')).sort()).toEqual(Object.keys(getGunnyStrings('en')).sort());
+    // Overlay strings Vietnamese-only completeness
+    const viStrings = getGunnyStrings('vi');
+    expect(Object.keys(viStrings).length).toBeGreaterThan(20);
+    expect(viStrings.drawTitle).toBe('HÒA KỊCH TÍNH!');
 
     // Verify all 22 Studio-HD .webp assets exist in android-web-shell/public/minigames/gunny/
     const artDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'gunny');

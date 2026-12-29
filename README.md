@@ -10,7 +10,7 @@ Built with **[Lynx](https://lynxjs.org)** (**ReactLynx + Rspeedy + TypeScript + 
 
 ## Architecture
 
-- **Primary Experience (`src/`)**: 3-tab standalone Mobile Arcade (`Mini Game` Hub as default home, `Rankings` multi-game ELO leaderboard, and `Account` profile/guest claim + theme/language settings across `vi`, `en`, `ja` and 14 visual presets).
+- **Primary Experience (`src/`)**: 3-tab standalone Vietnamese (`vi`) Mobile Arcade (`Mini Game` Hub as default home, `Rankings` multi-game ELO leaderboard, and `Account` profile/guest claim + 14 Theme Presets & Dark/Light settings).
 - **Shared Overlay Host (`android-web-shell/src/components/MinigameOverlayHost.tsx`)**: Unified lazy-loaded overlay mount shared by both `android-web-shell/` and `web-preview/`.
 - **Unified Audio & Result Verification**:
   - Single lifecycle-managed Web Audio context (`android-web-shell/src/lib/arcadeAudio.ts`) that suspends on background and closes cleanly on unmount.

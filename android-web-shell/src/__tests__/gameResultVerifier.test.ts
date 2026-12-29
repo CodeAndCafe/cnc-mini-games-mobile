@@ -450,11 +450,13 @@ describe('gameResultVerifier: SHA-256, 4-game valid/tampered verification, serve
       }),
     ).toBeNull();
 
-    // Badge metadata across all 3 locales & 3 tones
-    const serverBadgeEn = resolveVerifiedBadgeMeta(normLoss, 'en');
-    expect(serverBadgeEn).toMatchObject({ tone: 'server', label: 'Server Verified', shortDigest: 'DEADBEEF' });
-    const serverBadgeJa = resolveVerifiedBadgeMeta(normLoss, 'ja');
-    expect(serverBadgeJa?.label).toBe('サーバー検証済み');
+    // Vietnamese-only badge metadata across all 3 tones
+    const serverBadgeVi = resolveVerifiedBadgeMeta(normLoss, 'vi');
+    expect(serverBadgeVi).toMatchObject({
+      tone: 'server',
+      label: 'Máy chủ đã xác thực',
+      shortDigest: 'DEADBEEF',
+    });
 
     const localBadgeVi = resolveVerifiedBadgeMeta(
       { ...normLoss!, verificationSource: 'local_verified', rankedEligible: false },
@@ -462,11 +464,11 @@ describe('gameResultVerifier: SHA-256, 4-game valid/tampered verification, serve
     );
     expect(localBadgeVi).toMatchObject({ tone: 'local', label: 'Đã xác thực cục bộ' });
 
-    const warnBadgeEn = resolveVerifiedBadgeMeta(
+    const warnBadgeVi = resolveVerifiedBadgeMeta(
       { ...normLoss!, integrityPassed: false, violations: ['deck_card_conservation: bad'] },
-      'en',
+      'vi',
     );
-    expect(warnBadgeEn).toMatchObject({ tone: 'warning', label: 'Verification Warning' });
+    expect(warnBadgeVi).toMatchObject({ tone: 'warning', label: 'Cảnh báo xác thực' });
   });
 
   it('consolidates all 4 games into one shared AudioContext that suspends when hidden and closes on final release', () => {

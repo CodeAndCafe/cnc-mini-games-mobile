@@ -1,15 +1,9 @@
-import en from '../locales/en.json';
-import ja from '../locales/ja.json';
 import vi from '../locales/vi.json';
 import type { LanguageCode } from '../types/models';
 
 type NestedRecord = { [key: string]: string | NestedRecord };
 
-const TRANSLATIONS: Record<LanguageCode, NestedRecord> = {
-  en: en as unknown as NestedRecord,
-  vi: vi as unknown as NestedRecord,
-  ja: ja as unknown as NestedRecord,
-};
+const VI_TRANSLATIONS = vi as unknown as NestedRecord;
 
 function resolvePath(dict: NestedRecord, key: string): string | undefined {
   const parts = key.split('.');
@@ -24,6 +18,6 @@ function resolvePath(dict: NestedRecord, key: string): string | undefined {
   return typeof current === 'string' ? current : undefined;
 }
 
-export function lookupTranslation(locale: LanguageCode, key: string): string | undefined {
-  return resolvePath(TRANSLATIONS[locale], key) ?? resolvePath(TRANSLATIONS.en, key);
+export function lookupTranslation(_locale: LanguageCode, key: string): string | undefined {
+  return resolvePath(VI_TRANSLATIONS, key);
 }

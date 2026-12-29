@@ -262,17 +262,8 @@ describe('UNO Dai Chien Mobile Hub, 3-Locale Parity, Catalogs & Bridge Launch', 
     const viJson = JSON.parse(
       fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8'),
     ) as { minigame: { uno: Record<string, string> } };
-    const enJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/en.json'), 'utf8'),
-    ) as { minigame: { uno: Record<string, string> } };
-    const jaJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'), 'utf8'),
-    ) as { minigame: { uno: Record<string, string> } };
-    expect(Object.keys(viJson.minigame.uno).sort()).toEqual(
-      Object.keys(enJson.minigame.uno).sort(),
-    );
-    expect(Object.keys(jaJson.minigame.uno).sort()).toEqual(
-      Object.keys(enJson.minigame.uno).sort(),
-    );
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
+    expect(Object.keys(viJson.minigame.uno).length).toBeGreaterThan(20);
   });
 });

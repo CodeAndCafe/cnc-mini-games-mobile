@@ -415,10 +415,7 @@ export function parseGunnyLaunchConfig(
   const botDifficulty: BotDifficulty =
     rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
   const teamSize: 1 | 2 = rec.teamSize === 2 ? 2 : 1;
-  const locale: LocaleCode =
-    rec.locale === 'en' || rec.locale === 'ja' || rec.locale === 'vi'
-      ? rec.locale
-      : defaults.locale;
+  const locale: LocaleCode = 'vi';
   const theme: ThemeMode =
     rec.theme === 'light' || rec.theme === 'dark' ? rec.theme : defaults.theme;
   const themePreset: ThemePresetId =

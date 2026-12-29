@@ -53,29 +53,16 @@ function resolveAllPass(state: KittensMatchState): KittensMatchState {
 }
 
 describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, combos, Nope/Yup, Imploding, Streaking & 100-match conservation fuzz', () => {
-  it('verifies minigame.kittens.* 3-locale parity, getKittensStrings vi/en/ja parity, 20-asset manifest, and strict file guardrails', () => {
+  it('verifies Vietnamese-only minigame.kittens.* locale bundle, getKittensStrings, 20-asset manifest, and strict file guardrails', () => {
     const viJson = JSON.parse(
       fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8'),
     ) as { minigame: { kittens: Record<string, string> } };
-    const enJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/en.json'), 'utf8'),
-    ) as { minigame: { kittens: Record<string, string> } };
-    const jaJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'), 'utf8'),
-    ) as { minigame: { kittens: Record<string, string> } };
-
-    expect(Object.keys(viJson.minigame.kittens).sort()).toEqual(
-      Object.keys(enJson.minigame.kittens).sort(),
-    );
-    expect(Object.keys(jaJson.minigame.kittens).sort()).toEqual(
-      Object.keys(enJson.minigame.kittens).sort(),
-    );
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
+    expect(Object.keys(viJson.minigame.kittens).length).toBeGreaterThan(20);
 
     const viStr = getKittensStrings('vi');
-    const enStr = getKittensStrings('en');
-    const jaStr = getKittensStrings('ja');
-    expect(Object.keys(viStr).sort()).toEqual(Object.keys(enStr).sort());
-    expect(Object.keys(jaStr).sort()).toEqual(Object.keys(enStr).sort());
+    expect(Object.keys(viStr).length).toBeGreaterThan(20);
     expect(KITTENS_ALL_ASSET_FILES).toHaveLength(20);
 
     // All 20 Studio-HD .webp assets exist on disk

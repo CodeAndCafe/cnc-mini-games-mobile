@@ -1,12 +1,10 @@
 import type { LanguageCode } from '../types/models';
 import { lookupTranslation } from './messages';
 
-export const SUPPORTED_LOCALES: readonly LanguageCode[] = ['en', 'vi', 'ja'] as const;
+export const SUPPORTED_LOCALES: readonly LanguageCode[] = ['vi'] as const;
 
 export const LOCALE_LABELS: Record<LanguageCode, string> = {
-  en: 'EN',
   vi: 'VI',
-  ja: 'JA',
 };
 
 export function translate(
@@ -24,7 +22,6 @@ export function translate(
   });
 }
 
-export function getNextLocale(current: LanguageCode): LanguageCode {
-  const index = SUPPORTED_LOCALES.indexOf(current);
-  return SUPPORTED_LOCALES[(index + 1) % SUPPORTED_LOCALES.length];
+export function getNextLocale(_current?: LanguageCode): LanguageCode {
+  return 'vi';
 }

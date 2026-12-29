@@ -1,7 +1,6 @@
 import { useEffect, useState } from '@lynx-js/react';
 
 import { NavIcon } from '../../components/NavIcons';
-import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../../i18n';
 import { useApp } from '../../store/AppContext';
 import {
   MOBILE_THEME_PRESETS,
@@ -24,7 +23,7 @@ const SIGNATURE_THEME_PRESETS = MOBILE_THEME_PRESETS.filter(
 const ICONIC_THEME_PRESETS = MOBILE_THEME_PRESETS.filter((preset) => preset.category === 'iconic');
 
 export function useAppearanceSummary() {
-  const { theme, themePreference, themePreset, locale, t } = useApp();
+  const { theme, themePreference, themePreset, t } = useApp();
   const activePresetMeta = getMobileThemePreset(themePreset);
   const activePresetColors = getPresetPaletteColors(themePreset, theme);
   const rawActivePresetLabel = t(activePresetMeta.labelKey);
@@ -39,16 +38,14 @@ export function useAppearanceSummary() {
       : themePreference === 'light'
         ? t('pages.profile.themeLight')
         : t('pages.profile.themeSystem');
-  const localeLabel = LOCALE_LABELS[locale];
 
   return {
     activePresetMeta,
     activePresetColors,
     activePresetLabel,
     modeLabel,
-    localeLabel,
-    summaryText: `${modeLabel} · ${activePresetLabel} · ${localeLabel}`,
-    compactSummaryText: `${modeLabel} · ${localeLabel}`,
+    summaryText: `${modeLabel} · ${activePresetLabel}`,
+    compactSummaryText: modeLabel,
   };
 }
 
@@ -88,8 +85,6 @@ export function AppearanceLanguageSheet({ open, onClose }: AppearanceLanguageShe
     isWinterSeason,
     snowfallEnabled,
     toggleSnowfall,
-    locale,
-    setLocale,
     t,
   } = useApp();
 
@@ -356,45 +351,6 @@ export function AppearanceLanguageSheet({ open, onClose }: AppearanceLanguageShe
           />
         </>
       )}
-
-      <AccountDivider variant="full" />
-
-      <view className="account-control-row">
-        <text className="account-control-label">{t('pages.login.language')}</text>
-        <view className="account-segment-track">
-          {SUPPORTED_LOCALES.map((code) => {
-            const active = locale === code;
-            return (
-              <view
-                key={code}
-                className={
-                  active
-                    ? 'account-segment-item account-segment-item--active'
-                    : 'account-segment-item'
-                }
-                accessibility-element={true}
-                accessibility-label={LOCALE_LABELS[code]}
-                accessibility-traits={active ? 'selected' : 'button'}
-                bindtap={() => {
-                  'background only';
-                  setLocale(code);
-                }}
-              >
-                <text
-                  className={
-                    active
-                      ? 'account-segment-text account-segment-text--active'
-                      : 'account-segment-text'
-                  }
-                  text-maxline="1"
-                >
-                  {LOCALE_LABELS[code]}
-                </text>
-              </view>
-            );
-          })}
-        </view>
-      </view>
     </AccountSheet>
   );
 }

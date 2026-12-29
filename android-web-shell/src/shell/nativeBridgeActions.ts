@@ -18,6 +18,7 @@ import {
 import type {
   ExtendedAndroidBridge,
   KeyboardMetricsSnapshot,
+  LocaleCode,
   ThemeMode,
   ThemePreference,
   ThemePresetId,
@@ -269,7 +270,7 @@ export function applyStorageSetBridgeAction(params: {
   themePreferenceRef: MutableRefObject<ThemePreference>;
   themePresetRef: MutableRefObject<ThemePresetId>;
   systemThemeRef: MutableRefObject<ThemeMode>;
-  activeLocaleRef: MutableRefObject<'en' | 'vi' | 'ja'>;
+  activeLocaleRef: MutableRefObject<LocaleCode>;
   setActiveTheme: (theme: ThemeMode) => void;
   setActivePreset: (preset: ThemePresetId) => void;
   applySnowfallUpdate: (raw: unknown) => boolean;
@@ -426,7 +427,7 @@ export function applyOverlayBridgeAction(params: {
     | 'minigame.openKittens'
     | 'minigame.closeKittens';
   data: Record<string, unknown> | undefined;
-  activeLocaleRef: MutableRefObject<'en' | 'vi' | 'ja'>;
+  activeLocaleRef: MutableRefObject<LocaleCode>;
   activeThemeRef: MutableRefObject<ThemeMode>;
   themePresetRef: MutableRefObject<ThemePresetId>;
   apiBaseUrl: string;

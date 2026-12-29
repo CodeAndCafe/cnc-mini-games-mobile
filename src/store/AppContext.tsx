@@ -13,7 +13,7 @@ import {
   setAuthToken,
   setOnUnauthorized,
 } from '../api/runtime';
-import { getNextLocale, translate } from '../i18n';
+import { translate } from '../i18n';
 import { isWinterSnowSeason } from '../lib/winterSeason';
 import {
   DEFAULT_THEME_PRESET,
@@ -37,7 +37,6 @@ import {
   isAuthFlowRoute,
   persistStorageKey,
   readGlobalProps,
-  readPersistedLocale,
   readPersistedSnowfallEnabled,
   readPersistedThemePreference,
   readPersistedThemePreset,
@@ -117,7 +116,6 @@ export function AppProvider(props: AppProviderProps) {
     initialThemePreset,
     initialWinterSeason,
     initialSnowfallEnabled,
-    initialLocale,
     initialRoute,
   } = props;
 
@@ -184,9 +182,7 @@ export function AppProvider(props: AppProviderProps) {
   const snowfallEnabledRef = useRef<boolean>(snowfallEnabled);
   snowfallEnabledRef.current = snowfallEnabled;
 
-  const [locale, setLocaleState] = useState<LanguageCode>(
-    () => initialLocale ?? bootProps.locale ?? readPersistedLocale() ?? 'vi',
-  );
+  const locale: LanguageCode = 'vi';
 
   const [token, setToken] = useState<string | null>(() => bootProps.token ?? null);
   const [userId, setUserId] = useState<string | null>(() => bootProps.userId ?? null);
@@ -385,18 +381,8 @@ export function AppProvider(props: AppProviderProps) {
     [setSnowfallEnabled],
   );
 
-  const setLocale = useCallback((lang: LanguageCode) => {
-    setLocaleState(lang);
-    persistStorageKey('locale', lang);
-  }, []);
-
-  const cycleLocale = useCallback(() => {
-    setLocaleState((prev) => {
-      const next = getNextLocale(prev);
-      persistStorageKey('locale', next);
-      return next;
-    });
-  }, []);
+  const setLocale = useCallback((_lang: LanguageCode) => {}, []);
+  const cycleLocale = useCallback(() => {}, []);
 
   const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
   const refreshProfile = useCallback(() => refreshProfileInternal(), [refreshProfileInternal]);

@@ -424,7 +424,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
             maxPlayers: 2,
             botDifficulty: 'medium',
             rules: { freeParkingPot: false, doubleGoSalary: false, turnLimit: 0 },
-            locale: 'en',
+            locale: 'vi',
             theme: 'dark',
             themePreset: 'apple-glass',
           }}
@@ -446,8 +446,8 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
     expect(container.querySelector('.mp-jail-split .mp-jail-cell')).not.toBeNull();
     expect(container.querySelector('.mp-fx-canvas')).not.toBeNull();
     expect(container.querySelectorAll('.mp-tile-art[loading="lazy"]').length).toBe(0);
-    expect(container.textContent).toContain('Vietnam Tycoon');
-    expect(container.textContent).toContain('Ha Long');
+    expect(container.textContent).toContain('Ai Là Tỷ Phú?');
+    expect(container.textContent).toContain('Hạ Long');
 
     // Switch to 2D mode
     act(() => {
@@ -483,7 +483,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
     act(() => {
       landmarkBtn.click();
     });
-    expect(container.textContent).toContain('TITLE DEED');
+    expect(container.textContent).toContain('SỔ ĐỎ ĐỊA DANH');
   });
 
   it('syncs Dice3DMini roll animation on remote SSE PvP dice_rolled events, plays Sequence Lock -> Tile/Deck Glow -> Card Roulette -> 2-sided Flip + Positive/Negative Mood FX, and flashes cash delta pills', async () => {
@@ -555,7 +555,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
             maxPlayers: 2,
             botDifficulty: 'easy',
             rules: { freeParkingPot: false, doubleGoSalary: false, turnLimit: 0 },
-            locale: 'ja',
+            locale: 'vi',
             theme: 'dark',
             themePreset: 'apple-glass',
             initialGameState: baseState,
@@ -568,7 +568,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
 
     // Before first roll: NO fake "3 + 4 = 7" readout!
     expect(container.textContent).not.toContain('3 + 4 = 7');
-    expect(container.textContent).toContain('ベトナム大富豪');
+    expect(container.textContent).toContain('Ai Là Tỷ Phú?');
 
     rafSpy.mockClear();
 
@@ -631,7 +631,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
 
     // Sequence Lock keeps CardFlipModal hidden while dice & token hop animate AND masks ticker spoiler!
     expect(container.querySelector('.mp-flip-card-3d')).toBeNull();
-    expect(container.querySelector('.mp-ticker')?.textContent).toContain('チャンスカードを抽選中');
+    expect(container.querySelector('.mp-ticker')?.textContent).toContain('Đang bốc lá bài Cơ Hội');
 
     // Advance past dice + 7 hops (777 + 1155 = 1932ms) -> Stage 1 Tile & Center Deck Spotlight Glow activates!
     act(() => {
@@ -639,7 +639,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
     });
     expect(container.querySelector('.mp-tile--spotlight-chance')).not.toBeNull();
     expect(container.querySelector('.mp-deck-card--glow-chance')).not.toBeNull();
-    expect(container.querySelector('.mp-ticker')?.textContent).toContain('チャンスカードを抽選中');
+    expect(container.querySelector('.mp-ticker')?.textContent).toContain('Đang bốc lá bài Cơ Hội');
 
     // Advance past 600ms Tile/Deck Glow -> Stage 2 CardFlipModal opens in Roulette mode (ticker STILL masked!)
     act(() => {
@@ -647,7 +647,7 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
     });
     expect(container.querySelector('[data-card-stage="roulette"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="mp-card-roulette-title"]')).not.toBeNull();
-    expect(container.querySelector('.mp-ticker')?.textContent).toContain('チャンスカードを抽選中');
+    expect(container.querySelector('.mp-ticker')?.textContent).toContain('Đang bốc lá bài Cơ Hội');
     expect(container.querySelector('.mp-flip-card-3d .mp-flip-face--back')).not.toBeNull();
     expect(container.querySelector('.mp-flip-card-3d .mp-flip-face--front')).not.toBeNull();
 
@@ -657,8 +657,8 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
     });
     expect(container.querySelector('[data-card-stage="revealed"]')).not.toBeNull();
     expect(container.querySelector('.mp-card-aura--positive')).not.toBeNull();
-    expect(container.querySelector('[data-testid="mp-card-sentiment-badge"]')?.textContent).toContain('幸運');
-    expect(container.querySelector('.mp-ticker')?.textContent).not.toContain('チャンスカードを抽選中');
+    expect(container.querySelector('[data-testid="mp-card-sentiment-badge"]')?.textContent).toContain('MAY MẮN');
+    expect(container.querySelector('.mp-ticker')?.textContent).not.toContain('Đang bốc lá bài Cơ Hội');
 
     vi.useRealTimers();
     (globalThis as unknown as { EventSource: unknown }).EventSource = origES;

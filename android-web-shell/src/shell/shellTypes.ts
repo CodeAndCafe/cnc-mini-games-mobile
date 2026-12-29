@@ -17,7 +17,7 @@ export type ThemePresetId =
   | 'kanagawa'
   | 'monokai-pro'
   | 'geist-mono';
-export type LocaleCode = 'en' | 'vi' | 'ja';
+export type LocaleCode = 'vi';
 export type ShellState = 'loading' | 'ready' | 'error';
 
 export interface ExtendedAndroidBridge extends NativeAndroidBridge {

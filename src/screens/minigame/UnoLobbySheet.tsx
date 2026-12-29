@@ -49,22 +49,19 @@ export interface UnoLobbySheetProps {
   onClose: () => void;
 }
 
-function getModeName(mode: UnoGameMode, locale: LanguageCode): string {
+function getModeName(mode: UnoGameMode, _locale: LanguageCode): string {
   const m = UNO_MODE_OPTIONS.find((item) => item.id === mode);
-  if (!m) return mode;
-  return locale === 'en' ? m.nameEn : locale === 'ja' ? m.nameJa : m.nameVi;
+  return m ? m.nameVi : mode;
 }
 
-function getAvatarName(avatarId: UnoAvatarId, locale: LanguageCode): string {
+function getAvatarName(avatarId: UnoAvatarId, _locale: LanguageCode): string {
   const av = UNO_AVATAR_OPTIONS.find((item) => item.id === avatarId);
-  if (!av) return avatarId;
-  return locale === 'en' ? av.nameEn : locale === 'ja' ? av.nameJa : av.nameVi;
+  return av ? av.nameVi : avatarId;
 }
 
-function getThemeName(themeId: UnoTableThemeId, locale: LanguageCode): string {
+function getThemeName(themeId: UnoTableThemeId, _locale: LanguageCode): string {
   const th = UNO_TABLE_THEME_OPTIONS.find((item) => item.id === themeId);
-  if (!th) return themeId;
-  return locale === 'en' ? th.nameEn : locale === 'ja' ? th.nameJa : th.nameVi;
+  return th ? th.nameVi : themeId;
 }
 
 function summarizeActiveRules(rules: UnoRulesConfig, t: TranslateFn): string[] {

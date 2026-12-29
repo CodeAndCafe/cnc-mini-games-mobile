@@ -372,43 +372,29 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
     expect(kittensScss).toContain('width: calc(50% - 3px)');
     expect(kittensScss).toContain('.minigame-game-tab--kittens');
 
-    // Verify 100% 3-locale key parity & <= 955 line budget
-    const localeNames = ['vi.json', 'en.json', 'ja.json'] as const;
-    const parsed: Record<string, { minigame: Record<string, unknown> }> = {};
-    for (const fname of localeNames) {
-      const raw = fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales', fname), 'utf8');
-      const lines = raw.split(/\r?\n/).length;
-      expect(lines, `${fname} exceeded 955 lines (${lines})`).toBeLessThanOrEqual(955);
-      expect(raw).not.toContain('\u2014');
-      expect(raw).not.toContain('\u2013');
-      parsed[fname] = JSON.parse(raw) as { minigame: Record<string, unknown> };
-    }
+    // Verify Vietnamese-only locale bundle & <= 955 line budget (en.json / ja.json removed)
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
 
-    expect(parsed['vi.json'].minigame.switchGunny).toBe('Gunny II');
-    expect(parsed['en.json'].minigame.switchGunny).toBe('Gunny II');
-    expect(parsed['ja.json'].minigame.switchGunny).toBe('Gunny II');
-    expect(parsed['en.json'].minigame.switchMonopoly).toBe('Billionaire');
-    expect(parsed['vi.json'].minigame.switchKittens).toBe('Mèo Nổ');
-    expect(parsed['en.json'].minigame.switchKittens).toBe('Exploding Kittens');
-    expect(parsed['ja.json'].minigame.switchKittens).toBe('こねこ爆発');
-    for (const fname of localeNames) {
-      for (const key of ['switchMonopoly', 'switchGunny', 'switchUno', 'switchKittens'] as const) {
-        const label = String(parsed[fname].minigame[key] ?? '');
-        expect(label.length, `${fname} ${key} too long for 2x2 390px tab: ${label}`).toBeLessThanOrEqual(17);
-      }
+    const rawVi = fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8');
+    const viLines = rawVi.split(/\r?\n/).length;
+    expect(viLines, `vi.json exceeded 955 lines (${viLines})`).toBeLessThanOrEqual(955);
+    expect(rawVi).not.toContain('\u2014');
+    expect(rawVi).not.toContain('\u2013');
+    const parsedVi = JSON.parse(rawVi) as { minigame: Record<string, unknown> };
+
+    expect(parsedVi.minigame.switchGunny).toBe('Gunny II');
+    expect(parsedVi.minigame.switchMonopoly).toBe('Ai Là Tỷ Phú');
+    expect(parsedVi.minigame.switchKittens).toBe('Mèo Nổ');
+    for (const key of ['switchMonopoly', 'switchGunny', 'switchUno', 'switchKittens'] as const) {
+      const label = String(parsedVi.minigame[key] ?? '');
+      expect(label.length, `vi.json ${key} too long for 2x2 390px tab: ${label}`).toBeLessThanOrEqual(17);
     }
 
     const viKittensKeys = Object.keys(
-      parsed['vi.json'].minigame.kittens as Record<string, string>,
+      parsedVi.minigame.kittens as Record<string, string>,
     ).sort();
-    const enKittensKeys = Object.keys(
-      parsed['en.json'].minigame.kittens as Record<string, string>,
-    ).sort();
-    const jaKittensKeys = Object.keys(
-      parsed['ja.json'].minigame.kittens as Record<string, string>,
-    ).sort();
+    expect(viKittensKeys.length).toBeGreaterThan(20);
     expect(viKittensKeys.length).toBeLessThanOrEqual(60);
-    expect(viKittensKeys).toEqual(enKittensKeys);
-    expect(jaKittensKeys).toEqual(enKittensKeys);
   });
 });

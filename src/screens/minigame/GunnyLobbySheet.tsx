@@ -46,16 +46,14 @@ export interface GunnyLobbySheetProps {
   onClose: () => void;
 }
 
-function getWeaponName(weaponId: GunnyWeaponId, locale: LanguageCode): string {
+function getWeaponName(weaponId: GunnyWeaponId, _locale: LanguageCode): string {
   const w = GUNNY_WEAPON_OPTIONS.find((item) => item.id === weaponId);
-  if (!w) return weaponId;
-  return locale === 'en' ? w.nameEn : locale === 'ja' ? w.nameJa : w.nameVi;
+  return w ? w.nameVi : weaponId;
 }
 
-function getMapName(mapId: GunnyMapId, locale: LanguageCode): string {
+function getMapName(mapId: GunnyMapId, _locale: LanguageCode): string {
   const m = GUNNY_MAP_OPTIONS.find((item) => item.id === mapId);
-  if (!m) return mapId;
-  return locale === 'en' ? m.nameEn : locale === 'ja' ? m.nameJa : m.nameVi;
+  return m ? m.nameVi : mapId;
 }
 
 export const GunnyLobbySheet = memo(function GunnyLobbySheet({

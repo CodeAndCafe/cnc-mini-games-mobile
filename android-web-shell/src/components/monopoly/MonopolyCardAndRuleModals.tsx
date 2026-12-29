@@ -19,15 +19,11 @@ import type {
   MonopolyGameState,
 } from './monopolyTypes';
 
-function getCardTitle(card: MonopolyCardSpec, locale: LocaleCode): string {
-  if (locale === 'en') return card.titleEn;
-  if (locale === 'ja') return card.titleJa;
+function getCardTitle(card: MonopolyCardSpec, _locale: LocaleCode): string {
   return card.titleVi;
 }
 
-function getCardText(card: MonopolyCardSpec, locale: LocaleCode): string {
-  if (locale === 'en') return card.textEn;
-  if (locale === 'ja') return card.textJa;
+function getCardText(card: MonopolyCardSpec, _locale: LocaleCode): string {
   return card.textVi;
 }
 

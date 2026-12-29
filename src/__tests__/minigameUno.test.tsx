@@ -63,25 +63,16 @@ function setMinimalDeterministicState(
 }
 
 describe('UNO Dai Chien: i18n parity, guardrails, decks, complete rule engine & 100-match conservation fuzz', () => {
-  it('verifies minigame.uno.* 3-locale parity, getUnoStrings vi/en/ja key parity, 19 .webp assets, and file guardrails', () => {
+  it('verifies Vietnamese-only minigame.uno.* locale bundle, getUnoStrings, 19 .webp assets, and file guardrails', () => {
     const viJson = JSON.parse(
       fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8'),
     ) as { minigame: { uno: Record<string, string> } };
-    const enJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/en.json'), 'utf8'),
-    ) as { minigame: { uno: Record<string, string> } };
-    const jaJson = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'), 'utf8'),
-    ) as { minigame: { uno: Record<string, string> } };
-
-    expect(Object.keys(viJson.minigame.uno).sort()).toEqual(Object.keys(enJson.minigame.uno).sort());
-    expect(Object.keys(jaJson.minigame.uno).sort()).toEqual(Object.keys(enJson.minigame.uno).sort());
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/en.json'))).toBe(false);
+    expect(fs.existsSync(path.join(PROJECT_ROOT, 'src/locales/ja.json'))).toBe(false);
+    expect(Object.keys(viJson.minigame.uno).length).toBeGreaterThan(20);
 
     const viStr = getUnoStrings('vi');
-    const enStr = getUnoStrings('en');
-    const jaStr = getUnoStrings('ja');
-    expect(Object.keys(viStr).sort()).toEqual(Object.keys(enStr).sort());
-    expect(Object.keys(jaStr).sort()).toEqual(Object.keys(enStr).sort());
+    expect(Object.keys(viStr).length).toBeGreaterThan(20);
 
     // All 19 Studio-HD .webp assets exist
     const artDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'uno');

@@ -32,10 +32,8 @@ function flattenLocaleObj(
 
 function packLocaleEntries(
   keys: string[],
-  enMap: Record<string, string>,
   viMap: Record<string, string>,
-  jaMap: Record<string, string>,
-): { d: string; k: string; e: string; v: string; j: string } {
+): { d: string; k: string; v: string } {
   const sorted = [...keys].sort();
   let prev = '';
   const encodedKeys: string[] = [];
@@ -48,25 +46,14 @@ function packLocaleEntries(
     encodedKeys.push(common >= 3 ? `${common}:${key.slice(common)}` : key);
     prev = key;
   }
-  const eVals = sorted.map((key) => enMap[key] ?? '');
-  // Empty slot in vi/ja falls back to tables.en[idx] in lookupTranslation with 0 runtime cost
-  const vVals = sorted.map((key) => {
-    const v = viMap[key] ?? '';
-    return v === (enMap[key] ?? '') ? '' : v;
-  });
-  const jVals = sorted.map((key) => {
-    const j = jaMap[key] ?? '';
-    return j === (enMap[key] ?? '') ? '' : j;
-  });
-  const allStrings = [...encodedKeys, ...eVals, ...vVals, ...jVals];
+  const vVals = sorted.map((key) => viMap[key] ?? '');
+  const allStrings = [...encodedKeys, ...vVals];
   const candidates = ['~', '^', '|', '\t'];
   const sep = candidates.find((c) => allStrings.every((s) => !s.includes(c))) ?? '\t';
   return {
     d: sep,
     k: encodedKeys.join(sep),
-    e: eVals.join(sep),
     v: vVals.join(sep),
-    j: jVals.join(sep),
   };
 }
 
@@ -95,34 +82,22 @@ function pluginCompactLocales(): RsbuildPlugin {
     setup(api) {
       api.transform({ test: /[\\/]src[\\/]i18n[\\/]messages\.ts$/ }, () => {
         const localesDir = path.join(ROOT_DIR, 'src', 'locales');
-        const en = flattenLocaleObj(
-          JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')) as Record<
-            string,
-            unknown
-          >,
-        );
         const vi = flattenLocaleObj(
           JSON.parse(fs.readFileSync(path.join(localesDir, 'vi.json'), 'utf8')) as Record<
             string,
             unknown
           >,
         );
-        const ja = flattenLocaleObj(
-          JSON.parse(fs.readFileSync(path.join(localesDir, 'ja.json'), 'utf8')) as Record<
-            string,
-            unknown
-          >,
-        );
 
-        const allKeys = Object.keys(en);
+        const allKeys = Object.keys(vi);
         const mtsKeys = allKeys.filter(isMtsColdStartLocaleKey);
-        const btsPack = packLocaleEntries(allKeys, en, vi, ja);
-        const mtsPack = packLocaleEntries(mtsKeys, en, vi, ja);
+        const btsPack = packLocaleEntries(allKeys, vi);
+        const mtsPack = packLocaleEntries(mtsKeys, vi);
 
         return `
 const PACK = __MAIN_THREAD__ ? ${JSON.stringify(mtsPack)} : ${JSON.stringify(btsPack)};
 let keyIndex;
-let tables;
+let viTable;
 function ensureInit() {
   if (keyIndex) return;
   keyIndex = new Map();
@@ -135,13 +110,13 @@ function ensureInit() {
     keyIndex.set(key, i);
     prev = key;
   }
-  tables = { en: PACK.e.split(PACK.d), vi: PACK.v.split(PACK.d), ja: PACK.j.split(PACK.d) };
+  viTable = PACK.v.split(PACK.d);
 }
-export function lookupTranslation(locale, key) {
+export function lookupTranslation(_locale, key) {
   ensureInit();
   const idx = keyIndex.get(key);
   if (idx === undefined) return undefined;
-  return (tables[locale] && tables[locale][idx]) || tables.en[idx] || undefined;
+  return viTable[idx] || undefined;
 }
 `;
       });

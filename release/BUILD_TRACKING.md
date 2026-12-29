@@ -18,9 +18,10 @@ Release binaries (`release/*.apk`) are excluded from git via `.gitignore`; this 
   - Rauthy Callback Interception: `https://mini-games.codeandcafe.com/auth/sso-callback`
   - Profile / Logout: `GET /api/users/profile`, `GET /auth/logout`
   - Account Portal: `https://sso.codeandcafe.com/`
-- **APK Size**: `3,917,014` bytes (`3.74 MiB`)
-- **SHA-256**: `8bbe1ac9edc3bdf9372be4cf173a316beb96ee79aae2c7835edc7484a4339081`
-- **Offline Assets Bundled**: `112` files (`4652.4 KiB`, including `main.0aa62cfe65.web.bundle`, `1` `.wasm` module, `19` JS bundles, and all `83` `.webp` mini-game art assets, `112/112` SHA-256 sync parity)
+- **Locale**: Vietnamese-only (`vi`, `en`/`ja` bundles & language switcher removed)
+- **APK Size**: `3,886,332` bytes (`3.71 MiB`)
+- **SHA-256**: `0d570e021120544c76b9ee2a4d51d523d781ec5aff64f220c8992cb0e15e723c`
+- **Offline Assets Bundled**: `112` files (`4564.3 KiB`, including `main.f9d592d1e2.web.bundle`, `1` `.wasm` module, `19` JS bundles, and all `83` `.webp` mini-game art assets, `112/112` SHA-256 sync parity)
 - **Signing**: Release PKCS12 keystore (`codeandcafe-release`, non-debug, APK Signature Scheme v2 + v3 verified at `minSdk 26`, `zipalign -c -p 4` passed)
 - **Gradle Build & Unit Tests (`ghcr.io/cirruslabs/android-sdk:35`)**:
   - Command: `./gradlew --no-daemon clean testReleaseUnitTest assembleRelease`
@@ -29,4 +30,4 @@ Release binaries (`release/*.apk`) are excluded from git via `.gitignore`; this 
 - **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 83 `.webp`, `https://api.mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/legacy SSO portal/host-path/secret leaks)
 - **JS/TS/Vitest Gates**:
   - `npm run check`: **PASS** (0 errors across root, `android-web-shell`, `web-preview`)
-  - `npm test`: **PASS** (`23/23` files, `91/91` tests: `test:lynx` 8/8 files, 33/33 tests; `test:shell` 15/15 files, 58/58 tests)
+  - `npm test`: **PASS** (`23/23` files, `92/92` tests: `test:lynx` 8/8 files, 34/34 tests; `test:shell` 15/15 files, 58/58 tests)

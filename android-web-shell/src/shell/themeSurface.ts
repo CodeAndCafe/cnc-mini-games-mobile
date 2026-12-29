@@ -79,8 +79,7 @@ export function resolveTheme(preference: ThemePreference, systemTheme: ThemeMode
   return preference === 'system' ? systemTheme : preference;
 }
 
-export function normalizeLocale(raw: unknown): LocaleCode {
-  if (raw === 'en' || raw === 'ja') return raw;
+export function normalizeLocale(_raw?: unknown): LocaleCode {
   return 'vi';
 }
 

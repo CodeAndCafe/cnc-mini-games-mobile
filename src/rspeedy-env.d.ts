@@ -62,7 +62,7 @@ declare module '@lynx-js/types' {
       | 'monokai-pro'
       | 'geist-mono';
     systemTheme?: 'dark' | 'light';
-    locale?: 'en' | 'vi' | 'ja';
+    locale?: 'vi';
     platform?: 'android' | 'web-preview' | 'lynx';
     ssoSupported?: boolean;
     safeAreaTop?: number;

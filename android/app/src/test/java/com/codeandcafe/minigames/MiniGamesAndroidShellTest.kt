@@ -56,7 +56,9 @@ class MiniGamesAndroidShellTest {
         assertEquals("system", SecurePrefsVault.normalizeThemePreference("invalid"))
         assertEquals("tokyo-night", SecurePrefsVault.normalizeThemePreset("tokyo-night"))
         assertEquals("apple-glass", SecurePrefsVault.normalizeThemePreset("unknown"))
-        assertEquals("ja", SecurePrefsVault.normalizeLocale("ja"))
+        assertEquals("vi", SecurePrefsVault.normalizeLocale("vi"))
+        assertEquals("vi", SecurePrefsVault.normalizeLocale("en"))
+        assertEquals("vi", SecurePrefsVault.normalizeLocale("ja"))
         assertEquals("vi", SecurePrefsVault.normalizeLocale("fr"))
     }
 

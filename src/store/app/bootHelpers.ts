@@ -61,8 +61,8 @@ export function readGlobalProps(): LynxGlobalProps {
     if (isValidThemePreset(obj.themePreset)) {
       result.themePreset = obj.themePreset;
     }
-    if (obj.locale === 'en' || obj.locale === 'vi' || obj.locale === 'ja') {
-      result.locale = obj.locale;
+    if (typeof obj.locale === 'string' && obj.locale.trim().length > 0) {
+      result.locale = 'vi';
     }
     if (
       obj.platform === 'android' ||
@@ -119,13 +119,9 @@ export function readPersistedFallback(key: PersistedStorageKey): string | undefi
   }
 }
 
-export function readPersistedLocale(): LanguageCode | undefined {
+export function readPersistedLocale(): LanguageCode {
   'background only';
-  const saved = readPersistedFallback('locale');
-  if (saved === 'en' || saved === 'vi' || saved === 'ja') {
-    return saved;
-  }
-  return undefined;
+  return 'vi';
 }
 
 export function readPersistedThemePreference(): ThemePreference | undefined {
@@ -413,9 +409,7 @@ export function createMainThreadAppContext(
   const snowfallEnabled =
     props.initialSnowfallEnabled ??
     (typeof raw.snowfallEnabled === 'boolean' ? raw.snowfallEnabled : true);
-  const bootLocale: LanguageCode | undefined =
-    raw.locale === 'en' || raw.locale === 'vi' || raw.locale === 'ja' ? raw.locale : undefined;
-  const locale: LanguageCode = props.initialLocale ?? bootLocale ?? 'vi';
+  const locale: LanguageCode = 'vi';
   const activeTab = routeToTab(route);
   const safeAreaTop =
     typeof raw.safeAreaTop === 'number' && Number.isFinite(raw.safeAreaTop) && raw.safeAreaTop >= 0

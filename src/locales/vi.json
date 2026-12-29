@@ -1,10 +1,5 @@
 {
   "common": {
-    "language": {
-      "en": "Tiếng Anh",
-      "vi": "Tiếng Việt",
-      "ja": "Tiếng Nhật"
-    },
     "appName": "Code & Cafe",
     "tagline": "Brewing Ideas. Building Futures.",
     "blogHero": "THE BLOG",
@@ -368,7 +363,6 @@
       "subtitle": "Chào mừng trở lại Code & Cafe",
       "submitBtn": "Đăng nhập",
       "signing_in": "Đang đăng nhập...",
-      "language": "Ngôn ngữ",
       "user_name": "Tên đăng nhập",
       "password": "Mật khẩu",
       "showPassword": "Hiện mật khẩu",
@@ -520,7 +514,7 @@
       "systemAbout": "Giới thiệu & Trạng thái hệ thống",
       "systemAboutDesc": "Đội ngũ, kiến trúc & Go API",
       "sectionContent": "Nội dung",
-      "sectionPreferences": "Giao diện & Ngôn ngữ",
+      "sectionPreferences": "Giao diện",
       "sectionMessaging": "Nhắn tin",
       "sectionSystem": "Hệ thống",
       "appearanceMode": "Chế độ hiển thị",

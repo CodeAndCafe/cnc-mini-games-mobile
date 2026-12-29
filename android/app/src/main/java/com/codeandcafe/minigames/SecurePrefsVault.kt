@@ -449,9 +449,6 @@ class SecurePrefsVault(context: Context) {
             else -> DEFAULT_THEME_PRESET
         }
 
-        fun normalizeLocale(raw: String?): String = when (raw) {
-            "en", "vi", "ja" -> raw
-            else -> DEFAULT_LOCALE
-        }
+        fun normalizeLocale(raw: String?): String = DEFAULT_LOCALE
     }
 }

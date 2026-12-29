@@ -327,7 +327,7 @@ describe('Gunny II replay reset, Mutual-KO draw, stealthed projection, and onlin
           isCharging={false}
           overviewZoom={false}
           recenterSignal={0}
-          strings={getGunnyStrings('en')}
+          strings={getGunnyStrings('vi')}
         />,
       );
     });
@@ -342,7 +342,7 @@ describe('Gunny II replay reset, Mutual-KO draw, stealthed projection, and onlin
       root!.render(
         <GunnyGameOverlay
           config={makeBaseConfig({
-            locale: 'en',
+            locale: 'vi',
             initialState: localMatch as unknown as Record<string, unknown>,
           })}
           onScoreUpdated={(r) => scores.push(r)}
@@ -355,8 +355,8 @@ describe('Gunny II replay reset, Mutual-KO draw, stealthed projection, and onlin
     const drawModal = container.querySelector('[data-testid="gunny-victory-modal"]');
     expect(drawModal).not.toBeNull();
     expect(drawModal?.getAttribute('data-result-outcome')).toBe('draw');
-    expect(drawModal?.textContent).toContain('MUTUAL KO DRAW!');
-    expect(drawModal?.textContent).not.toContain('DEFEATED!');
+    expect(drawModal?.textContent).toContain('HÒA KỊCH TÍNH!');
+    expect(drawModal?.textContent).not.toContain('THẤT BẠI!');
     expect(scores.length).toBe(1);
     expect(scores[0].isDraw).toBe(true);
     expect(scores[0].won).toBe(false);
