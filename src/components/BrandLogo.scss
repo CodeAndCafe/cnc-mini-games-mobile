@@ -1,0 +1,232 @@
+.brand-logo {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.brand-logo--header {
+  flex-direction: row;
+  gap: 7px;
+}
+
+.brand-logo--auth {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.brand-logo--badge {
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.brand-logo--badge-compact {
+  gap: 0;
+}
+
+.brand-logo-mark-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.brand-logo-mark-wrap--header {
+  width: 26px;
+  height: 26px;
+}
+
+.brand-logo-mark-wrap--auth {
+  width: 56px;
+  height: 56px;
+}
+
+.brand-logo-mark-wrap--badge {
+  width: 34px;
+  height: 34px;
+}
+
+.brand-logo-mark-wrap--badge-compact {
+  width: 30px;
+  height: 30px;
+}
+
+.brand-logo-mark {
+  flex-shrink: 0;
+}
+
+.brand-logo-mark--header {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.brand-logo-mark--auth {
+  width: 56px;
+  height: 56px;
+}
+
+.brand-logo-mark--badge {
+  width: 34px;
+  height: 34px;
+}
+
+.brand-logo-mark--badge-compact {
+  width: 30px;
+  height: 30px;
+}
+
+.brand-logo-snow-cap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.brand-logo-snow-cap--fallback {
+  top: -3px;
+}
+
+.brand-logo-snow-cap--auth.brand-logo-snow-cap--fallback {
+  top: -5px;
+}
+
+.brand-logo-fallback {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control-inner, 10px);
+  background-color: var(--brand-code-start);
+  background: linear-gradient(135deg, var(--brand-code-start), var(--brand-cafe-start));
+  flex-shrink: 0;
+}
+
+.brand-logo-fallback--header {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.brand-logo-fallback--auth {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
+.brand-logo-fallback--badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.brand-logo-fallback--badge-compact {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.brand-logo-fallback-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.brand-logo-fallback-text--auth {
+  font-size: 18px;
+}
+
+.brand-logo-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: visible;
+}
+
+.brand-logo-text-col--center {
+  align-items: center;
+}
+
+.brand-logo-wordmark-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow: visible;
+}
+
+.brand-logo-wordmark-snow {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  width: calc(100% + 2px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.brand-logo-wordmark-snow--header {
+  top: -1px;
+  height: 9.5px;
+}
+
+.brand-logo-wordmark-snow--auth {
+  top: -2px;
+  height: 13px;
+}
+
+.brand-logo-wordmark {
+  font-weight: 700;
+  color: var(--color-01);
+  letter-spacing: -0.35px;
+  white-space: nowrap;
+}
+
+.brand-logo-wordmark--header {
+  font-size: 16.5px;
+  line-height: 20px;
+  letter-spacing: -0.35px;
+}
+
+.brand-logo-wordmark--auth {
+  font-size: 22px;
+  line-height: 27px;
+}
+
+.brand-logo-wordmark--badge {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 1.2px;
+  color: #ffffff;
+}
+
+.brand-logo-amp {
+  font-weight: 700;
+  color: var(--brand-amp, #a85218);
+}
+
+.brand-logo-amp--badge {
+  color: #f3b562;
+}
+
+.brand-logo-tagline {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-05);
+}
+
+.brand-logo-tagline--center {
+  text-align: center;
+}

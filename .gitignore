@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+dist-web-preview/
+dist-android-web/
+web-dist/
+build/
+release/*.apk
+.rspeedy/
+.rsbuild/
+
+# Android build artifacts & generated web assets
+android/local.properties
+android/.gradle/
+android/**/build/
+android/app/src/main/assets/mobile/
+
+# Signing secrets & release binaries (NEVER commit!)
+android/keystore/
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+*.idsig
+
+# Testing & coverage
+coverage/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo

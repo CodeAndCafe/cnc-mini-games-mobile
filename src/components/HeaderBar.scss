@@ -1,0 +1,278 @@
+.header-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-chrome, 20);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: calc(10px + max(var(--safe-top, 0px), env(safe-area-inset-top, 0px))) 16px 8px 16px;
+  background-color: transparent;
+  overflow: visible;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.header-scroll-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(74px + max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)));
+  background-color: transparent;
+  background-image: var(--scroll-edge-top);
+  pointer-events: none;
+}
+
+.header-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0;
+  background-color: transparent;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  flex-shrink: 0;
+  overflow: visible;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.header-glass-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  background-image: var(--glass-gradient);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--shadow-glass), var(--glass-specular-inset);
+  pointer-events: auto;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.header-brand {
+  width: fit-content;
+  padding: 0 15px 0 10px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.header-brand:active {
+  box-shadow: var(--glass-active-glow);
+  transform: scale(0.96);
+}
+
+.header-section-left {
+  width: fit-content;
+  max-width: calc(100% - 56px);
+  padding: 0 18px;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.header-section-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.3px;
+  color: var(--color-01);
+  text-shadow: var(--glass-text-shadow);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-child-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.header-back-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  background-image: var(--glass-gradient);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--shadow-glass), var(--glass-specular-inset);
+  flex-shrink: 0;
+  pointer-events: auto;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.header-back-btn:active {
+  box-shadow: var(--glass-active-glow);
+  transform: scale(0.96);
+}
+
+.header-child-title-pill {
+  width: fit-content;
+  max-width: calc(100% - 52px);
+  padding: 0 16px;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.header-child-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.25px;
+  color: var(--color-01);
+  text-shadow: var(--glass-text-shadow);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.header-notif-btn {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  background-image: var(--glass-gradient);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--shadow-glass), var(--glass-specular-inset);
+  flex-shrink: 0;
+  overflow: visible;
+  pointer-events: auto;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.header-notif-btn:active {
+  box-shadow: var(--glass-active-glow);
+  transform: scale(0.96);
+}
+
+.header-notif-btn--unread {
+  border: none;
+}
+
+.header-notif-btn--active {
+  border: none;
+  background-color: transparent;
+  background-image: var(--surface-tab-lens);
+  box-shadow: var(--shadow-glass), var(--tab-lens-shadow);
+}
+
+.header-notif-badge {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  min-height: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: var(--color-09);
+  box-shadow:
+    0 2px 6px rgba(255, 59, 48, 0.40),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.header-notif-badge-text {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.header-auth {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  background-image: var(--glass-gradient);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--shadow-glass), var(--glass-specular-inset);
+  flex-shrink: 0;
+  pointer-events: auto;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.header-auth:active {
+  box-shadow: var(--glass-active-glow);
+  transform: scale(0.96);
+}
+
+.header-auth-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+  color: var(--color-01);
+  text-shadow: var(--glass-text-shadow);
+  white-space: nowrap;
+  flex-shrink: 0;
+}

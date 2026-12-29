@@ -1,0 +1,459 @@
+import '@testing-library/jest-dom/vitest';
+import { act, fireEvent, render, waitFor } from '@lynx-js/react/testing-library';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { saveStoredGuestToken, setApiBaseUrl, setAuthToken } from '../api/client';
+import { MONOPOLY_RULE_PRESETS } from '../api/minigames';
+import { App } from '../App';
+import { resetNativeStorageForTest } from '../lib/nativeStorage';
+import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
+import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
+import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
+import { RoomLobbySheet } from '../screens/minigame/RoomLobbySheet';
+import { UnoLobbySheet } from '../screens/minigame/UnoLobbySheet';
+
+function getLynxObj(): Record<string, unknown> {
+  const g = globalThis as unknown as { lynx?: Record<string, unknown> };
+  if (!g.lynx) g.lynx = {};
+  return g.lynx;
+}
+
+const mockT = (key: string, params?: Record<string, string | number>) => {
+  if (!params) return key;
+  return `${key}:${JSON.stringify(params)}`;
+};
+
+describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanup & Visibility Polling Pause)', () => {
+  const originalFetch = globalThis.fetch;
+  let prevGlobalProps: unknown;
+  let prevNativeModules: unknown;
+
+  beforeEach(() => {
+    prevGlobalProps = getLynxObj().__globalProps;
+    prevNativeModules = (globalThis as unknown as Record<string, unknown>).NativeModules;
+    getLynxObj().__globalProps = {};
+    window.localStorage.clear();
+    resetNativeStorageForTest();
+    resetSnowfallSuppressionCountForTest();
+    setApiBaseUrl('https://api.mini-games.codeandcafe.com');
+    setAuthToken(null);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    getLynxObj().__globalProps = prevGlobalProps;
+    (globalThis as unknown as Record<string, unknown>).NativeModules = prevNativeModules;
+    resetNativeStorageForTest();
+    resetSnowfallSuppressionCountForTest();
+    setAuthToken(null);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('launches directly into MiniGameScreen with 3 Arcade tabs (Mini Game, Rankings, Account) and navigates cleanly without blog tabs', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/minigames/guest-session')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              guestToken: 'guest-tok-arcade',
+              guest: { id: 'g-1', displayName: 'Arcade Guest', avatarSeed: 'AG' },
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes('/leaderboard')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ entries: [], total: 0, myEntry: null }), { status: 200 }),
+        );
+      }
+      if (url.includes('/history')) {
+        return Promise.resolve(new Response(JSON.stringify({ matches: [] }), { status: 200 }));
+      }
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    }) as unknown as typeof fetch;
+
+    const { container, getAllByText, getByText, queryByText } = render(<App />);
+
+    // Exactly 3 standalone tabs; blog/chat/write tabs are completely gone
+    expect(container.querySelectorAll('.bottom-tab-item')).toHaveLength(3);
+    expect(getByText('Mini Game')).toBeTruthy();
+    expect(getByText('Xếp hạng')).toBeTruthy();
+    expect(getByText('Tài khoản')).toBeTruthy();
+    expect(queryByText('Trang chủ')).toBeNull();
+    expect(queryByText('Tin nhắn')).toBeNull();
+    expect(queryByText('Viết bài')).toBeNull();
+
+    // Default home screen is MiniGameScreen
+    await waitFor(() => {
+      expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
+    });
+
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 4 games
+    fireEvent.tap(getByText('Xếp hạng'));
+    await waitFor(() => {
+      expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
+      expect(getByText('Gunny II')).toBeTruthy();
+      expect(getByText('UNO HD')).toBeTruthy();
+      expect(getByText('Mèo Nổ')).toBeTruthy();
+    });
+
+    // Switch to Account tab -> renders Guest Login/Profile & Theme/Language Settings
+    fireEvent.tap(getByText('Tài khoản'));
+    await waitFor(() => {
+      expect(getAllByText('Đăng nhập').length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it('calls leave*Room() on backdrop/close dismissal for ALL 4 Lobby Sheets and pauses 3s waiting-room polling when document.hidden === true', async () => {
+    vi.useFakeTimers();
+
+    const calls: Array<{ url: string; method: string }> = [];
+    const makeWaitingRoom = (id: string, code: string) => ({
+      id,
+      code,
+      status: 'waiting',
+      mode: 'online_mixed',
+      maxPlayers: 4,
+      hostPlayerId: 'self-1',
+      players: [
+        {
+          id: 'p-1',
+          playerId: 'self-1',
+          displayName: 'Host',
+          playerType: 'guest',
+          isHost: true,
+          isAi: false,
+          ready: true,
+          connected: true,
+          team: 1,
+          seatIndex: 0,
+        },
+      ],
+      gameState: null,
+      version: 1,
+    });
+
+    globalThis.fetch = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method });
+
+      if (url.endsWith('/api/minigames/monopoly/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('mp-room-1', 'MP111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/gunny/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('gn-room-1', 'GN111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/uno/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('un-room-1', 'UN111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/kittens/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('ek-room-1', 'EK111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.includes('/rooms/mp-room-1') && method === 'GET') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('mp-room-1', 'MP111') }), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ ok: true, rooms: [] }), { status: 200 }));
+    }) as unknown as typeof fetch;
+
+    const flush = async () => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+    };
+
+    // 1. Monopoly RoomLobbySheet: create waiting room -> verify polling pauses when hidden -> dismiss via backdrop calls /leave
+    const mpOnClose = vi.fn();
+    const mpView = render(
+      <RoomLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        selectedToken="nonla"
+        maxPlayers={4}
+        botDifficulty="medium"
+        rules={MONOPOLY_RULE_PRESETS.official}
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={mpOnClose}
+      />,
+    );
+
+    fireEvent.tap(mpView.getByText('minigame.createAction'));
+    await flush();
+    expect(mpView.getByText('MP111')).toBeTruthy();
+
+    // Foreground poll ticks once after 3s
+    const getCountBefore = calls.filter((c) => c.method === 'GET' && c.url.includes('mp-room-1')).length;
+    await act(async () => {
+      vi.advanceTimersByTime(3100);
+      await Promise.resolve();
+    });
+    const getCountAfterFg = calls.filter((c) => c.method === 'GET' && c.url.includes('mp-room-1')).length;
+    expect(getCountAfterFg).toBe(getCountBefore + 1);
+
+    // Backgrounding pauses polling completely
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await act(async () => {
+      vi.advanceTimersByTime(9500);
+      await Promise.resolve();
+    });
+    const getCountAfterBg = calls.filter((c) => c.method === 'GET' && c.url.includes('mp-room-1')).length;
+    expect(getCountAfterBg).toBe(getCountAfterFg);
+
+    // Restore foreground & tap backdrop -> MUST call POST /api/minigames/monopoly/rooms/mp-room-1/leave
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    const mpBackdrop = mpView.container.querySelector('.minigame-lobby-backdrop')!;
+    fireEvent.tap(mpBackdrop);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/monopoly/rooms/mp-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(mpOnClose).toHaveBeenCalledTimes(1);
+    mpView.unmount();
+
+    // 2. GunnyLobbySheet: create waiting room -> tap close icon calls /leave
+    const gnOnClose = vi.fn();
+    const gnView = render(
+      <GunnyLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        gameMode="online_pvp"
+        mapId="bridge"
+        bossId="ant_queen"
+        weaponId="lugach"
+        avatarId="knight"
+        teamSize={1}
+        botDifficulty="medium"
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={gnOnClose}
+      />,
+    );
+    fireEvent.tap(gnView.getByText('minigame.createAction'));
+    await flush();
+    expect(gnView.getByText('GN111')).toBeTruthy();
+    fireEvent.tap(gnView.container.querySelector('.minigame-icon-btn')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/gunny/rooms/gn-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(gnOnClose).toHaveBeenCalledTimes(1);
+    gnView.unmount();
+
+    // 3. UnoLobbySheet: create waiting room -> tap backdrop calls /leave
+    const unOnClose = vi.fn();
+    const unView = render(
+      <UnoLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        mode="classic"
+        maxPlayers={4}
+        targetScore={0}
+        turnTimeoutSec={20}
+        aiDifficulty="medium"
+        avatarId="fox"
+        tableTheme="emerald"
+        rules={{
+          mode: 'classic',
+          stackDraw2: false,
+          stackDraw4: false,
+          crossTierStacking: false,
+          sevenZeroSwap: false,
+          jumpIn: false,
+          drawUntilPlayable: false,
+          wild4Challenge: true,
+          forcePlay: false,
+          mercyLimit: 0,
+          targetScore: 0,
+          turnTimeoutSec: 20,
+        }}
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={unOnClose}
+      />,
+    );
+    fireEvent.tap(unView.getByText('minigame.createAction'));
+    await flush();
+    expect(unView.getByText('UN111')).toBeTruthy();
+    fireEvent.tap(unView.container.querySelector('.minigame-lobby-backdrop')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/uno/rooms/un-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(unOnClose).toHaveBeenCalledTimes(1);
+    unView.unmount();
+
+    // 4. KittensLobbySheet: create waiting room -> tap close icon calls /leave
+    const ekOnClose = vi.fn();
+    const ekView = render(
+      <KittensLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        mode="classic"
+        maxPlayers={4}
+        turnTimeoutSec={20}
+        aiDifficulty="medium"
+        avatarId="bomber"
+        tableTheme="cat_cafe"
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={ekOnClose}
+      />,
+    );
+    fireEvent.tap(ekView.getByText('minigame.createAction'));
+    await flush();
+    expect(ekView.getByText('EK111')).toBeTruthy();
+    fireEvent.tap(ekView.container.querySelector('.minigame-icon-btn')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/kittens/rooms/ek-room-1/leave'),
+      ),
+    ).toBe(true);
+    // Leave active room works for KittensLobbySheet too
+    expect(ekOnClose).toHaveBeenCalledTimes(1);
+    ekView.unmount();
+  });
+
+  it('launches Rauthy OIDC SSO from ProfileScreen to api.mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {
+    const bridgeCalls: Array<{ name: string; data: Record<string, unknown> }> = [];
+
+    (globalThis as unknown as Record<string, unknown>).NativeModules = {
+      bridge: {
+        call: vi.fn((name: string, data: Record<string, unknown>, cb?: (res: unknown) => void) => {
+          bridgeCalls.push({ name, data });
+          cb?.({ launched: true, ok: true });
+        }),
+      },
+    };
+
+    saveStoredGuestToken('guest-claim-sso-tok');
+    const fetchUrls: string[] = [];
+    globalThis.fetch = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      fetchUrls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url.includes('/api/users/profile')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'sso-user-1',
+              username: 'hieusso',
+              fullName: 'Hieu SSO',
+              email: 'hieu@codeandcafe.com',
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes('/api/minigames/guest-session/claim')) {
+        return Promise.resolve(new Response(JSON.stringify({ claimed: true }), { status: 200 }));
+      }
+      if (url.includes('/auth/logout')) {
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ entries: [], total: 0, myEntry: null, matches: [] }), {
+          status: 200,
+        }),
+      );
+    }) as unknown as typeof fetch;
+
+    const { getByText } = render(<App />);
+
+    // Open Account tab -> tap 1-click Rauthy SSO button
+    fireEvent.tap(getByText('Tài khoản'));
+    await waitFor(() => {
+      expect(getByText('Đăng nhập bằng CNC SSO')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('Đăng nhập bằng CNC SSO'));
+    await waitFor(() => {
+      expect(
+        bridgeCalls.some(
+          (c) =>
+            c.name === 'auth.openSso' &&
+            c.data.url === 'https://api.mini-games.codeandcafe.com/auth/rauthy',
+        ),
+      ).toBe(true);
+    });
+
+    // Native Android RauthySsoDialogController intercepts /auth/sso-callback and dispatches ssoSession
+    const emitter = (
+      getLynxObj().getJSModule as ((name: string) => { emit?: (ev: string, data: unknown[]) => void })
+    )('GlobalEventEmitter');
+    act(() => {
+      emitter.emit?.('ssoSession', [{ token: 'rauthy-jwt-1', userId: 'sso-user-1' }]);
+    });
+
+    await waitFor(() => {
+      expect(getByText('Hieu SSO')).toBeTruthy();
+      expect(getByText('@hieusso')).toBeTruthy();
+    });
+    expect(fetchUrls.some((u) => u.includes('/api/users/profile'))).toBe(true);
+
+    // Claim Guest Stats into the newly signed-in Rauthy SSO account
+    await waitFor(() => {
+      expect(getByText('Gộp thành tích Khách')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('Gộp thành tích Khách'));
+    await waitFor(() => {
+      expect(fetchUrls.some((u) => u.includes('/api/minigames/guest-session/claim'))).toBe(true);
+    });
+
+    // Logout calls GET /auth/logout and clears session cleanly
+    fireEvent.tap(getByText('Đăng xuất'));
+    await waitFor(() => {
+      expect(fetchUrls.some((u) => u.includes('/auth/logout'))).toBe(true);
+      expect(getByText('Đăng nhập bằng CNC SSO')).toBeTruthy();
+    });
+  });
+});

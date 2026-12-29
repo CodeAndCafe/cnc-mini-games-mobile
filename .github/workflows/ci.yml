@@ -1,0 +1,36 @@
+name: CI — CNC Mini Games Mobile
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**', 'chore/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, Vitest (Lynx + Shell) & Asset Builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck (Root + Android Web Shell + Web Preview)
+        run: npm run check
+
+      - name: Run both Vitest suites (ReactLynx + Android Web Shell)
+        run: npm test
+
+      - name: Build ReactLynx + Android WebView Shell & Sync Offline Assets
+        run: npm run build:android-assets
+
+      - name: Build Desktop Web Preview
+        run: npm run build:web-preview

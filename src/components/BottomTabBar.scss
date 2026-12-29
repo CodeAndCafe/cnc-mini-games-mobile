@@ -1,0 +1,140 @@
+.bottom-tab-wrapper {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-chrome, 20);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 12px calc(10px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))) 12px;
+  background-color: transparent;
+  overflow: visible;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.bottom-tab-scroll-fade {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(88px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  background-color: transparent;
+  background-image: var(--scroll-edge-bottom);
+  pointer-events: none;
+}
+
+.bottom-tab-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 2px;
+  width: 100%;
+  min-height: 62px;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  background-image: var(--glass-gradient);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--shadow-glass), var(--glass-specular-inset);
+  flex-shrink: 0;
+  pointer-events: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bottom-tab-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 56px;
+  min-height: 50px;
+  padding: 4px 2px;
+  gap: 2px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bottom-tab-item:active {
+  box-shadow: var(--tonal-active-glow);
+  transform: scale(0.965);
+}
+
+.bottom-tab-item--active {
+  border: none;
+  background-color: transparent;
+  background-image: var(--surface-tab-lens);
+  box-shadow: var(--tab-lens-shadow);
+}
+
+.bottom-tab-icon-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 22px;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.bottom-tab-badge {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  min-height: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: var(--color-09);
+  box-shadow:
+    0 2px 6px rgba(255, 59, 48, 0.40),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55);
+  box-sizing: border-box;
+}
+
+.bottom-tab-badge-text {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.bottom-tab-label {
+  max-width: 100%;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--ink-muted);
+  text-shadow: var(--glass-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bottom-tab-label--active {
+  font-weight: 700;
+  color: var(--color-01);
+}

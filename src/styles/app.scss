@@ -1,0 +1,461 @@
+@use './tokens';
+
+page {
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+}
+
+.app-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  background-color: var(--canvas-bg);
+  color: var(--color-01);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+.app-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: transparent;
+}
+
+.screen-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.screen-container {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  padding: calc(14px + var(--chrome-top, 0px)) 16px calc(24px + var(--chrome-bottom, 0px)) 16px;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.card-surface {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  background-color: var(--surface-card);
+  border: none;
+  border-radius: var(--radius-card-compact, 18px);
+  padding: 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: var(--shadow-card);
+}
+
+.btn-primary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: var(--prominent-fill);
+  background-image: var(--prominent-sheen);
+  box-shadow: var(--prominent-shadow);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-primary:active {
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.72),
+    inset 0 0 16px rgba(255, 255, 255, 0.24),
+    0 4px 14px rgba(0, 113, 227, 0.30);
+  transform: scale(0.97);
+}
+
+.btn-primary-text {
+  color: var(--prominent-fg, #ffffff);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.btn-primary--disabled {
+  opacity: 0.55;
+}
+
+.btn-primary--disabled:active {
+  box-shadow: var(--prominent-shadow);
+  transform: none;
+}
+
+.btn-outline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: var(--surface-control-tonal);
+  box-shadow: var(--tonal-specular-inset);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-outline:active {
+  box-shadow: var(--tonal-active-glow);
+  transform: scale(0.97);
+}
+
+.btn-outline-text {
+  color: var(--color-01);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.btn-danger {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-capsule, 999px);
+  background-color: var(--danger-bg);
+  box-shadow: var(--tonal-specular-inset);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-danger:active {
+  box-shadow: var(--tonal-active-glow);
+  transform: scale(0.97);
+}
+
+.btn-danger-text {
+  color: var(--danger-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.status-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: var(--radius-control, 14px);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.status-banner--error {
+  border: none;
+  background-color: var(--danger-bg);
+  box-shadow: none;
+}
+
+.status-banner--success {
+  border: none;
+  background-color: var(--success-bg);
+  box-shadow: none;
+}
+
+.status-banner-text {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-01);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.status-banner-text--error {
+  color: var(--danger-ink);
+}
+
+.status-banner-text--success {
+  color: var(--success-ink);
+}
+
+.section-heading {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 27px;
+  letter-spacing: -0.3px;
+  color: var(--color-01);
+}
+
+.muted-text {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-05);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  padding: 36px 20px;
+  gap: 12px;
+  border: none;
+  border-radius: var(--radius-card-compact, 18px);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+}
+
+.skeleton-block {
+  border-radius: var(--radius-control-inner, 10px);
+  background-color: var(--border-subtle);
+}
+
+/* ============================================================
+   Lynx-Safe Accessibility Overrides (SPEC 2.4)
+   Restore explicit 1px solid var(--border-strong) ONLY under
+   a11y-reduce-transparency and a11y-more-contrast.
+   ============================================================ */
+
+.app-shell.a11y-reduce-transparency .header-bar,
+.app-shell.a11y-reduce-transparency .header-glass-pill,
+.app-shell.a11y-reduce-transparency .header-child-title-pill,
+.app-shell.a11y-reduce-transparency .header-back-btn,
+.app-shell.a11y-reduce-transparency .header-notif-btn,
+.app-shell.a11y-reduce-transparency .header-auth,
+.app-shell.a11y-reduce-transparency .bottom-tab-bar,
+.app-shell.a11y-reduce-transparency .notif-toast-card,
+.app-shell.a11y-reduce-transparency .notif-sheet-card,
+.app-shell.a11y-reduce-transparency .forward-sheet-card,
+.app-shell.a11y-reduce-transparency .external-share-sheet-card,
+.app-shell.a11y-reduce-transparency .delete-post-sheet-card,
+.app-shell.a11y-reduce-transparency .incoming-call-sheet-card,
+.app-shell.a11y-reduce-transparency .chat-sheet-card,
+.app-shell.a11y-reduce-transparency .chat-thread-header,
+.app-shell.a11y-reduce-transparency .chat-composer,
+.app-shell.a11y-reduce-transparency .lynx-input-box--glass-pill,
+.app-shell.a11y-reduce-transparency .home-icon-btn,
+.app-shell.a11y-reduce-transparency .home-refresh-btn {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-shell.a11y-reduce-transparency .header-glass-pill,
+.app-shell.a11y-reduce-transparency .header-child-title-pill,
+.app-shell.a11y-reduce-transparency .header-back-btn,
+.app-shell.a11y-reduce-transparency .header-notif-btn,
+.app-shell.a11y-reduce-transparency .header-auth,
+.app-shell.a11y-reduce-transparency .bottom-tab-bar,
+.app-shell.a11y-reduce-transparency .lynx-input-box--glass-pill,
+.app-shell.a11y-reduce-transparency .home-icon-btn,
+.app-shell.a11y-reduce-transparency .home-refresh-btn {
+  background-color: var(--surface-glass-regular);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-reduce-transparency .notif-sheet-card,
+.app-shell.a11y-reduce-transparency .forward-sheet-card,
+.app-shell.a11y-reduce-transparency .external-share-sheet-card,
+.app-shell.a11y-reduce-transparency .delete-post-sheet-card,
+.app-shell.a11y-reduce-transparency .incoming-call-sheet-card,
+.app-shell.a11y-reduce-transparency .chat-sheet-card {
+  background-color: var(--surface-glass-sheet);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-reduce-transparency .notif-toast-card {
+  background-color: var(--surface-glass-toast);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-reduce-transparency .bottom-tab-item--active,
+.app-shell.a11y-reduce-transparency .header-notif-btn--active,
+.app-shell.a11y-reduce-transparency .notif-sheet-tab--active,
+.app-shell.a11y-reduce-transparency .forward-tab-pill--active {
+  background-color: var(--surface-tab-active);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-reduce-transparency .btn-outline,
+.app-shell.a11y-reduce-transparency .btn-danger,
+.app-shell.a11y-reduce-transparency .notif-sheet-status,
+.app-shell.a11y-reduce-transparency .notif-sheet-mark-all,
+.app-shell.a11y-reduce-transparency .notif-sheet-close-btn,
+.app-shell.a11y-reduce-transparency .notif-sheet-tab,
+.app-shell.a11y-reduce-transparency .notif-toast-dismiss-btn,
+.app-shell.a11y-reduce-transparency .forward-sheet-close,
+.app-shell.a11y-reduce-transparency .external-share-sheet-close,
+.app-shell.a11y-reduce-transparency .delete-post-sheet-close,
+.app-shell.a11y-reduce-transparency .delete-post-sheet-cancel,
+.app-shell.a11y-reduce-transparency .external-share-copy-btn,
+.app-shell.a11y-reduce-transparency .external-share-forward-row,
+.app-shell.a11y-reduce-transparency .forward-tab-pill,
+.app-shell.a11y-reduce-transparency .forward-new-group-toggle {
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-more-contrast .header-glass-pill,
+.app-shell.a11y-more-contrast .header-child-title-pill,
+.app-shell.a11y-more-contrast .header-back-btn,
+.app-shell.a11y-more-contrast .header-notif-btn,
+.app-shell.a11y-more-contrast .header-auth,
+.app-shell.a11y-more-contrast .bottom-tab-bar,
+.app-shell.a11y-more-contrast .bottom-tab-item--active,
+.app-shell.a11y-more-contrast .notif-toast-card,
+.app-shell.a11y-more-contrast .notif-sheet-card,
+.app-shell.a11y-more-contrast .forward-sheet-card,
+.app-shell.a11y-more-contrast .external-share-sheet-card,
+.app-shell.a11y-more-contrast .delete-post-sheet-card,
+.app-shell.a11y-more-contrast .incoming-call-sheet-card,
+.app-shell.a11y-more-contrast .chat-sheet-card,
+.app-shell.a11y-more-contrast .notif-sheet-status,
+.app-shell.a11y-more-contrast .notif-sheet-mark-all,
+.app-shell.a11y-more-contrast .notif-sheet-close-btn,
+.app-shell.a11y-more-contrast .notif-sheet-tab,
+.app-shell.a11y-more-contrast .notif-toast-dismiss-btn,
+.app-shell.a11y-more-contrast .forward-sheet-close,
+.app-shell.a11y-more-contrast .external-share-sheet-close,
+.app-shell.a11y-more-contrast .delete-post-sheet-close,
+.app-shell.a11y-more-contrast .delete-post-sheet-cancel,
+.app-shell.a11y-more-contrast .external-share-copy-btn,
+.app-shell.a11y-more-contrast .external-share-tile,
+.app-shell.a11y-more-contrast .external-share-forward-row,
+.app-shell.a11y-more-contrast .forward-tab-pill,
+.app-shell.a11y-more-contrast .forward-new-group-toggle,
+.app-shell.a11y-more-contrast .lynx-input-box,
+.app-shell.a11y-more-contrast .lynx-input-box--glass-pill,
+.app-shell.a11y-more-contrast .home-icon-btn,
+.app-shell.a11y-more-contrast .home-refresh-btn,
+.app-shell.a11y-more-contrast .home-all-pill,
+.app-shell.a11y-more-contrast .category-tag,
+.app-shell.a11y-more-contrast .card-surface,
+.app-shell.a11y-more-contrast .empty-state,
+.app-shell.a11y-more-contrast .btn-outline,
+.app-shell.a11y-more-contrast .btn-danger {
+  border: 1px solid var(--border-strong);
+}
+
+.app-shell.a11y-reduce-motion,
+.app-shell.a11y-reduce-motion .header-bar,
+.app-shell.a11y-reduce-motion .header-glass-pill,
+.app-shell.a11y-reduce-motion .header-brand,
+.app-shell.a11y-reduce-motion .header-back-btn,
+.app-shell.a11y-reduce-motion .header-notif-btn,
+.app-shell.a11y-reduce-motion .header-auth,
+.app-shell.a11y-reduce-motion .bottom-tab-bar,
+.app-shell.a11y-reduce-motion .bottom-tab-item,
+.app-shell.a11y-reduce-motion .post-card,
+.app-shell.a11y-reduce-motion .category-tag,
+.app-shell.a11y-reduce-motion .notif-toast-card,
+.app-shell.a11y-reduce-motion .notif-sheet-card,
+.app-shell.a11y-reduce-motion .forward-sheet-card,
+.app-shell.a11y-reduce-motion .external-share-sheet-card,
+.app-shell.a11y-reduce-motion .delete-post-sheet-card,
+.app-shell.a11y-reduce-motion .delete-post-sheet-close,
+.app-shell.a11y-reduce-motion .delete-post-sheet-cancel,
+.app-shell.a11y-reduce-motion .delete-post-sheet-confirm,
+.app-shell.a11y-reduce-motion .incoming-call-sheet-card,
+.app-shell.a11y-reduce-motion .incoming-call-action,
+.app-shell.a11y-reduce-motion .chat-sheet-card,
+.app-shell.a11y-reduce-motion .chat-conv-card,
+.app-shell.a11y-reduce-motion .chat-composer-send,
+.app-shell.a11y-reduce-motion .home-refresh-btn,
+.app-shell.a11y-reduce-motion .home-all-pill,
+.app-shell.a11y-reduce-motion .home-page-num,
+.app-shell.a11y-reduce-motion .comment-action-pill,
+.app-shell.a11y-reduce-motion .compose-mode-tab,
+.app-shell.a11y-reduce-motion .about-arch-tab,
+.app-shell.a11y-reduce-motion .btn-primary,
+.app-shell.a11y-reduce-motion .btn-outline,
+.app-shell.a11y-reduce-motion .btn-danger {
+  transition: none;
+  animation: none;
+  transform: none;
+}
+
+.app-shell.a11y-reduce-motion .header-brand:active,
+.app-shell.a11y-reduce-motion .header-back-btn:active,
+.app-shell.a11y-reduce-motion .header-notif-btn:active,
+.app-shell.a11y-reduce-motion .header-auth:active,
+.app-shell.a11y-reduce-motion .bottom-tab-item:active,
+.app-shell.a11y-reduce-motion .post-card:active,
+.app-shell.a11y-reduce-motion .category-tag:active,
+.app-shell.a11y-reduce-motion .chat-conv-card:active,
+.app-shell.a11y-reduce-motion .chat-composer-send:active,
+.app-shell.a11y-reduce-motion .home-refresh-btn:active,
+.app-shell.a11y-reduce-motion .home-all-pill:active,
+.app-shell.a11y-reduce-motion .home-page-num:active,
+.app-shell.a11y-reduce-motion .comment-action-pill:active,
+.app-shell.a11y-reduce-motion .compose-mode-tab:active,
+.app-shell.a11y-reduce-motion .about-arch-tab:active,
+.app-shell.a11y-reduce-motion .btn-primary:active,
+.app-shell.a11y-reduce-motion .btn-outline:active,
+.app-shell.a11y-reduce-motion .btn-danger:active,
+.app-shell.a11y-reduce-motion .delete-post-sheet-close:active,
+.app-shell.a11y-reduce-motion .delete-post-sheet-cancel:active,
+.app-shell.a11y-reduce-motion .delete-post-sheet-confirm:active,
+.app-shell.a11y-reduce-motion .incoming-call-action:active {
+  transform: none;
+}
+
+.pull-refresh-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: var(--surface-elevated);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+}
+
+.pull-refresh-pill-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-05);
+  white-space: nowrap;
+}

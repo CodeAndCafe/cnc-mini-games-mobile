@@ -1,0 +1,134 @@
+import { lazy, Suspense, type MutableRefObject } from 'react';
+import type {
+  GunnyLaunchConfig,
+  GunnyScoreReport,
+} from './gunny/gunnyTypes';
+import type {
+  MonopolyLaunchConfig,
+  MonopolyScoreReport,
+} from './monopoly/monopolyTypes';
+import type {
+  KittensOverlayConfig,
+  KittensOverlayScoreReport,
+  UnoOverlayConfig,
+  UnoOverlayScoreReport,
+} from '../shell/useMinigameOverlayState';
+
+const MonopolyGameOverlay = lazy(() => import('./monopoly/MonopolyGameOverlay'));
+const GunnyGameOverlay = lazy(
+  () => import(/* webpackChunkName: "gunny-game" */ './gunny/GunnyGameOverlay'),
+);
+const UnoGameOverlay = lazy(
+  () => import(/* webpackChunkName: "uno-game" */ './uno/UnoGameOverlay'),
+);
+const KittensGameOverlay = lazy(
+  () => import(/* webpackChunkName: "kittens-game" */ './kittens/KittensGameOverlay'),
+);
+
+export interface MinigameOverlayHostProps {
+  containerMode: 'viewport' | 'contained';
+  safeAreaTop?: number;
+  safeAreaBottom?: number;
+  monopolyConfig: MonopolyLaunchConfig | null;
+  monopolyBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onMonopolyScoreUpdated: (report: MonopolyScoreReport) => void;
+  onCloseMonopoly: () => void;
+  gunnyConfig: GunnyLaunchConfig | null;
+  gunnyBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onGunnyScoreUpdated: (report: GunnyScoreReport) => void;
+  onCloseGunny: () => void;
+  unoConfig: UnoOverlayConfig | null;
+  unoBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onUnoScoreUpdated: (report: UnoOverlayScoreReport) => void;
+  onCloseUno: () => void;
+  kittensConfig: KittensOverlayConfig | null;
+  kittensBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onKittensScoreUpdated: (report: KittensOverlayScoreReport) => void;
+  onCloseKittens: () => void;
+}
+
+/**
+ * Shared lazy-loaded overlay host for all 4 playable React 19 mini-games,
+ * mounted identically by both `android-web-shell` and `web-preview`.
+ */
+export function MinigameOverlayHost({
+  containerMode,
+  safeAreaTop,
+  safeAreaBottom,
+  monopolyConfig,
+  monopolyBackHandlerRef,
+  onMonopolyScoreUpdated,
+  onCloseMonopoly,
+  gunnyConfig,
+  gunnyBackHandlerRef,
+  onGunnyScoreUpdated,
+  onCloseGunny,
+  unoConfig,
+  unoBackHandlerRef,
+  onUnoScoreUpdated,
+  onCloseUno,
+  kittensConfig,
+  kittensBackHandlerRef,
+  onKittensScoreUpdated,
+  onCloseKittens,
+}: MinigameOverlayHostProps) {
+  return (
+    <>
+      {monopolyConfig && (
+        <Suspense fallback={null}>
+          <MonopolyGameOverlay
+            config={monopolyConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={monopolyBackHandlerRef}
+            onScoreUpdated={onMonopolyScoreUpdated}
+            onClose={onCloseMonopoly}
+          />
+        </Suspense>
+      )}
+
+      {gunnyConfig && (
+        <Suspense fallback={null}>
+          <GunnyGameOverlay
+            config={gunnyConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={gunnyBackHandlerRef}
+            onScoreUpdated={onGunnyScoreUpdated}
+            onClose={onCloseGunny}
+          />
+        </Suspense>
+      )}
+
+      {unoConfig && (
+        <Suspense fallback={null}>
+          <UnoGameOverlay
+            config={unoConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={unoBackHandlerRef}
+            onScoreUpdated={onUnoScoreUpdated}
+            onClose={onCloseUno}
+          />
+        </Suspense>
+      )}
+
+      {kittensConfig && (
+        <Suspense fallback={null}>
+          <KittensGameOverlay
+            config={kittensConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={kittensBackHandlerRef}
+            onScoreUpdated={onKittensScoreUpdated}
+            onClose={onCloseKittens}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}
