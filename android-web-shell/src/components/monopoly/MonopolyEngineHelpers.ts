@@ -7,6 +7,7 @@ import {
   MONOPOLY_CONSTANTS,
   OWNABLE_TILE_INDICES,
   TOKEN_SPECS,
+  formatVndK,
   getGroupTileIndices,
   getTileSpec,
 } from './boardData';
@@ -34,7 +35,8 @@ export function computeRuleMode(rules: GameRulesConfig): RuleMode {
     rules.incomeTaxChoice ||
     rules.noRentInJail ||
     rules.skipAuctionOnDecline ||
-    rules.vietnamQuickWin
+    rules.vietnamQuickWin ||
+    rules.visitUpgrade
   ) {
     return 'house';
   }
@@ -194,6 +196,7 @@ export function cloneState(state: MonopolyGameState): MonopolyGameState {
         houses: prop.houses,
         hotel: prop.hotel,
         mortgaged: prop.mortgaged,
+        ownerVisits: prop.ownerVisits ?? 0,
       };
     }
   }
@@ -237,6 +240,7 @@ export function cloneState(state: MonopolyGameState): MonopolyGameState {
       noRentInJail: Boolean(state.rules.noRentInJail),
       skipAuctionOnDecline: Boolean(state.rules.skipAuctionOnDecline),
       vietnamQuickWin: Boolean(state.rules.vietnamQuickWin),
+      visitUpgrade: Boolean(state.rules.visitUpgrade),
     },
     players,
     properties,
@@ -418,11 +422,63 @@ export function canPlayerRaiseCash(state: MonopolyGameState, playerId: string): 
   return false;
 }
 
+export function canVisitUpgradeTile(
+  state: MonopolyGameState,
+  playerId: string,
+  tileIndex: number,
+): { ok: boolean; reason?: string } {
+  const player = getPlayerById(state, playerId);
+  const tile = getTileSpec(tileIndex);
+  const prop = state.properties[tileIndex];
+  if (!player || player.bankrupt || !prop || prop.ownerId !== playerId) {
+    return { ok: false, reason: 'not_owner' };
+  }
+  if (tile.type !== 'property' || !tile.houseCost) {
+    return { ok: false, reason: 'not_buildable' };
+  }
+  if (prop.mortgaged) return { ok: false, reason: 'mortgaged' };
+  const level = getPropertyLevel(prop);
+  if (level >= 5) return { ok: false, reason: 'max_level' };
+  if (level === 4 && state.bankHotelsRemaining <= 0) {
+    return { ok: false, reason: 'no_hotels_in_bank' };
+  }
+  if (level < 4 && state.bankHousesRemaining <= 0) {
+    return { ok: false, reason: 'no_houses_in_bank' };
+  }
+  if (player.cash < tile.houseCost) return { ok: false, reason: 'insufficient_cash' };
+  return { ok: true };
+}
+
+export function canTradeTile(
+  state: MonopolyGameState,
+  ownerId: string,
+  tileIndex: number,
+): boolean {
+  const p = state.properties[tileIndex];
+  if (!p || p.ownerId !== ownerId) return false;
+  if (state.rules.visitUpgrade) {
+    return p.houses === 0 && !p.hotel;
+  }
+  const spec = getTileSpec(tileIndex);
+  return !(spec.colorGroup && groupHasAnyBuildings(state, spec.colorGroup));
+}
+
 export function canBuildOnTile(
   state: MonopolyGameState,
   playerId: string,
   tileIndex: number,
 ): { ok: boolean; reason?: string } {
+  if (state.rules.visitUpgrade) {
+    const cur = getCurrentPlayer(state);
+    if (
+      state.phase !== 'upgrade_decision' ||
+      state.pendingUpgradeTileIndex !== tileIndex ||
+      cur?.id !== playerId
+    ) {
+      return { ok: false, reason: 'visit_upgrade_only' };
+    }
+    return canVisitUpgradeTile(state, playerId, tileIndex);
+  }
   const player = getPlayerById(state, playerId);
   const tile = getTileSpec(tileIndex);
   const prop = state.properties[tileIndex];
@@ -466,6 +522,12 @@ export function canSellOnTile(
   if (tile.type !== 'property' || !tile.colorGroup) return { ok: false, reason: 'not_buildable' };
   const level = getPropertyLevel(prop);
   if (level <= 0) return { ok: false, reason: 'no_buildings' };
+  if (state.rules.visitUpgrade) {
+    if (prop.hotel && state.bankHousesRemaining < 4) {
+      return { ok: true, shortageTargetLevel: Math.max(0, Math.min(3, state.bankHousesRemaining)) };
+    }
+    return { ok: true };
+  }
   const groupIndices = getGroupTileIndices(tile.colorGroup);
   const maxLevel = Math.max(...groupIndices.map((i) => getPropertyLevel(state.properties[i])));
   if (level < maxLevel) return { ok: false, reason: 'uneven_sell' };
@@ -489,6 +551,71 @@ export function canSellOnTile(
   return { ok: true };
 }
 
+export function applySellHouseAction(
+  state: MonopolyGameState,
+  actor: PlayerState,
+  tileIndex: number,
+): { ok: boolean; error?: string } {
+  const check = canSellOnTile(state, actor.id, tileIndex);
+  if (!check.ok) return { ok: false, error: check.reason };
+  const tile = getTileSpec(tileIndex);
+  const prop = state.properties[tileIndex];
+  const refundPerUnit = Math.floor((tile.houseCost ?? 0) / 2);
+
+  if (prop.hotel && check.shortageTargetLevel !== undefined && tile.colorGroup) {
+    const target = check.shortageTargetLevel;
+    const targetIndices = state.rules.visitUpgrade
+      ? [tileIndex]
+      : getGroupTileIndices(tile.colorGroup);
+    let unitsSold = 0;
+    for (const idx of targetIndices) {
+      const gp = state.properties[idx];
+      const curLvl = getPropertyLevel(gp);
+      if (curLvl > target) {
+        unitsSold += curLvl - target;
+        if (gp.hotel) {
+          state.bankHotelsRemaining += 1;
+          gp.hotel = false;
+          gp.houses = target;
+          state.bankHousesRemaining -= target;
+        } else {
+          const diff = gp.houses - target;
+          gp.houses = target;
+          state.bankHousesRemaining += diff;
+        }
+      }
+    }
+    const totalRefund = unitsSold * refundPerUnit;
+    actor.cash += totalRefund;
+    pushEvent(
+      state,
+      'house_sold',
+      `${actor.displayName} bán công trình (thiếu nhà Ngân Hàng) thu về ${formatVndK(totalRefund)}.`,
+      `${actor.displayName} liquidated buildings under housing shortage for ${formatVndK(totalRefund)}.`,
+      { actorId: actor.id, tileIndex: tile.index, amount: totalRefund },
+    );
+  } else {
+    if (prop.hotel) {
+      prop.hotel = false;
+      prop.houses = 4;
+      state.bankHotelsRemaining += 1;
+      state.bankHousesRemaining -= 4;
+    } else {
+      prop.houses -= 1;
+      state.bankHousesRemaining += 1;
+    }
+    actor.cash += refundPerUnit;
+    pushEvent(
+      state,
+      'house_sold',
+      `${actor.displayName} bán nhà tại ${tile.nameVi} thu về ${formatVndK(refundPerUnit)}.`,
+      `${actor.displayName} sold a building on ${tile.nameEn} for ${formatVndK(refundPerUnit)}.`,
+      { actorId: actor.id, tileIndex: tile.index, amount: refundPerUnit },
+    );
+  }
+  return { ok: true };
+}
+
 export function canMortgageTile(
   state: MonopolyGameState,
   playerId: string,
@@ -498,6 +625,12 @@ export function canMortgageTile(
   const prop = state.properties[tileIndex];
   if (!prop || prop.ownerId !== playerId) return { ok: false, reason: 'not_owner' };
   if (prop.mortgaged) return { ok: false, reason: 'already_mortgaged' };
+  if (state.rules.visitUpgrade) {
+    if (prop.houses > 0 || prop.hotel) {
+      return { ok: false, reason: 'tile_has_buildings' };
+    }
+    return { ok: true };
+  }
   if (tile.colorGroup && groupHasAnyBuildings(state, tile.colorGroup)) {
     return { ok: false, reason: 'group_has_buildings' };
   }
@@ -564,7 +697,14 @@ export function createLocalMonopolyGame(opts: CreateGameOptions): MonopolyGameSt
 
   const properties: Record<number, PropertyState> = {};
   for (const idx of OWNABLE_TILE_INDICES) {
-    properties[idx] = { tileIndex: idx, ownerId: null, houses: 0, hotel: false, mortgaged: false };
+    properties[idx] = {
+      tileIndex: idx,
+      ownerId: null,
+      houses: 0,
+      hotel: false,
+      mortgaged: false,
+      ownerVisits: 0,
+    };
   }
 
   const state: MonopolyGameState = {
@@ -589,6 +729,7 @@ export function createLocalMonopolyGame(opts: CreateGameOptions): MonopolyGameSt
     canRollAgain: false,
     hasRolledThisTurn: false,
     pendingBuyTileIndex: null,
+    pendingUpgradeTileIndex: null,
     pendingJailEntry: null,
     pendingTaxChoice: null,
     pendingUtilityRoll: false,

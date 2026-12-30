@@ -556,27 +556,6 @@ export class LudoWebglScene {
         (state.legalMoves.length === 1 ? state.legalMoves[0] : undefined);
       if (preview && preview.path.length > 0) {
         const pulse = 0.9 + 0.18 * Math.sin(timeline.clockSec * 7);
-        // Pulsing crimson 3D target rings over EVERY pass-through sweep victim along the path!
-        if (preview.captureTargets && preview.captureTargets.length > 0) {
-          for (const ct of preview.captureTargets) {
-            const cPt = resolvePathPointCanvas(
-              { zone: 'track', trackPos: ct.trackPos },
-              metrics,
-              localPlayer.seatColor,
-            );
-            const wCap = canvasToWorldXZ(cPt.x, cPt.y, metrics);
-            this.pushInst(
-              wCap.x,
-              0.032,
-              wCap.z,
-              0,
-              cellWorld * 0.58 * pulse,
-              1,
-              cellWorld * 0.58 * pulse,
-              [0.95, 0.14, 0.3, 0.96],
-            );
-          }
-        }
         const destNode = preview.path[preview.path.length - 1];
         const destPt = resolvePathPointCanvas(destNode, metrics, localPlayer.seatColor, preview.horseIndex);
         const wDest = canvasToWorldXZ(destPt.x, destPt.y, metrics);
@@ -651,7 +630,16 @@ export class LudoWebglScene {
 
       const dieSize = cellWorld * 0.84;
       const gap = diceVals.length === 2 ? dieSize * 0.76 : 0;
-      const isSpecial = diceAnim ? diceAnim.isDouble || diceAnim.isOneSix : false;
+      const isSpecial = diceAnim
+        ? diceAnim.isDouble ||
+          diceAnim.isOneSix ||
+          (state.mode === 'turbo_arcade' && diceAnim.dice[0] === 6)
+        : state.mode === 'turbo_arcade'
+          ? diceVals.length === 1 && diceVals[0] === 6
+          : diceVals.length === 2 &&
+            (diceVals[0] === diceVals[1] ||
+              (diceVals[0] === 1 && diceVals[1] === 6) ||
+              (diceVals[0] === 6 && diceVals[1] === 1));
 
       for (let i = 0; i < diceVals.length; i += 1) {
         const [rxTarget, rzTarget] = dieRotationForValue(diceVals[i]);

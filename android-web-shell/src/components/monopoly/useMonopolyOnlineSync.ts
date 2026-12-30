@@ -345,6 +345,7 @@ export function useMonopolyOnlineSync(params: UseMonopolyOnlineSyncParams) {
       delayMs = Math.max(t.botCardPostRevealMs, t.botCardRevealMinMs - elapsed);
     } else if (
       gameState.phase === 'auction' ||
+      gameState.phase === 'upgrade_decision' ||
       gameState.phase === 'jail_entry_confirm' ||
       gameState.phase === 'jail_decision' ||
       gameState.phase === 'tax_choice' ||

@@ -533,6 +533,7 @@ export function MonopolyGameOverlay({
   const tradeDisabled =
     Boolean(roomClosedReason) ||
     gameState.phase === 'auction' ||
+    gameState.phase === 'upgrade_decision' ||
     gameState.phase === 'card_reveal' ||
     gameState.phase === 'utility_card_roll' ||
     gameState.phase === 'jail_entry_confirm' ||

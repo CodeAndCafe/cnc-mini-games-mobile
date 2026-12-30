@@ -55,6 +55,7 @@ export interface MonopolyRulesConfig {
   noRentInJail?: boolean;
   skipAuctionOnDecline?: boolean;
   vietnamQuickWin?: boolean;
+  visitUpgrade?: boolean;
 }
 
 export const MONOPOLY_RULE_PRESETS: Record<MonopolyRulePresetId, MonopolyRulesConfig> = {
@@ -66,6 +67,7 @@ export const MONOPOLY_RULE_PRESETS: Record<MonopolyRulePresetId, MonopolyRulesCo
     noRentInJail: false,
     skipAuctionOnDecline: false,
     vietnamQuickWin: false,
+    visitUpgrade: false,
   },
   classic_vn: {
     freeParkingPot: true,
@@ -75,6 +77,7 @@ export const MONOPOLY_RULE_PRESETS: Record<MonopolyRulePresetId, MonopolyRulesCo
     noRentInJail: true,
     skipAuctionOnDecline: false,
     vietnamQuickWin: false,
+    visitUpgrade: false,
   },
   zingplay_quick: {
     freeParkingPot: false,
@@ -84,6 +87,7 @@ export const MONOPOLY_RULE_PRESETS: Record<MonopolyRulePresetId, MonopolyRulesCo
     noRentInJail: false,
     skipAuctionOnDecline: false,
     vietnamQuickWin: true,
+    visitUpgrade: true,
   },
 };
 
@@ -330,6 +334,7 @@ function normalizeRules(raw: unknown): MonopolyRulesConfig {
     noRentInJail: asBoolean(rec?.noRentInJail, false),
     skipAuctionOnDecline: asBoolean(rec?.skipAuctionOnDecline, false),
     vietnamQuickWin: asBoolean(rec?.vietnamQuickWin, false),
+    visitUpgrade: asBoolean(rec?.visitUpgrade, false),
   };
 }
 
@@ -563,10 +568,17 @@ export function normalizeRoomSummary(raw: unknown): MonopolyRoomSummary | null {
   const mode: MonopolyGameMode =
     rawMode === 'online_pvp' || rawMode === 'online_mixed' ? rawMode : 'solo_ai';
   const rules = normalizeRules(rec.rules);
-  const ruleMode: MonopolyRuleMode =
-    rec.ruleMode === 'house' || rules.freeParkingPot || rules.doubleGoSalary || rules.turnLimit > 0
-      ? 'house'
-      : 'official';
+  const hasHouseFlag = Boolean(
+    rules.freeParkingPot ||
+      rules.doubleGoSalary ||
+      rules.turnLimit > 0 ||
+      rules.incomeTaxChoice ||
+      rules.noRentInJail ||
+      rules.skipAuctionOnDecline ||
+      rules.vietnamQuickWin ||
+      rules.visitUpgrade,
+  );
+  const ruleMode: MonopolyRuleMode = rec.ruleMode === 'house' || hasHouseFlag ? 'house' : 'official';
   const diffRaw = asString(rec.botDifficulty);
   const botDifficulty: MonopolyBotDifficulty =
     diffRaw === 'easy' || diffRaw === 'hard' ? diffRaw : 'medium';

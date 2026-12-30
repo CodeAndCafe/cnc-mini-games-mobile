@@ -123,6 +123,14 @@ export const TitleDeedModal = memo(function TitleDeedModal({
               </strong>
             </div>
           )}
+          {state.rules.visitUpgrade && isMine && tile.type === 'property' && (
+            <div className="mp-deed-meta-row" data-testid="mp-deed-owner-visits">
+              <span>{str.deedOwnerVisitsLabel}</span>
+              <strong>
+                {str.upgradeVisitPrefix} {Math.max(1, prop?.ownerVisits ?? 1)}
+              </strong>
+            </div>
+          )}
           {tile.rents && (
             <div className="mp-rent-table">
               {str.deedRentRows.map((label, idx) => {
@@ -205,7 +213,35 @@ export const TitleDeedModal = memo(function TitleDeedModal({
               </button>
             </>
           )}
-          {isMine && buildCheck.ok && (
+          {isMine &&
+            state.phase === 'upgrade_decision' &&
+            state.pendingUpgradeTileIndex === tileIndex &&
+            buildCheck.ok && (
+              <>
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--primary"
+                  onClick={() => {
+                    onAction({ type: 'upgrade_property', tileIndex });
+                    onClose();
+                  }}
+                >
+                  {prop.houses === 4 ? str.deedBuildHotel : str.deedBuildHouse} (
+                  {formatVndK(tile.houseCost ?? 0)})
+                </button>
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--secondary"
+                  onClick={() => {
+                    onAction({ type: 'skip_upgrade' });
+                    onClose();
+                  }}
+                >
+                  {str.skipUpgradeBtn}
+                </button>
+              </>
+            )}
+          {isMine && state.phase !== 'upgrade_decision' && buildCheck.ok && (
             <button
               type="button"
               className="mp-btn mp-btn--primary"
@@ -214,6 +250,11 @@ export const TitleDeedModal = memo(function TitleDeedModal({
               {prop.houses === 4 ? str.deedBuildHotel : str.deedBuildHouse} (
               {formatVndK(tile.houseCost ?? 0)})
             </button>
+          )}
+          {isMine && buildCheck.reason === 'visit_upgrade_only' && (
+            <span className="mp-waiting-note" data-testid="mp-deed-visit-upgrade-hint">
+              {str.deedVisitUpgradeHint}
+            </span>
           )}
           {isMine && sellCheck.ok && (
             <button

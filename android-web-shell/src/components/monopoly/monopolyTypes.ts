@@ -116,6 +116,7 @@ export interface GameRulesConfig {
   noRentInJail?: boolean;
   skipAuctionOnDecline?: boolean;
   vietnamQuickWin?: boolean;
+  visitUpgrade?: boolean;
 }
 
 export type RuleMode = 'official' | 'house';
@@ -157,6 +158,7 @@ export interface PropertyState {
   houses: number;
   hotel: boolean;
   mortgaged: boolean;
+  ownerVisits?: number;
 }
 
 export type AuctionReason = 'declined_purchase' | 'bank_bankruptcy';
@@ -243,6 +245,7 @@ export type GamePhase =
   | 'jail_entry_confirm'
   | 'tax_choice'
   | 'buy_decision'
+  | 'upgrade_decision'
   | 'auction'
   | 'card_reveal'
   | 'utility_card_roll'
@@ -353,6 +356,7 @@ export interface MonopolyGameState {
   canRollAgain: boolean;
   hasRolledThisTurn: boolean;
   pendingBuyTileIndex: number | null;
+  pendingUpgradeTileIndex?: number | null;
   pendingJailEntry?: PendingJailEntry | null;
   pendingTaxChoice?: PendingTaxChoice | null;
   pendingUtilityRoll?: boolean;
@@ -380,6 +384,8 @@ export type ActionPayload =
   | { type: 'roll_dice' }
   | { type: 'buy_property' }
   | { type: 'decline_property' }
+  | { type: 'upgrade_property'; tileIndex?: number }
+  | { type: 'skip_upgrade' }
   | { type: 'auction_bid'; amount: number }
   | { type: 'auction_pass' }
   | { type: 'pay_jail_bail' }
@@ -527,6 +533,7 @@ export function parseMonopolyLaunchConfig(
       noRentInJail: Boolean(rawRules.noRentInJail),
       skipAuctionOnDecline: Boolean(rawRules.skipAuctionOnDecline),
       vietnamQuickWin: Boolean(rawRules.vietnamQuickWin),
+      visitUpgrade: Boolean(rawRules.visitUpgrade),
     },
     locale,
     theme,

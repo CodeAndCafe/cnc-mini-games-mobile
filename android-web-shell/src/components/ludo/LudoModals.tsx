@@ -132,20 +132,23 @@ export function LudoRulesModal({ open, mode, onClose }: LudoRulesModalProps) {
           </p>
           <ul className="ld-rules-list">
             <li>
-              <strong>Xuất Chuồng:</strong>{' '}
+              <strong>Xuất Chuồng &amp; Đổ Tiếp:</strong>{' '}
               {mode === 'turbo_arcade'
-                ? 'Lắc được 1 hoặc 6 để đưa ngựa ra ô xuất phát.'
-                : 'Lắc Đôi (1-1 đến 6-6) hoặc cặp 1-6 để xuất chuồng và nhận thêm 1 lượt.'}
+                ? 'Lắc được 1 hoặc 6 để ra chuồng; chỉ được đổ tiếp khi ra 6 hoặc trúng ô May Mắn +1 Lượt (đá ngựa và về đích không cộng lượt).'
+                : 'Chỉ được đổ tiếp khi lắc Đôi (1-1 đến 6-6) hoặc cặp 1-6 (dùng để ra chuồng). Đá ngựa và khóa vương miện không cộng thêm lượt.'}
             </li>
             <li>
-              <strong>Đá Ngựa Trên Đường Đi:</strong> Đi ngang qua đối thủ trên đường chạy sẽ đá
-              thẳng về chuồng! Có thể đá liên hoàn nhiều quân trong một lượt và nhận thêm 1 lượt
-              (trừ 4 ô Sao An Toàn ★ hoặc ngựa có Khiên). Được phép vượt qua ngựa mình trên đường
-              chạy nhưng không đè lên nhau ở ô cuối.
+              <strong>Cản Ngựa &amp; Đá Ngựa Chính Xác:</strong> Không được nhảy qua bất kỳ quân
+              ngựa nào (kể cả quân mình hoặc đối thủ) trên đường chạy. Muốn đá ngựa đối thủ, phải
+              có đúng 1 viên xúc xắc trùng với số bước tới ô đối thủ (không đá bằng tổng 2 viên;
+              trừ 4 ô Sao An Toàn ★ hoặc ngựa có Khiên).
             </li>
             <li>
-              <strong>Leo Thang Về Đích:</strong> Trong chuồng 1..6 không nhảy qua ngựa mình; đưa 4
-              ngựa vào chuồng và khóa vương miện giảm dần từ ô{' '}
+              <strong>Cửa Chuồng &amp; Leo Bậc Từ Từ:</strong> Ngựa phải dừng đúng ô cửa chuồng
+              trước khi vào thang 1..6 (không đi lố qua cửa chuồng). Từ cửa chuồng, dùng đúng 1
+              viên xúc xắc để vào thẳng bậc tương ứng (VD: ra 6 lên thẳng bậc 6, ra 2 vào bậc 2).
+              Khi đã ở bậc k trong chuồng, phải đổ đúng mặt k+1 để leo từng bậc một (VD: ở bậc 2
+              cần ra 3 -&gt; 4 -&gt; 5 -&gt; 6) và khóa vương miện giảm dần{' '}
               <strong>6 -&gt; 5 -&gt; 4 -&gt; 3</strong> để thắng trận!
             </li>
             {mode === 'classic_vn' ? (
@@ -155,8 +158,9 @@ export function LudoRulesModal({ open, mode, onClose }: LudoRulesModalProps) {
               </li>
             ) : (
               <li>
-                <strong>Ô Turbo Đặc Biệt:</strong> Ô <strong>+3</strong> đẩy ngựa tiến thêm 3 bước;
-                ô <strong>?</strong> tặng Khiên Bảo Vệ, +1 Lượt, +2 Bước hoặc Kho Báu +120 điểm.
+                <strong>Ô Turbo Đặc Biệt:</strong> Ô <strong>+3</strong> đẩy ngựa tiến tối đa 3
+                bước (dừng trước quân cản); ô <strong>?</strong> tặng Khiên Bảo Vệ, +1 Lượt, +2
+                Bước hoặc Kho Báu +120 điểm.
               </li>
             )}
           </ul>

@@ -1,7 +1,8 @@
-import { MONOPOLY_CONSTANTS, formatVndK, getGroupTileIndices, getTileSpec } from './boardData';
+import { MONOPOLY_CONSTANTS, formatVndK, getTileSpec } from './boardData';
 import {
   advancePhaseAfterLanding,
   advanceTurnToNextPlayer,
+  applyVisitUpgradeDecision,
   chargePlayerOrCreateDebt,
   checkVietnamQuickWin,
   enqueueMortgageTransfer,
@@ -13,17 +14,16 @@ import {
 } from './MonopolyEngineEvents';
 import {
   DEFAULT_RNG,
+  applySellHouseAction,
   calculateTileRent,
   canBuildOnTile,
   canMortgageTile,
   canPlayerRaiseCash,
-  canSellOnTile,
+  canTradeTile,
   cloneState,
   computeUnmortgageCost,
   getCurrentPlayer,
   getPlayerById,
-  getPropertyLevel,
-  groupHasAnyBuildings,
   nowIso,
   pushEvent,
   returnGoojfToOriginDeck,
@@ -39,6 +39,8 @@ export {
   canMortgageTile,
   canPlayerRaiseCash,
   canSellOnTile,
+  canTradeTile,
+  canVisitUpgradeTile,
   cloneState,
   computeFinalStandings,
   computeMaxLiquidatableCash,
@@ -87,10 +89,32 @@ export function applyMonopolyAction(
     (state.phase === 'mortgage_transfer' &&
       state.pendingMortgageTransfers[0]?.playerId === actor.id);
 
-  if (action.type === 'build_house') {
-    if (!isOwnTurnAssetPhase) {
-      return { state: prevState, ok: false, error: 'wrong_phase' };
+  if (
+    action.type === 'upgrade_property' ||
+    action.type === 'skip_upgrade' ||
+    (state.phase === 'upgrade_decision' &&
+      actor.id === current.id &&
+      (action.type === 'decline_property' ||
+        action.type === 'end_turn' ||
+        (action.type === 'build_house' && action.tileIndex === state.pendingUpgradeTileIndex)))
+  ) {
+    if (actor.id !== current.id) return { state: prevState, ok: false, error: 'not_your_turn' };
+    const accept = action.type === 'upgrade_property' || action.type === 'build_house';
+    if (
+      action.type === 'upgrade_property' &&
+      action.tileIndex !== undefined &&
+      action.tileIndex !== state.pendingUpgradeTileIndex
+    ) {
+      return { state: prevState, ok: false, error: 'wrong_tile' };
     }
+    const res = applyVisitUpgradeDecision(state, actor, accept);
+    if (!res.ok) return { state: prevState, ok: false, error: res.error };
+    state.version += 1;
+    return { state, ok: true };
+  }
+
+  if (action.type === 'build_house') {
+    if (!isOwnTurnAssetPhase) return { state: prevState, ok: false, error: 'wrong_phase' };
     const check = canBuildOnTile(state, actor.id, action.tileIndex);
     if (!check.ok) return { state: prevState, ok: false, error: check.reason };
     const tile = getTileSpec(action.tileIndex);
@@ -121,60 +145,8 @@ export function applyMonopolyAction(
     if (!isOwnTurnAssetPhase && !isLiquidationActor) {
       return { state: prevState, ok: false, error: 'wrong_phase' };
     }
-    const check = canSellOnTile(state, actor.id, action.tileIndex);
-    if (!check.ok) return { state: prevState, ok: false, error: check.reason };
-    const tile = getTileSpec(action.tileIndex);
-    const prop = state.properties[action.tileIndex];
-    const refundPerUnit = Math.floor((tile.houseCost ?? 0) / 2);
-
-    if (prop.hotel && check.shortageTargetLevel !== undefined && tile.colorGroup) {
-      const target = check.shortageTargetLevel;
-      let unitsSold = 0;
-      for (const idx of getGroupTileIndices(tile.colorGroup)) {
-        const gp = state.properties[idx];
-        const curLvl = getPropertyLevel(gp);
-        if (curLvl > target) {
-          unitsSold += curLvl - target;
-          if (gp.hotel) {
-            state.bankHotelsRemaining += 1;
-            gp.hotel = false;
-            gp.houses = target;
-            state.bankHousesRemaining -= target;
-          } else {
-            const diff = gp.houses - target;
-            gp.houses = target;
-            state.bankHousesRemaining += diff;
-          }
-        }
-      }
-      const totalRefund = unitsSold * refundPerUnit;
-      actor.cash += totalRefund;
-      pushEvent(
-        state,
-        'house_sold',
-        `${actor.displayName} bán công trình (thiếu nhà Ngân Hàng) thu về ${formatVndK(totalRefund)}.`,
-        `${actor.displayName} liquidated buildings under housing shortage for ${formatVndK(totalRefund)}.`,
-        { actorId: actor.id, tileIndex: tile.index, amount: totalRefund },
-      );
-    } else {
-      if (prop.hotel) {
-        prop.hotel = false;
-        prop.houses = 4;
-        state.bankHotelsRemaining += 1;
-        state.bankHousesRemaining -= 4;
-      } else {
-        prop.houses -= 1;
-        state.bankHousesRemaining += 1;
-      }
-      actor.cash += refundPerUnit;
-      pushEvent(
-        state,
-        'house_sold',
-        `${actor.displayName} bán nhà tại ${tile.nameVi} thu về ${formatVndK(refundPerUnit)}.`,
-        `${actor.displayName} sold a building on ${tile.nameEn} for ${formatVndK(refundPerUnit)}.`,
-        { actorId: actor.id, tileIndex: tile.index, amount: refundPerUnit },
-      );
-    }
+    const res = applySellHouseAction(state, actor, action.tileIndex);
+    if (!res.ok) return { state: prevState, ok: false, error: res.error };
     state.version += 1;
     return { state, ok: true };
   }
@@ -233,6 +205,7 @@ export function applyMonopolyAction(
       state.phase === 'utility_card_roll' ||
       state.phase === 'jail_entry_confirm' ||
       state.phase === 'tax_choice' ||
+      state.phase === 'upgrade_decision' ||
       state.phase === 'mortgage_transfer'
     ) {
       return { state: prevState, ok: false, error: 'trade_blocked' };
@@ -250,16 +223,12 @@ export function applyMonopolyAction(
       return { state: prevState, ok: false, error: 'insufficient_goojf' };
     }
     for (const tIdx of action.offerTiles) {
-      const p = state.properties[tIdx];
-      const spec = getTileSpec(tIdx);
-      if (!p || p.ownerId !== actor.id || (spec.colorGroup && groupHasAnyBuildings(state, spec.colorGroup))) {
+      if (!canTradeTile(state, actor.id, tIdx)) {
         return { state: prevState, ok: false, error: 'invalid_offer_tile' };
       }
     }
     for (const tIdx of action.requestTiles) {
-      const p = state.properties[tIdx];
-      const spec = getTileSpec(tIdx);
-      if (!p || p.ownerId !== target.id || (spec.colorGroup && groupHasAnyBuildings(state, spec.colorGroup))) {
+      if (!canTradeTile(state, target.id, tIdx)) {
         return { state: prevState, ok: false, error: 'invalid_request_tile' };
       }
     }
@@ -326,10 +295,12 @@ export function applyMonopolyAction(
       }
       for (const idx of tr.offerTiles) {
         state.properties[idx].ownerId = toP.id;
+        state.properties[idx].ownerVisits = 1;
         if (state.properties[idx].mortgaged) enqueueMortgageTransfer(state, toP.id, idx, 'trade');
       }
       for (const idx of tr.requestTiles) {
         state.properties[idx].ownerId = fromP.id;
+        state.properties[idx].ownerVisits = 1;
         if (state.properties[idx].mortgaged) enqueueMortgageTransfer(state, fromP.id, idx, 'trade');
       }
       pushEvent(
@@ -524,6 +495,7 @@ export function applyMonopolyAction(
         const winner = getPlayerById(state, auc.highestBidderId)!;
         winner.cash -= auc.currentBid;
         state.properties[auc.tileIndex].ownerId = winner.id;
+        state.properties[auc.tileIndex].ownerVisits = 1;
         pushEvent(
           state,
           'auction_won',
@@ -710,6 +682,7 @@ export function applyMonopolyAction(
       if (actor.cash < price) return { state: prevState, ok: false, error: 'insufficient_cash' };
       actor.cash -= price;
       state.properties[tileIdx].ownerId = actor.id;
+      state.properties[tileIdx].ownerVisits = 1;
       state.pendingBuyTileIndex = null;
       pushEvent(
         state,
@@ -752,11 +725,12 @@ export function applyMonopolyAction(
     actor.inJail = false;
     actor.jailTurns = 0;
     state.phase = 'pre_roll';
+    const bailStr = formatVndK(MONOPOLY_CONSTANTS.JAIL_BAIL);
     pushEvent(
       state,
       'left_jail',
-      `${actor.displayName} nộp 500K bảo lãnh ra Tù.`,
-      `${actor.displayName} paid 500K bail to leave Jail.`,
+      `${actor.displayName} nộp ${bailStr} bảo lãnh ra Tù.`,
+      `${actor.displayName} paid ${bailStr} bail to leave Jail.`,
       { actorId: actor.id, amount: MONOPOLY_CONSTANTS.JAIL_BAIL },
     );
     state.version += 1;
@@ -828,11 +802,12 @@ export function applyMonopolyAction(
         if (paid) {
           actor.inJail = false;
           actor.jailTurns = 0;
+          const bailStr = formatVndK(MONOPOLY_CONSTANTS.JAIL_BAIL);
           pushEvent(
             state,
             'left_jail',
-            `${actor.displayName} hết 3 lượt Tù, nộp 500K và di chuyển ${d1 + d2} ô.`,
-            `${actor.displayName} paid mandatory 500K bail on turn 3 and moved ${d1 + d2}.`,
+            `${actor.displayName} hết 3 lượt Tù, nộp ${bailStr} và di chuyển ${d1 + d2} ô.`,
+            `${actor.displayName} paid mandatory ${bailStr} bail on turn 3 and moved ${d1 + d2}.`,
             { actorId: actor.id, amount: MONOPOLY_CONSTANTS.JAIL_BAIL },
           );
           movePlayerForward(state, actor, d1 + d2, rng);

@@ -968,4 +968,151 @@ describe('MonopolyGameOverlay & useLynxHostBridge minigame bridge actions', () =
       expect(hitTestTileFromNorm(u, v), `Tile ${i} roundtrip`).toBe(i);
     }
   });
+
+  it('normalizes visitUpgrade online snapshots, serializes upgrade_property/skip_upgrade, and renders upgrade_decision CTA in MonopolyGameOverlay', async () => {
+    expect(serializeWireAction({ type: 'upgrade_property', tileIndex: 6 })).toEqual({
+      type: 'upgrade_property',
+      tileIndex: 6,
+      tileId: 6,
+    });
+    expect(serializeWireAction({ type: 'skip_upgrade' })).toEqual({ type: 'skip_upgrade' });
+
+    const norm = normalizeServerGameState({
+      gameId: 'vu-online-1',
+      roomCode: 'VU01',
+      mode: 'online_pvp',
+      ruleMode: 'house',
+      rules: {
+        freeParkingPot: false,
+        doubleGoSalary: true,
+        turnLimit: 35,
+        vietnamQuickWin: true,
+        visitUpgrade: true,
+      },
+      botDifficulty: 'medium',
+      phase: 'upgrade_decision',
+      turnNumber: 4,
+      roundNumber: 2,
+      currentPlayerIndex: 0,
+      players: [
+        {
+          id: 'p-human',
+          playerType: 'guest',
+          displayName: 'An',
+          tokenId: 'nonla',
+          seatIndex: 0,
+          position: 1,
+          cash: 12000,
+          inJail: false,
+          jailTurns: 0,
+          goojfCards: [],
+          doublesCount: 0,
+          bankrupt: false,
+          bankruptciesInflicted: 0,
+          connected: true,
+          ready: true,
+        },
+      ],
+      properties: {
+        1: { tileIndex: 1, ownerId: 'p-human', houses: 0, hotel: false, mortgaged: false, ownerVisits: 2 },
+      },
+      bankHousesRemaining: 32,
+      bankHotelsRemaining: 12,
+      freeParkingPot: 0,
+      lastDice: [1, 3],
+      lastDiceWasDoubles: false,
+      canRollAgain: false,
+      hasRolledThisTurn: true,
+      pendingBuyTileIndex: null,
+      pendingUpgradeTileIndex: 1,
+      activeAuction: null,
+      activeTrade: null,
+      pendingDebt: null,
+      pendingMortgageTransfers: [],
+      lastDrawnCard: null,
+      events: [],
+      nextEventSeq: 1,
+      winnerId: null,
+      standings: [],
+      startedAt: new Date().toISOString(),
+      version: 8,
+    });
+    expect(norm?.rules.visitUpgrade).toBe(true);
+    expect(norm?.phase).toBe('upgrade_decision');
+    expect(norm?.pendingUpgradeTileIndex).toBe(1);
+    expect(norm?.properties[1]?.ownerVisits).toBe(2);
+
+    // Mount MonopolyGameOverlay in local upgrade_decision phase and verify interactive upgrade CTA
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    try {
+      const localInit = createLocalMonopolyGame({
+        rules: { visitUpgrade: true },
+        players: [
+          { id: 'p-human', playerType: 'guest', displayName: 'An', tokenId: 'nonla' },
+          { id: 'bot-1', playerType: 'bot', displayName: 'Bot', tokenId: 'xichlo', botDifficulty: 'medium' },
+        ],
+      });
+      const humanIdx = localInit.players.findIndex((p) => p.id === 'p-human');
+      localInit.currentPlayerIndex = humanIdx;
+      localInit.players[humanIdx].position = 1;
+      localInit.players[humanIdx].cash = 10000;
+      localInit.properties[1] = {
+        tileIndex: 1,
+        ownerId: 'p-human',
+        houses: 0,
+        hotel: false,
+        mortgaged: false,
+        ownerVisits: 2,
+      };
+      localInit.phase = 'upgrade_decision';
+      localInit.pendingUpgradeTileIndex = 1;
+
+      await act(async () => {
+        root.render(
+          <MonopolyGameOverlay
+            config={{
+              mode: 'solo_ai',
+              apiBaseUrl: 'https://api-mini-games.codeandcafe.com',
+              playerType: 'guest',
+              playerId: 'p-human',
+              playerName: 'An',
+              tokenId: 'nonla',
+              maxPlayers: 2,
+              botDifficulty: 'medium',
+              rules: {
+                freeParkingPot: false,
+                doubleGoSalary: false,
+                turnLimit: 0,
+                visitUpgrade: true,
+              },
+              locale: 'vi',
+              theme: 'dark',
+              themePreset: 'apple-glass',
+              initialGameState: localInit,
+            }}
+            onClose={() => {}}
+          />,
+        );
+      });
+
+      const upgradeBtn = host.querySelector('[data-testid="mp-upgrade-property-btn"]') as HTMLButtonElement | null;
+      const skipBtn = host.querySelector('[data-testid="mp-skip-upgrade-btn"]') as HTMLButtonElement | null;
+      expect(upgradeBtn).not.toBeNull();
+      expect(skipBtn).not.toBeNull();
+      expect(upgradeBtn?.textContent).toContain('Lần ghé thứ 2');
+      expect(upgradeBtn?.textContent).toContain('500K');
+      expect(upgradeBtn?.textContent).toContain('130K');
+      await act(async () => {
+        upgradeBtn?.click();
+      });
+      expect(host.querySelector('[data-testid="mp-upgrade-property-btn"]')).toBeNull();
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
 });

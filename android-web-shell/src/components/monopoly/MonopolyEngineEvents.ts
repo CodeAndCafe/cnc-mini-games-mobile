@@ -8,6 +8,7 @@ import {
 } from './boardData';
 import {
   calculateTileRent,
+  canVisitUpgradeTile,
   computeFinalStandings,
   computePlayerNetWorth,
   countOwnedRailroads,
@@ -49,6 +50,7 @@ export function checkVietnamQuickWin(
     monopolies >= 3 ? 'owning 3 complete Color Monopolies' : 'owning all 4 Railroads';
   state.phase = 'game_over';
   state.pendingBuyTileIndex = null;
+  state.pendingUpgradeTileIndex = null;
   state.pendingJailEntry = null;
   state.pendingTaxChoice = null;
   state.pendingUtilityRoll = false;
@@ -366,7 +368,19 @@ export function resolveTileLanding(
     state.phase = 'buy_decision';
     return;
   }
-  if (prop.ownerId === player.id || prop.mortgaged) {
+  if (prop.ownerId === player.id) {
+    if (tile.type === 'property') {
+      prop.ownerVisits = Math.max(2, (prop.ownerVisits ?? 1) + 1);
+      if (state.rules.visitUpgrade && canVisitUpgradeTile(state, player.id, tile.index).ok) {
+        state.pendingUpgradeTileIndex = tile.index;
+        state.phase = 'upgrade_decision';
+        return;
+      }
+    }
+    advancePhaseAfterLanding(state);
+    return;
+  }
+  if (prop.mortgaged) {
     advancePhaseAfterLanding(state);
     return;
   }
@@ -652,6 +666,48 @@ export function executeCardEffect(state: MonopolyGameState, rng: RngProvider): v
   }
 }
 
+export function applyVisitUpgradeDecision(
+  state: MonopolyGameState,
+  actor: PlayerState,
+  accept: boolean,
+): { ok: boolean; error?: string } {
+  if (state.phase !== 'upgrade_decision' || state.pendingUpgradeTileIndex === null || state.pendingUpgradeTileIndex === undefined) {
+    return { ok: false, error: 'wrong_phase' };
+  }
+  const tileIndex = state.pendingUpgradeTileIndex;
+  if (!accept) {
+    state.pendingUpgradeTileIndex = null;
+    advancePhaseAfterLanding(state);
+    return { ok: true };
+  }
+  const check = canVisitUpgradeTile(state, actor.id, tileIndex);
+  if (!check.ok) return { ok: false, error: check.reason };
+  const tile = getTileSpec(tileIndex);
+  const prop = state.properties[tileIndex];
+  const cost = tile.houseCost ?? 0;
+  actor.cash -= cost;
+  if (prop.houses === 4) {
+    prop.houses = 0;
+    prop.hotel = true;
+    state.bankHousesRemaining += 4;
+    state.bankHotelsRemaining -= 1;
+  } else {
+    prop.houses += 1;
+    state.bankHousesRemaining -= 1;
+  }
+  const visits = Math.max(2, prop.ownerVisits ?? 2);
+  state.pendingUpgradeTileIndex = null;
+  pushEvent(
+    state,
+    'house_built',
+    `${actor.displayName} nâng cấp ${prop.hotel ? 'Khách Sạn' : `Nhà cấp ${prop.houses}`} tại ${tile.nameVi} (lần ghé thứ ${visits}).`,
+    `${actor.displayName} upgraded ${tile.nameEn} to ${prop.hotel ? 'Hotel' : `House #${prop.houses}`} (visit #${visits}).`,
+    { actorId: actor.id, tileIndex: tile.index, amount: cost },
+  );
+  advancePhaseAfterLanding(state);
+  return { ok: true };
+}
+
 export function advanceTurnToNextPlayer(state: MonopolyGameState): void {
   if (finalizeGameIfOver(state)) return;
   const n = state.players.length;
@@ -670,6 +726,7 @@ export function advanceTurnToNextPlayer(state: MonopolyGameState): void {
   state.hasRolledThisTurn = false;
   state.lastDiceWasDoubles = false;
   state.pendingBuyTileIndex = null;
+  state.pendingUpgradeTileIndex = null;
   state.pendingJailEntry = null;
   state.pendingTaxChoice = null;
   state.pendingUtilityRoll = false;
@@ -721,6 +778,7 @@ export function handleBankruptcy(state: MonopolyGameState, debtor: PlayerState):
       const p = state.properties[idx];
       if (!p || p.ownerId !== debtor.id) continue;
       p.ownerId = creditor.id;
+      p.ownerVisits = 1;
       if (p.mortgaged) enqueueMortgageTransfer(state, creditor.id, idx, 'bankruptcy');
     }
     pushEvent(
@@ -789,6 +847,7 @@ export function handleBankruptcy(state: MonopolyGameState, debtor: PlayerState):
     p.mortgaged = false;
     p.houses = 0;
     p.hotel = false;
+    p.ownerVisits = 0;
     auctionQueue.push(idx);
   }
   pushEvent(

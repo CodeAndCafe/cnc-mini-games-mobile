@@ -164,7 +164,75 @@ function appendCapturesOnTile(
   }
 }
 
-function evaluateHorseAdvance(
+function evaluateHomeStairClimb(
+  player: LudoPlayerState,
+  horse: LudoHorseState,
+  dieFace: number,
+  dieIndex: number,
+  actionType: 'move_die' | 'move_combined',
+): LudoLegalMove | null {
+  // Rule 3: Inside home stairs (1..5), ONLY a single die matching exact next stair (k + 1) can climb 1 rung.
+  if (actionType !== 'move_die') return null;
+  const nextCrown = getNextCrownRank(player);
+  const nextRank = horse.homeRank + 1;
+  if (nextRank > nextCrown || dieFace !== nextRank) return null;
+  if (getOwnHorseAtHomeRank(player, nextRank, horse.index)) return null;
+
+  const willCrown = nextRank === nextCrown;
+  return {
+    id: `${actionType}_h${horse.index}_d${dieIndex}`,
+    actionType,
+    horseIndex: horse.index,
+    dieIndex,
+    dieValue: dieFace,
+    path: [{ zone: 'home', homeRank: nextRank, seatColor: player.seatColor }],
+    willCapture: false,
+    willCrown,
+    targetTrack: null,
+    targetHomeRank: nextRank,
+    labelVi: willCrown
+      ? `Ngựa #${horse.index + 1} Về Đích Bậc ${nextRank} (XX ${dieFace})`
+      : `Ngựa #${horse.index + 1} Lên Bậc ${nextRank} (XX ${dieFace})`,
+  };
+}
+
+function evaluateDoorwayEntry(
+  player: LudoPlayerState,
+  horse: LudoHorseState,
+  dieFace: number,
+  dieIndex: number,
+  actionType: 'move_die' | 'move_combined',
+): LudoLegalMove | null {
+  // Rule 2 & 3: From doorway (steps === 55), ONLY a single die d (1..6) enters directly onto stair d if 1..d are clear.
+  if (actionType !== 'move_die') return null;
+  const nextCrown = getNextCrownRank(player);
+  if (dieFace < 1 || dieFace > nextCrown) return null;
+
+  const path: LudoPathPoint[] = [];
+  for (let r = 1; r <= dieFace; r += 1) {
+    if (getOwnHorseAtHomeRank(player, r, horse.index)) return null;
+    path.push({ zone: 'home', homeRank: r, seatColor: player.seatColor });
+  }
+
+  const willCrown = dieFace === nextCrown;
+  return {
+    id: `${actionType}_h${horse.index}_d${dieIndex}`,
+    actionType,
+    horseIndex: horse.index,
+    dieIndex,
+    dieValue: dieFace,
+    path,
+    willCapture: false,
+    willCrown,
+    targetTrack: null,
+    targetHomeRank: dieFace,
+    labelVi: willCrown
+      ? `Ngựa #${horse.index + 1} Về Đích Bậc ${dieFace} (XX ${dieFace})`
+      : `Ngựa #${horse.index + 1} Vào Bậc ${dieFace} (XX ${dieFace})`,
+  };
+}
+
+function evaluateOuterTrackMove(
   state: LudoGameState,
   player: LudoPlayerState,
   horse: LudoHorseState,
@@ -172,121 +240,45 @@ function evaluateHorseAdvance(
   dieIndex: number,
   actionType: 'move_die' | 'move_combined',
 ): LudoLegalMove | null {
-  if (dist <= 0 || horse.zone === 'stable' || horse.locked) return null;
   const startCell = LUDO_SEAT_START[player.seatColor];
-  const nextCrown = getNextCrownRank(player);
-
-  // Inside home ladder (1..6): strict blocking preserved, no jumping own horses
-  if (horse.zone === 'home') {
-    const targetRank = horse.homeRank + dist;
-    if (targetRank > nextCrown) return null;
-    for (let r = horse.homeRank + 1; r <= targetRank; r += 1) {
-      if (getOwnHorseAtHomeRank(player, r, horse.index)) return null;
-    }
-    const path: LudoPathPoint[] = [];
-    for (let r = horse.homeRank + 1; r <= targetRank; r += 1) {
-      path.push({ zone: 'home', homeRank: r, seatColor: player.seatColor });
-    }
-    const willCrown = targetRank === nextCrown;
-    return {
-      id: `${actionType}_h${horse.index}_d${dieIndex}`,
-      actionType,
-      horseIndex: horse.index,
-      dieIndex,
-      dieValue: dist,
-      path,
-      willCapture: false,
-      willCrown,
-      targetTrack: null,
-      targetHomeRank: targetRank,
-      labelVi: willCrown
-        ? `Ngựa #${horse.index + 1} Về Đích Ô ${targetRank} (+${dist})`
-        : `Ngựa #${horse.index + 1} Lên Chuồng ${targetRank} (+${dist})`,
-    };
-  }
-
   const totalSteps = horse.steps + dist;
-  if (totalSteps > LUDO_HOME_ENTRY_STEPS + nextCrown) return null;
+  // Rule 2: Mandatory stop on doorway (steps === 55); overshooting > 55 from outer track is illegal.
+  if (totalSteps > LUDO_HOME_ENTRY_STEPS) return null;
 
   const path: LudoPathPoint[] = [];
-  const captureTargets: LudoCaptureTarget[] = [];
-
-  // Outer-track move: Pass-Through Sweep Kick (no blocking on intermediate cells!)
-  if (totalSteps <= LUDO_HOME_ENTRY_STEPS) {
-    for (let s = horse.steps + 1; s < totalSteps; s += 1) {
-      const tile = (startCell + s) % LUDO_TRACK_LENGTH;
-      path.push({ zone: 'track', trackPos: tile });
-      appendCapturesOnTile(state, player, tile, captureTargets);
-    }
-    const targetTrack = (startCell + totalSteps) % LUDO_TRACK_LENGTH;
-    // Final cell: block own-horse stacking and shielded non-Safe-Star opponents
-    if (hasOwnHorseOnTrack(player, targetTrack, horse.index)) return null;
-    if (hasShieldedOpponentBlocker(state, player, targetTrack)) return null;
-    path.push({ zone: 'track', trackPos: targetTrack });
-    appendCapturesOnTile(state, player, targetTrack, captureTargets);
-
-    const firstCap = captureTargets[0];
-    const willBoost =
-      state.mode === 'turbo_arcade' &&
-      LUDO_BOOST_TILE_SET.has(targetTrack) &&
-      totalSteps + 1 <= LUDO_HOME_ENTRY_STEPS;
-    const willLucky = state.mode === 'turbo_arcade' && LUDO_LUCKY_TILE_SET.has(targetTrack);
-
-    const labelVi =
-      captureTargets.length >= 2
-        ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length}! (+${dist})`
-        : firstCap
-          ? `Ngựa #${horse.index + 1} ĐÁ NGỰA (+${dist})`
-          : willBoost
-            ? `Ngựa #${horse.index + 1} Tăng Tốc (+${dist})`
-            : willLucky
-              ? `Ngựa #${horse.index + 1} Ô May Mắn (+${dist})`
-              : `Ngựa #${horse.index + 1} Đi ${dist} bước`;
-
-    return {
-      id: `${actionType}_h${horse.index}_d${dieIndex}`,
-      actionType,
-      horseIndex: horse.index,
-      dieIndex,
-      dieValue: dist,
-      path,
-      willCapture: captureTargets.length > 0,
-      capturedPlayerId: firstCap?.playerId ?? null,
-      capturedHorseIndex: firstCap?.horseIndex,
-      ...(captureTargets.length > 0 ? { captureTargets } : {}),
-      willCrown: false,
-      targetTrack,
-      targetHomeRank: null,
-      willBoost,
-      willLucky,
-      labelVi,
-    };
-  }
-
-  // Track -> Home ladder transition: sweep remaining outer-track cells up to gate, strict home check
-  const targetRank = totalSteps - LUDO_HOME_ENTRY_STEPS;
-  if (targetRank < 1 || targetRank > nextCrown) return null;
-
-  for (let s = horse.steps + 1; s <= LUDO_HOME_ENTRY_STEPS; s += 1) {
+  // Rule 1: Strict outer-track blocking ("can ngua"): cannot jump over ANY horse on intermediate cells 1..dist-1.
+  for (let s = horse.steps + 1; s < totalSteps; s += 1) {
     const tile = (startCell + s) % LUDO_TRACK_LENGTH;
+    if (getHorsesOnTrackTile(state, tile).length > 0) return null;
     path.push({ zone: 'track', trackPos: tile });
-    appendCapturesOnTile(state, player, tile, captureTargets);
-  }
-  for (let r = 1; r <= targetRank; r += 1) {
-    if (getOwnHorseAtHomeRank(player, r, horse.index)) return null;
-    path.push({ zone: 'home', homeRank: r, seatColor: player.seatColor });
   }
 
+  const targetTrack = (startCell + totalSteps) % LUDO_TRACK_LENGTH;
+  if (hasOwnHorseOnTrack(player, targetTrack, horse.index)) return null;
+  if (hasShieldedOpponentBlocker(state, player, targetTrack)) return null;
+
+  const captureTargets: LudoCaptureTarget[] = [];
+  appendCapturesOnTile(state, player, targetTrack, captureTargets);
+  // Rule 1: Combined (d1+d2) moves NEVER capture; exact single-die match is required to kick.
+  if (actionType === 'move_combined' && captureTargets.length > 0) return null;
+
+  path.push({ zone: 'track', trackPos: targetTrack });
   const firstCap = captureTargets[0];
-  const willCrown = targetRank === nextCrown;
-  const labelVi =
-    captureTargets.length > 0 && willCrown
-      ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length} & Về Đích Ô ${targetRank}!`
-      : captureTargets.length > 0
-        ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length} & Vào Chuồng ${targetRank}`
-        : willCrown
-          ? `Ngựa #${horse.index + 1} Về Đích Ô ${targetRank} (+${dist})`
-          : `Ngựa #${horse.index + 1} Vào Chuồng ${targetRank} (+${dist})`;
+  const willBoost =
+    state.mode === 'turbo_arcade' &&
+    LUDO_BOOST_TILE_SET.has(targetTrack) &&
+    totalSteps + 1 <= LUDO_HOME_ENTRY_STEPS;
+  const willLucky = state.mode === 'turbo_arcade' && LUDO_LUCKY_TILE_SET.has(targetTrack);
+
+  const labelVi = firstCap
+    ? `Ngựa #${horse.index + 1} ĐÁ NGỰA (XX ${dist})`
+    : totalSteps === LUDO_HOME_ENTRY_STEPS
+      ? `Ngựa #${horse.index + 1} Đến Cửa Chuồng (+${dist})`
+      : willBoost
+        ? `Ngựa #${horse.index + 1} Tăng Tốc (+${dist})`
+        : willLucky
+          ? `Ngựa #${horse.index + 1} Ô May Mắn (+${dist})`
+          : `Ngựa #${horse.index + 1} Đi ${dist} bước`;
 
   return {
     id: `${actionType}_h${horse.index}_d${dieIndex}`,
@@ -299,11 +291,31 @@ function evaluateHorseAdvance(
     capturedPlayerId: firstCap?.playerId ?? null,
     capturedHorseIndex: firstCap?.horseIndex,
     ...(captureTargets.length > 0 ? { captureTargets } : {}),
-    willCrown,
-    targetTrack: null,
-    targetHomeRank: targetRank,
+    willCrown: false,
+    targetTrack,
+    targetHomeRank: null,
+    willBoost,
+    willLucky,
     labelVi,
   };
+}
+
+function evaluateHorseAdvance(
+  state: LudoGameState,
+  player: LudoPlayerState,
+  horse: LudoHorseState,
+  dist: number,
+  dieIndex: number,
+  actionType: 'move_die' | 'move_combined',
+): LudoLegalMove | null {
+  if (dist <= 0 || horse.zone === 'stable' || horse.locked) return null;
+  if (horse.zone === 'home') {
+    return evaluateHomeStairClimb(player, horse, dist, dieIndex, actionType);
+  }
+  if (horse.steps === LUDO_HOME_ENTRY_STEPS) {
+    return evaluateDoorwayEntry(player, horse, dist, dieIndex, actionType);
+  }
+  return evaluateOuterTrackMove(state, player, horse, dist, dieIndex, actionType);
 }
 
 export function computeLudoLegalMoves(state: LudoGameState): LudoLegalMove[] {
@@ -341,12 +353,9 @@ export function computeLudoLegalMoves(state: LudoGameState): LudoLegalMove[] {
         willCrown: false,
         targetTrack: startCell,
         targetHomeRank: null,
-        labelVi:
-          captureTargets.length >= 2
-            ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ x${captureTargets.length}!`
-            : firstCap
-              ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ!`
-              : `Ra Chuồng Ngựa #${stableHorse.index + 1}`,
+        labelVi: firstCap
+          ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ!`
+          : `Ra Chuồng Ngựa #${stableHorse.index + 1}`,
       });
     }
   }

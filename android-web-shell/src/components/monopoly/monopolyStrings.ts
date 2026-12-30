@@ -122,6 +122,13 @@ export interface MonopolyUiStrings {
   deedSellBuilding: string;
   deedMortgageBtn: string;
   deedUnmortgageBtn: string;
+  deedOwnerVisitsLabel: string;
+  deedVisitUpgradeHint: string;
+  upgradeVisitPrefix: string;
+  upgradeHouseBtn: string;
+  upgradeHotelBtn: string;
+  upgradeNextRentPrefix: string;
+  skipUpgradeBtn: string;
   leaveTitle: string;
   leaveDesc: string;
   leaveStay: string;
@@ -216,16 +223,16 @@ const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
   cardAcceptBtn: 'Nhận Thẻ',
   cardContinue: 'Nhận Thẻ',
   utilityRollTitle: 'Tung Xúc Xắc Công Ty Tiện Ích',
-  utilityRollDesc: 'Tung 2 viên xúc xắc mới để tính tiền thuê 100K x tổng điểm cho chủ sở hữu.',
-  utilityRollBtn: 'Tung Xúc Xắc (100K x điểm)',
+  utilityRollDesc: 'Tung 2 viên xúc xắc mới để tính tiền thuê 120K x tổng điểm cho chủ sở hữu.',
+  utilityRollBtn: 'Tung Xúc Xắc (120K x điểm)',
   jailResolveDockBtn: 'Giải Quyết Nhà Tù',
   jailModalEyebrowPrefix: 'NHÀ TÙ · LƯỢT',
   jailModalTitle: 'Chọn cách ra Tù',
   jailModalDesc: 'Trong Tù bạn vẫn có thể xem bàn cờ, tham gia đấu giá, giao dịch và xây dựng.',
   jailModalNoRentNote: 'Luật ở Tù không thu tiền thuê đang bật: bạn sẽ không thu được tiền thuê khi ở trong Tù.',
-  jailModalTurn3Warn: 'Lượt 3/3 cuối cùng! Nếu không tung được Đôi, bạn sẽ bắt buộc nộp 500K bảo lãnh.',
+  jailModalTurn3Warn: 'Lượt 3/3 cuối cùng! Nếu không tung được Đôi, bạn sẽ bắt buộc nộp 750K bảo lãnh.',
   jailRollDoublesBtn: 'Tung xúc xắc tìm Đôi ra Tù',
-  jailPayBailBtn: 'Nộp bảo lãnh 500K',
+  jailPayBailBtn: 'Nộp bảo lãnh 750K',
   jailUseGoojfBtn: 'Dùng Thẻ Ra Tù Miễn Phí',
   jailConfirmGoojfAsk: 'Xác nhận dùng 1 Thẻ Ra Tù Miễn Phí ngay bây giờ? Thẻ sẽ trả về đáy bộ bài gốc.',
   jailConfirmGoojfYes: 'Xác Nhận Dùng Thẻ',
@@ -241,7 +248,7 @@ const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
   jailTriggerDoubles: 'Tung Đôi 3 lần liên tiếp',
   taxChoiceEyebrow: 'THUẾ THU NHẬP · Ô 04',
   taxChoiceTitle: 'Chọn Mức Nộp Thuế Thu Nhập',
-  taxChoiceDesc: 'Luật Cờ Tỷ Phú Việt Nam cho phép chọn nộp mức cố định 2.000K hoặc 10% tổng giá trị tài sản.',
+  taxChoiceDesc: 'Luật Cờ Tỷ Phú Việt Nam cho phép chọn nộp mức cố định 2.500K hoặc 10% tổng giá trị tài sản.',
   taxChoiceFixedBtn: 'Nộp cố định',
   taxChoicePercentBtn: 'Nộp 10% tài sản',
   taxChoiceCheaperTag: 'Tiết kiệm hơn',
@@ -255,9 +262,9 @@ const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
   deedRailroadPrefix: 'Sở hữu',
   deedRailroadSuffix: 'Nhà Ga',
   deedUtilityOne: 'Sở hữu 1 Công Ty',
-  deedUtilityOneFormula: '40K x tổng xúc xắc',
+  deedUtilityOneFormula: '50K x tổng xúc xắc',
   deedUtilityBoth: 'Sở hữu cả 2 Công Ty',
-  deedUtilityBothFormula: '100K x tổng xúc xắc',
+  deedUtilityBothFormula: '120K x tổng xúc xắc',
   deedMortgageLabel: 'Giá trị thế chấp / Chuộc (+10%)',
   deedBuyNow: 'Mua ngay',
   deedMandatoryAuction: 'Đấu Giá Bắt Buộc',
@@ -266,6 +273,13 @@ const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
   deedSellBuilding: 'Bán công trình',
   deedMortgageBtn: 'Thế chấp',
   deedUnmortgageBtn: 'Chuộc đất',
+  deedOwnerVisitsLabel: 'Số lần chủ ghé thăm',
+  deedVisitUpgradeHint: 'Luật lên nhà khi ghé lại: chỉ nâng +1 cấp khi quay lại ô này từ lần ghé thứ 2.',
+  upgradeVisitPrefix: 'Lần ghé thứ',
+  upgradeHouseBtn: 'Nâng +1',
+  upgradeHotelBtn: 'Lên Khách Sạn',
+  upgradeNextRentPrefix: 'Thuê mới',
+  skipUpgradeBtn: 'Bỏ Qua',
   leaveTitle: 'Rời khỏi ván cờ?',
   leaveDesc: 'Bạn có chắc chắn muốn thoát về sảnh Mini Game không?',
   leaveStay: 'Ở lại bàn cờ',

@@ -7,6 +7,7 @@ import {
   canDeployWithDice,
   computeLudoLegalMoves,
   findCapturableOpponent,
+  getHorsesOnTrackTile,
   getNextCrownRank,
   hasOwnHorseOnTrack,
   hasShieldedOpponentBlocker,
@@ -261,27 +262,26 @@ function tryApplyTrackBoost(
   const startCell = LUDO_SEAT_START[player.seatColor];
   const fromTrack = horse.trackPos;
 
-  // Find furthest valid final landing distance d in 1..boostSteps (Pass-Through Sweep Kick)
+  // Respect strict blocking: advance step-by-step and stop before any blocking horse (no jumping, landing-only capture).
   let movedSteps = 0;
-  for (let d = boostSteps; d >= 1; d -= 1) {
+  for (let d = 1; d <= boostSteps; d += 1) {
     const nextSteps = horse.steps + d;
-    if (nextSteps > LUDO_HOME_ENTRY_STEPS) continue;
-    const finalTrack = (startCell + nextSteps) % LUDO_TRACK_LENGTH;
-    if (hasOwnHorseOnTrack(player, finalTrack, horse.index)) continue;
-    if (hasShieldedOpponentBlocker(state, player, finalTrack)) continue;
+    if (nextSteps > LUDO_HOME_ENTRY_STEPS) break;
+    const tile = (startCell + nextSteps) % LUDO_TRACK_LENGTH;
+    if (hasOwnHorseOnTrack(player, tile, horse.index)) break;
+    if (hasShieldedOpponentBlocker(state, player, tile)) break;
     movedSteps = d;
-    break;
+    // Stop on the first occupied cell (opponent or Safe Star occupant) so we never jump over any horse.
+    if (getHorsesOnTrackTile(state, tile).length > 0) break;
   }
 
   if (movedSteps <= 0) return false;
   const path: LudoPathPoint[] = [{ zone: 'track', trackPos: fromTrack }];
-  const traversedTracks: number[] = [];
   for (let s = 1; s <= movedSteps; s += 1) {
     const tile = (startCell + horse.steps + s) % LUDO_TRACK_LENGTH;
     path.push({ zone: 'track', trackPos: tile });
-    traversedTracks.push(tile);
   }
-  const destTrack = traversedTracks[traversedTracks.length - 1];
+  const destTrack = (startCell + horse.steps + movedSteps) % LUDO_TRACK_LENGTH;
   horse.steps += movedSteps;
   horse.trackPos = destTrack;
   player.score += boostSteps >= 3 ? 25 : 35;
@@ -298,12 +298,8 @@ function tryApplyTrackBoost(
     callout: boostSteps >= 3 ? 'TĂNG TỐC +3!' : 'MAY MẮN +2!',
   });
 
-  // Sweep & kick EVERY unshielded opponent along traversed boost tiles
-  for (const tile of traversedTracks) {
-    if (executeCaptureIfAny(state, player, horse, tile)) {
-      state.bonusTurnPending = true;
-    }
-  }
+  // Landing-only capture on final boost tile; never grants an extra roll (Rule 4).
+  executeCaptureIfAny(state, player, horse, destTrack);
   return true;
 }
 
@@ -500,10 +496,8 @@ export function applyLudoMove(
     });
     pushLudoLog(state, `${actor.displayName} xuất chuồng Ngựa #${horse.index + 1}!`, actor.id);
 
-    if (executeCaptureIfAny(state, actor, horse, startCell)) {
-      state.bonusTurnPending = true;
-      earnedBonusReason = 'capture';
-    }
+    // Classic spawn-tile capture; extra roll is strictly from doubles/1-6 (Rule 4), not capture.
+    executeCaptureIfAny(state, actor, horse, startCell);
   } else {
     const fromPoint: LudoPathPoint =
       horse.zone === 'track'
@@ -542,18 +536,9 @@ export function applyLudoMove(
       path: [fromPoint, ...move.path],
     });
 
-    // Pass-Through Sweep Kick: sweep & kick EVERY unshielded opponent along traversed outer-track tiles
-    let sweptAny = false;
-    for (const node of move.path) {
-      if (node.zone === 'track' && typeof node.trackPos === 'number') {
-        if (executeCaptureIfAny(state, actor, horse, node.trackPos)) {
-          sweptAny = true;
-        }
-      }
-    }
-    if (sweptAny) {
-      state.bonusTurnPending = true;
-      earnedBonusReason = 'capture';
+    // Rule 1 & 4: Landing-only capture strictly on exact single-die move (never move_combined, no bonus roll).
+    if (move.actionType === 'move_die' && move.targetTrack !== null) {
+      executeCaptureIfAny(state, actor, horse, move.targetTrack);
     }
 
     const luckyReason = resolveTurboSpecialTiles(state, actor, horse);
@@ -564,8 +549,6 @@ export function applyLudoMove(
       horse.locked = true;
       actor.horsesFinished = actor.horses.filter((h) => h.locked).length;
       actor.score += 250;
-      state.bonusTurnPending = true;
-      earnedBonusReason = 'crown';
 
       pushLudoEvent(state, {
         type: 'horse_crown',
@@ -573,11 +556,11 @@ export function applyLudoMove(
         seatColor: actor.seatColor,
         horseIndex: horse.index,
         toHomeRank: horse.homeRank,
-        callout: `VỀ ĐÍCH Ô ${horse.homeRank}!`,
+        callout: `VỀ ĐÍCH BẬC ${horse.homeRank}!`,
       });
       pushLudoLog(
         state,
-        `${actor.displayName} khóa vương miện Ngựa #${horse.index + 1} tại ô ${horse.homeRank}!`,
+        `${actor.displayName} khóa vương miện Ngựa #${horse.index + 1} tại bậc ${horse.homeRank}!`,
         actor.id,
       );
 
@@ -597,7 +580,18 @@ export function applyLudoMove(
     }
   }
 
-  advanceTurn(state, state.bonusTurnPending, earnedBonusReason);
+  const finalBonusReason =
+    earnedBonusReason ??
+    (state.mode === 'classic_vn'
+      ? isDoubleRoll(state.dice)
+        ? 'double'
+        : isOneSixRoll(state.dice)
+          ? 'one_six'
+          : undefined
+      : state.dice[0] === 6
+        ? 'six'
+        : undefined);
+  advanceTurn(state, state.bonusTurnPending, finalBonusReason);
   return state;
 }
 

@@ -10,6 +10,7 @@ import {
   canBuildOnTile,
   canMortgageTile,
   canSellOnTile,
+  canVisitUpgradeTile,
   computeUnmortgageCost,
   getCurrentPlayer,
   getPlayerById,
@@ -210,6 +211,24 @@ export function computeBotAction(
     return { type: 'roll_jail_doubles' };
   }
 
+  if (state.phase === 'upgrade_decision') {
+    const tileIdx = state.pendingUpgradeTileIndex;
+    if (tileIdx !== null && tileIdx !== undefined) {
+      const tile = getTileSpec(tileIdx);
+      const prop = state.properties[tileIdx];
+      const cost = tile.houseCost ?? 0;
+      const reserve = diff === 'hard' ? 1200 : diff === 'medium' ? 1600 : 2000;
+      const isToHotel = Boolean(prop && getPropertyLevel(prop) === 4);
+      if (
+        canVisitUpgradeTile(state, botId, tileIdx).ok &&
+        (bot.cash - cost >= reserve || (isToHotel && bot.cash >= cost + 500))
+      ) {
+        return { type: 'upgrade_property', tileIndex: tileIdx };
+      }
+    }
+    return { type: 'skip_upgrade' };
+  }
+
   if (state.phase === 'buy_decision' && state.pendingBuyTileIndex !== null) {
     const tile = getTileSpec(state.pendingBuyTileIndex);
     const price = tile.price ?? 0;
@@ -256,6 +275,7 @@ function pickBotBuildTile(
   bot: { id: string; cash: number },
   diff: BotDifficulty,
 ): number | null {
+  if (state.rules.visitUpgrade) return null;
   const cashBuffer = diff === 'hard' ? 1800 : diff === 'medium' ? 2200 : 3000;
   for (const group of COLOR_GROUP_ORDER) {
     if (!ownsFullColorGroup(state, bot.id, group)) continue;

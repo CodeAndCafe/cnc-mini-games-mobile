@@ -150,27 +150,28 @@ function normLegalMoves(raw: unknown): LudoLegalMove[] {
         ...(typeof rec.playerId === 'string' ? { playerId: rec.playerId } : {}),
       });
     }
+    const path = normPathPoints(m.path);
     const defaultLabel =
       actionType === 'deploy'
-        ? captureTargets.length >= 2
-          ? `Ra Chuồng Ngựa #${horseIndex + 1} & ĐÁ x${captureTargets.length}!`
+        ? willCapture
+          ? `Ra Chuồng Ngựa #${horseIndex + 1} & ĐÁ!`
+          : `Ra Chuồng Ngựa #${horseIndex + 1}`
+        : targetHomeRank !== null
+          ? willCrown
+            ? `Ngựa #${horseIndex + 1} Về Đích Bậc ${targetHomeRank} (XX ${dieValue})`
+            : targetHomeRank === 1 || path.length > 1
+              ? `Ngựa #${horseIndex + 1} Vào Bậc ${targetHomeRank} (XX ${dieValue})`
+              : `Ngựa #${horseIndex + 1} Lên Bậc ${targetHomeRank} (XX ${dieValue})`
           : willCapture
-            ? `Ra Chuồng Ngựa #${horseIndex + 1} & ĐÁ!`
-            : `Ra Chuồng Ngựa #${horseIndex + 1}`
-        : captureTargets.length >= 2
-          ? `Ngựa #${horseIndex + 1} ĐÁ x${captureTargets.length}! (+${dieValue})`
-          : willCrown
-            ? `Ngựa #${horseIndex + 1} Về Đích (+${dieValue})`
-            : willCapture
-              ? `Ngựa #${horseIndex + 1} ĐÁ NGỰA (+${dieValue})`
-              : `Ngựa #${horseIndex + 1} Đi ${dieValue} bước`;
+            ? `Ngựa #${horseIndex + 1} ĐÁ NGỰA (XX ${dieValue})`
+            : `Ngựa #${horseIndex + 1} Đi ${dieValue} bước`;
     out.push({
       id: asStr(m.id, `${actionType}_h${horseIndex}_d${dieIndex}_${i}`),
       actionType,
       horseIndex,
       dieIndex,
       dieValue,
-      path: normPathPoints(m.path),
+      path,
       willCapture: willCapture || captureTargets.length > 0,
       capturedPlayerId: typeof m.capturedPlayerId === 'string' ? m.capturedPlayerId : null,
       capturedHorseIndex:
@@ -229,26 +230,33 @@ function normAnimEvents(raw: unknown): LudoAnimEvent[] {
       typeof e.fromTrack === 'number' && e.fromTrack >= 0 ? Math.floor(e.fromTrack) : null;
 
     // Go emits destination-only path[] without fromTrack on hop/boost/lucky events.
-    // Prepend the exact origin tile so 1-step & multi-step online moves never teleport.
+    // Prepend exact origin tile so 1-step track moves, doorway->stair d entries, and k->k+1 climbs never teleport.
     if (
       (tRaw === 'horse_hop' || tRaw === 'tile_boost' || tRaw === 'tile_lucky') &&
-      derivedFromTrack === null &&
       path &&
       path.length >= 1
     ) {
       const first = path[0];
-      if (first.zone === 'track' && typeof first.trackPos === 'number') {
-        const originTrack = (first.trackPos + LUDO_TRACK_LENGTH - 1) % LUDO_TRACK_LENGTH;
-        derivedFromTrack = originTrack;
-        path = [{ zone: 'track', trackPos: originTrack }, ...path];
-      } else if (first.zone === 'home' && typeof first.homeRank === 'number') {
-        const seat = first.seatColor ?? seatColor ?? 'red';
-        if (first.homeRank > 1) {
-          path = [{ zone: 'home', homeRank: first.homeRank - 1, seatColor: seat }, ...path];
-        } else {
-          const gateTrack = (LUDO_SEAT_START[seat] + LUDO_TRACK_LENGTH - 1) % LUDO_TRACK_LENGTH;
-          derivedFromTrack = gateTrack;
-          path = [{ zone: 'track', trackPos: gateTrack }, ...path];
+      const seat = first.seatColor ?? seatColor ?? 'red';
+      const gateTrack = (LUDO_SEAT_START[seat] + LUDO_TRACK_LENGTH - 1) % LUDO_TRACK_LENGTH;
+      if (derivedFromTrack !== null && first.zone === 'home' && typeof first.homeRank === 'number') {
+        const prefix: LudoPathPoint[] = [{ zone: 'track', trackPos: derivedFromTrack }];
+        for (let r = 1; r < first.homeRank; r += 1) {
+          prefix.push({ zone: 'home', homeRank: r, seatColor: seat });
+        }
+        path = [...prefix, ...path];
+      } else if (derivedFromTrack === null) {
+        if (first.zone === 'track' && typeof first.trackPos === 'number') {
+          const originTrack = (first.trackPos + LUDO_TRACK_LENGTH - 1) % LUDO_TRACK_LENGTH;
+          derivedFromTrack = originTrack;
+          path = [{ zone: 'track', trackPos: originTrack }, ...path];
+        } else if (first.zone === 'home' && typeof first.homeRank === 'number') {
+          if (first.homeRank === 1) {
+            derivedFromTrack = gateTrack;
+            path = [{ zone: 'track', trackPos: gateTrack }, ...path];
+          } else {
+            path = [{ zone: 'home', homeRank: first.homeRank - 1, seatColor: seat }, ...path];
+          }
         }
       }
     }

@@ -394,9 +394,21 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC08')).toMatchObject({ effect: 'collect_bank', amount: 200 });
     expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC09')).toMatchObject({ effect: 'collect_each_player', amount: 100 });
     expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC10')).toMatchObject({ effect: 'collect_bank', amount: 1000 });
-    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC11')).toMatchObject({ effect: 'pay_bank', amount: 500 });
+    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC11')).toMatchObject({ effect: 'pay_bank', amount: 750 });
     expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC12')).toMatchObject({ effect: 'collect_bank', amount: 250 });
-    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC13')).toMatchObject({ effect: 'pay_bank', amount: 1000 });
+    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC13')).toMatchObject({ effect: 'pay_bank', amount: 1500 });
+    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC03')).toMatchObject({ effect: 'pay_bank', amount: 700 });
+    expect(COMMUNITY_CHEST_CARDS.find((c) => c.id === 'CC14')).toMatchObject({ effect: 'street_repairs', perHouse: 500, perHotel: 1500 });
+    expect(CHANCE_CARDS.find((c) => c.id === 'CH13')).toMatchObject({ effect: 'street_repairs', perHouse: 350, perHotel: 1350 });
+    expect(CHANCE_CARDS.find((c) => c.id === 'CH14')).toMatchObject({ effect: 'pay_bank', amount: 350 });
+    expect(CHANCE_CARDS.find((c) => c.id === 'CH15')).toMatchObject({ effect: 'pay_each_player', amount: 650 });
+    expect(MONOPOLY_CONSTANTS.JAIL_BAIL).toBe(750);
+    expect(MONOPOLY_CONSTANTS.RAILROAD_RENTS).toEqual([350, 700, 1400, 2800]);
+    expect(MONOPOLY_CONSTANTS.UTILITY_SINGLE_MULTIPLIER).toBe(50);
+    expect(MONOPOLY_CONSTANTS.UTILITY_BOTH_MULTIPLIER).toBe(120);
+    expect(BOARD_TILES[4].taxAmount).toBe(2500);
+    expect(BOARD_TILES[38].taxAmount).toBe(1500);
+    expect(BOARD_TILES[39].rents).toEqual([650, 2500, 7500, 17500, 21250, 25000]);
 
     const roster = buildSoloBotRoster({
       playerId: 'p1',
@@ -425,11 +437,11 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     st.properties[1].ownerId = ownerId;
     st.properties[3].ownerId = ownerId;
     st.properties[3].mortgaged = true;
-    expect(calculateTileRent(st, 1, 7)).toBe(40); // Base 20 x2 = 40 even though tile 3 is mortgaged!
+    expect(calculateTileRent(st, 1, 7)).toBe(60); // Base 30 x2 = 60 even though tile 3 is mortgaged!
     st.properties[5].ownerId = ownerId;
     st.properties[15].ownerId = ownerId;
     st.properties[15].mortgaged = true;
-    expect(calculateTileRent(st, 5, 7)).toBe(500); // 2 railroads owned (counting mortgaged) -> 500K!
+    expect(calculateTileRent(st, 5, 7)).toBe(700); // 2 railroads owned (counting mortgaged) -> 700K!
 
     // 3. Mandatory Auction when declining property
     st.phase = 'buy_decision';
@@ -880,7 +892,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([1, 3]));
     expect(res.ok).toBe(true);
     expect(res.state.phase).toBe('tax_choice');
-    expect(res.state.pendingTaxChoice).toMatchObject({ fixedAmount: 2000, percentAmount: 1000 });
+    expect(res.state.pendingTaxChoice).toMatchObject({ fixedAmount: 2500, percentAmount: 1000 });
     res = applyMonopolyAction(res.state, p0, { type: 'choose_income_tax', taxChoice: 'percent' });
     expect(res.ok).toBe(true);
     expect(res.state.players[0].cash).toBe(9_000);
@@ -1025,7 +1037,173 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
         doubleGoSalary: true,
         turnLimit: 35,
         vietnamQuickWin: true,
+        visitUpgrade: true,
       });
     });
+  });
+
+  it('enforces visitUpgrade ("Nâng cấp khi quay lại ô"): visit #1..#6 +1/visit, doubles safety, skip, remote build blocked, per-tile sell/mortgage/trade, and 10 full AI matches', () => {
+    expect(computeRuleMode({ freeParkingPot: false, doubleGoSalary: false, turnLimit: 0, visitUpgrade: true })).toBe('house');
+
+    const roster = buildSoloBotRoster({
+      playerId: 'p1',
+      playerType: 'guest',
+      playerName: 'An',
+      tokenId: 'nonla',
+      maxPlayers: 2,
+      botDifficulty: 'medium',
+    });
+
+    // Visit #1: acquire tile 1 -> ownerVisits === 1, houses === 0, remote build_house REJECTED
+    let st = createLocalMonopolyGame({
+      players: roster,
+      rules: { visitUpgrade: true },
+      rng: makeFixedRng([6, 5, 1, 2]),
+    });
+    const p0 = st.players[0].id;
+    const p1 = st.players[1].id;
+    st.phase = 'buy_decision';
+    st.pendingBuyTileIndex = 1;
+    let res = applyMonopolyAction(st, p0, { type: 'buy_property' });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].ownerVisits).toBe(1);
+    expect(res.state.properties[1].houses).toBe(0);
+    expect(applyMonopolyAction(res.state, p0, { type: 'build_house', tileIndex: 1 }).ok).toBe(false);
+
+    // Visit #2 (non-doubles): land back on tile 1 -> phase = 'upgrade_decision', +1 house (NO monopoly needed!), then turn_end
+    st = res.state;
+    st.phase = 'pre_roll';
+    st.players[0].position = 37; // 37 + 4 = 1 (passes GO +2000K)
+    const cashBeforeVisit2 = st.players[0].cash;
+    res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([1, 3]));
+    expect(res.ok).toBe(true);
+    expect(res.state.phase).toBe('upgrade_decision');
+    expect(res.state.pendingUpgradeTileIndex).toBe(1);
+    expect(res.state.properties[1].ownerVisits).toBe(2);
+    // Wrong tile rejected
+    expect(applyMonopolyAction(res.state, p0, { type: 'upgrade_property', tileIndex: 3 }).ok).toBe(false);
+    // Accept upgrade -> 0 -> 1 house, cost 500K, clears pending, transitions to turn_end
+    res = applyMonopolyAction(res.state, p0, { type: 'upgrade_property', tileIndex: 1 });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].houses).toBe(1);
+    expect(res.state.players[0].cash).toBe(cashBeforeVisit2 + 2000 - 500);
+    expect(res.state.pendingUpgradeTileIndex).toBeNull();
+    expect(res.state.phase).toBe('turn_end');
+    // Cannot upgrade again on visit #2
+    expect(applyMonopolyAction(res.state, p0, { type: 'build_house', tileIndex: 1 }).ok).toBe(false);
+
+    // Visit #3 (DOUBLES): land back on tile 1 with doubles [2, 2] -> upgrade_decision BEFORE pre_roll extra roll!
+    st = res.state;
+    st.phase = 'pre_roll';
+    st.players[0].position = 37;
+    res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([2, 2]));
+    expect(res.ok).toBe(true);
+    expect(res.state.phase).toBe('upgrade_decision');
+    expect(res.state.canRollAgain).toBe(true);
+    expect(res.state.properties[1].ownerVisits).toBe(3);
+    res = applyMonopolyAction(res.state, p0, { type: 'upgrade_property' });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].houses).toBe(2);
+    expect(res.state.phase).toBe('pre_roll'); // Doubles extra roll preserved!
+
+    // Visit #4 skip_upgrade -> keeps houses === 2, advances cleanly
+    st = res.state;
+    st.players[0].position = 37;
+    res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([1, 3]));
+    expect(res.state.phase).toBe('upgrade_decision');
+    res = applyMonopolyAction(res.state, p0, { type: 'skip_upgrade' });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].houses).toBe(2);
+    expect(res.state.phase).toBe('turn_end');
+
+    // Visit #6: upgrade 4 houses -> Hotel (returns 4 houses to bank, takes 1 hotel); next visit on Hotel skips upgrade_decision
+    st = res.state;
+    st.properties[1].houses = 4;
+    st.bankHousesRemaining = 28;
+    st.bankHotelsRemaining = 12;
+    st.phase = 'pre_roll';
+    st.players[0].position = 37;
+    res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([1, 3]));
+    expect(res.state.phase).toBe('upgrade_decision');
+    res = applyMonopolyAction(res.state, p0, { type: 'upgrade_property' });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].hotel).toBe(true);
+    expect(res.state.properties[1].houses).toBe(0);
+    expect(res.state.bankHousesRemaining).toBe(32);
+    expect(res.state.bankHotelsRemaining).toBe(11);
+    // Landing again on Hotel does NOT enter upgrade_decision
+    st = res.state;
+    st.phase = 'pre_roll';
+    st.players[0].position = 37;
+    res = applyMonopolyAction(st, p0, { type: 'roll_dice' }, makeFixedRng([1, 3]));
+    expect(res.state.phase).toBe('turn_end');
+
+    // Per-tile sell (incl. hotel shortage), mortgage & trade when 2 different players own tiles in the SAME color group!
+    st = createLocalMonopolyGame({
+      players: roster,
+      rules: { visitUpgrade: true },
+      rng: makeFixedRng([6, 5, 1, 2]),
+    });
+    st.properties[1].ownerId = p0;
+    st.properties[1].hotel = true;
+    st.properties[3].ownerId = p1;
+    st.properties[3].houses = 3;
+    st.bankHotelsRemaining = 11;
+    st.bankHousesRemaining = 2; // Shortage!
+    res = applyMonopolyAction(st, p0, { type: 'sell_house', tileIndex: 1 });
+    expect(res.ok).toBe(true);
+    expect(res.state.properties[1].hotel).toBe(false);
+    expect(res.state.properties[1].houses).toBe(2);
+    expect(res.state.properties[3].houses).toBe(3); // Opponent sibling untouched!
+
+    // Per-tile mortgage & trade: p0 owns tile 6 (0 houses) while p1 owns sibling tile 8 (2 houses)
+    st = res.state;
+    st.properties[6].ownerId = p0;
+    st.properties[8].ownerId = p1;
+    st.properties[8].houses = 2;
+    const tradeRes = applyMonopolyAction(st, p0, {
+      type: 'propose_trade',
+      toPlayerId: p1,
+      offerCash: 0,
+      requestCash: 100,
+      offerTiles: [6],
+      requestTiles: [],
+      offerGoojf: 0,
+      requestGoojf: 0,
+    });
+    expect(tradeRes.ok).toBe(true);
+    const mortRes = applyMonopolyAction(st, p0, { type: 'mortgage_property', tileIndex: 6 });
+    expect(mortRes.ok).toBe(true);
+    expect(mortRes.state.properties[6].mortgaged).toBe(true);
+    // Built tile cannot be mortgaged until buildings are sold
+    expect(applyMonopolyAction(st, p0, { type: 'mortgage_property', tileIndex: 1 }).ok).toBe(false);
+
+    // 10 full AI matches with visitUpgrade: true -> 0 deadlocks & strict bank conservation!
+    for (let g = 0; g < 10; g += 1) {
+      let vuState = createLocalMonopolyGame({
+        players: roster.map((p) => ({ ...p, playerType: 'bot', botDifficulty: g % 2 === 0 ? 'hard' : 'medium' })),
+        rules: { visitUpgrade: true, turnLimit: 60 },
+      });
+      let steps = 0;
+      while (vuState.phase !== 'game_over' && steps < 800) {
+        const actor = getNeededActorIdForBotStep(vuState);
+        expect(actor).not.toBeNull();
+        const actPayload = computeBotAction(vuState, actor!);
+        expect(actPayload).not.toBeNull();
+        const r = applyMonopolyAction(vuState, actor!, actPayload!);
+        expect(r.ok, `VisitUpgrade game ${g} action ${actPayload!.type} failed: ${r.error}`).toBe(true);
+        vuState = r.state;
+        steps += 1;
+      }
+      expect(vuState.phase).toBe('game_over');
+      let onBoardHouses = 0;
+      let onBoardHotels = 0;
+      for (const prop of Object.values(vuState.properties)) {
+        onBoardHouses += prop.houses;
+        if (prop.hotel) onBoardHotels += 1;
+      }
+      expect(onBoardHouses + vuState.bankHousesRemaining).toBe(32);
+      expect(onBoardHotels + vuState.bankHotelsRemaining).toBe(12);
+    }
   });
 });

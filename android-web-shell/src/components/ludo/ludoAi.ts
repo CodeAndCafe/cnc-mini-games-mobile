@@ -1,6 +1,7 @@
-import { nextPrng } from './ludoEngine';
+import { getNextCrownRank, nextPrng } from './ludoEngine';
 import {
   LUDO_BOOST_TILE_SET,
+  LUDO_HOME_ENTRY_STEPS,
   LUDO_LUCKY_TILE_SET,
   LUDO_SAFE_STAR_SET,
   LUDO_SEAT_START,
@@ -12,8 +13,7 @@ import {
 } from './ludoTypes';
 
 function distanceBehindOnTrack(behindTrack: number, targetTrack: number): number {
-  const diff = (targetTrack - behindTrack + LUDO_TRACK_LENGTH) % LUDO_TRACK_LENGTH;
-  return diff;
+  return (targetTrack - behindTrack + LUDO_TRACK_LENGTH) % LUDO_TRACK_LENGTH;
 }
 
 function countOpponentsThreateningTile(
@@ -30,7 +30,7 @@ function countOpponentsThreateningTile(
       if (h.zone !== 'track') continue;
       const d = distanceBehindOnTrack(h.trackPos, trackPos);
       if (d >= 1 && d <= maxRange) {
-        threats += d <= 6 ? 2 : 1;
+        threats += 2;
       }
     }
   }
@@ -45,56 +45,57 @@ function scoreMove(
 ): number {
   let score = 0;
   const horse = actor.horses[move.horseIndex];
-  const threatRange = state.mode === 'classic_vn' ? 10 : 6;
+  // Rule 1: Only a single die (1..6) can capture an opponent on the outer track.
+  const threatRange = 6;
   const deployedCount = actor.horses.filter((h) => h.zone !== 'stable').length;
+  const nextCrown = getNextCrownRank(actor);
 
   // 1. Crowning a horse is top priority
   if (move.willCrown) {
-    score += 1050;
+    score += 1100;
   }
 
-  // 2. Capturing opponent horse(s) ("DA NGUA TREN DUONG DI!" - scales linearly for multi-kick sweeps)
+  // 2. Exact single-die capture on landing cell
   if (move.willCapture) {
-    const targets =
-      move.captureTargets && move.captureTargets.length > 0
-        ? move.captureTargets
-        : move.capturedPlayerId && typeof move.capturedHorseIndex === 'number'
-          ? [{ playerId: move.capturedPlayerId, horseIndex: move.capturedHorseIndex }]
-          : [{ playerId: undefined, horseIndex: 0 }];
-
-    for (const t of targets) {
-      let victimStepsBonus = 0;
-      const victimPlayer = t.playerId
-        ? state.players.find((p) => p.id === t.playerId)
-        : 'seatColor' in t && t.seatColor
-          ? state.players.find((p) => p.seatColor === t.seatColor)
-          : undefined;
-      const victimHorse = victimPlayer?.horses[t.horseIndex];
-      if (victimHorse && victimHorse.steps > 0) {
-        victimStepsBonus = victimHorse.steps * 4.5;
-      }
-      score += 620 + victimStepsBonus;
-    }
+    const victimPlayer = move.capturedPlayerId
+      ? state.players.find((p) => p.id === move.capturedPlayerId)
+      : undefined;
+    const victimHorse =
+      typeof move.capturedHorseIndex === 'number'
+        ? victimPlayer?.horses[move.capturedHorseIndex]
+        : undefined;
+    const victimStepsBonus = victimHorse && victimHorse.steps > 0 ? victimHorse.steps * 4.5 : 0;
+    score += 640 + victimStepsBonus;
   }
 
   // 3. Deploying from stable
   if (move.actionType === 'deploy') {
-    score += deployedCount === 0 ? 560 : deployedCount === 1 ? 470 : 390;
-    // Check if our start tile has immediate threat
+    score += deployedCount === 0 ? 580 : deployedCount === 1 ? 480 : 400;
     const startCell = LUDO_SEAT_START[actor.seatColor];
     if (difficulty === 'hard') {
-      score -= countOpponentsThreateningTile(state, actor.id, startCell, 6) * 20;
+      score -= countOpponentsThreateningTile(state, actor.id, startCell, threatRange) * 18;
     }
   }
 
-  // 4. Entering or climbing home stairs (completely safe from capture!)
-  if (move.targetHomeRank !== null) {
-    score += horse?.zone === 'track' ? 370 : 240;
-    score += move.targetHomeRank * 38;
+  // 4. Doorway entry & step-by-step home stair climbing (Rule 3)
+  if (move.targetHomeRank !== null && horse) {
+    if (horse.zone === 'track') {
+      // Entering from doorway (steps === 55): strongly prefer high open ranks near nextCrown (6/5/4/3)
+      // rather than entering rank 1/2 which requires climbing 3->4->5->6 step by step!
+      if (move.targetHomeRank >= nextCrown - 1) {
+        score += 520 + move.targetHomeRank * 75;
+      } else {
+        score += 140 + move.targetHomeRank * 45;
+      }
+    } else {
+      // Already inside stairs: exact rung k -> k+1 progress is always high value
+      score += 420 + move.targetHomeRank * 65;
+    }
   }
 
-  // 5. Track movement strategy
+  // 5. Outer track movement strategy
   if (move.targetTrack !== null && horse) {
+    const nextSteps = horse.steps + move.dieValue;
     const destThreats = countOpponentsThreateningTile(
       state,
       actor.id,
@@ -106,25 +107,26 @@ function scoreMove(
         ? countOpponentsThreateningTile(state, actor.id, horse.trackPos, threatRange)
         : 0;
 
-    // Reward escaping danger
-    if (curThreats > 0 && destThreats === 0) {
-      score += difficulty === 'hard' ? 250 : 150;
+    // Rule 2: Strongly reward landing exactly on doorway (steps === 55) so next die enters stairs!
+    if (nextSteps === LUDO_HOME_ENTRY_STEPS) {
+      score += 360;
     }
 
-    // Safe star protection
+    if (curThreats > 0 && destThreats === 0) {
+      score += difficulty === 'hard' ? 240 : 140;
+    }
+
     if (LUDO_SAFE_STAR_SET.has(move.targetTrack)) {
-      score += 185;
+      score += 175;
     }
     if (horse.zone === 'track' && LUDO_SAFE_STAR_SET.has(horse.trackPos) && !move.willCapture) {
-      score -= difficulty === 'hard' ? 68 : 30;
+      score -= difficulty === 'hard' ? 60 : 28;
     }
 
-    // Penalize moving into enemy strike range
     if (destThreats > 0 && !horse.shielded) {
-      score -= destThreats * (difficulty === 'hard' ? 75 : 35);
+      score -= destThreats * (difficulty === 'hard' ? 70 : 32);
     }
 
-    // Turbo special tiles
     if (state.mode === 'turbo_arcade') {
       if (move.willBoost || LUDO_BOOST_TILE_SET.has(move.targetTrack)) {
         score += 145;
@@ -134,18 +136,15 @@ function scoreMove(
       }
     }
 
-    // Prefer advancing furthest horse smoothly toward home
-    score += Math.max(0, horse.steps) * 3.2 + move.dieValue * 8;
+    score += Math.max(0, horse.steps) * 3.4 + move.dieValue * 8;
   }
 
-  // Prefer combined move slightly when advancing cleanly without missing a capture/deploy
+  // Prefer single-die moves slightly when they preserve tactical flexibility, combined when cleanly advancing
   if (move.actionType === 'move_combined') {
-    score += 24;
+    score += 16;
   }
 
-  // Difficulty-controlled human-like variance
-  const jitter =
-    difficulty === 'hard' ? 18 : difficulty === 'medium' ? 110 : 380;
+  const jitter = difficulty === 'hard' ? 18 : difficulty === 'medium' ? 110 : 360;
   score += (nextPrng(state) - 0.5) * 2 * jitter;
 
   return score;

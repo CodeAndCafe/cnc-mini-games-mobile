@@ -204,7 +204,7 @@ export const LUDO_MODE_OPTIONS: ReadonlyArray<LudoModeOption> = [
     id: 'classic_vn',
     nameVi: 'Truyền Thống VN',
     tagVi: '2 Xúc Xắc',
-    descVi: 'Ra chuồng bằng Đôi hoặc 1-6, chặn đầu, đá ngựa, leo chuồng khóa vương miện 6-5-4-3.',
+    descVi: 'Chỉ đổ tiếp khi ra Đôi hoặc 1-6, cản ngựa, đá đúng 1 viên, dừng cửa chuồng & leo bậc từng nấc 6-5-4-3.',
     accent: '#059669',
   },
   {

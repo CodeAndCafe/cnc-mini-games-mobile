@@ -63,6 +63,7 @@ const SERVER_EVENT_TYPE_MAP: Record<string, MonopolyGameState['events'][number][
   tax_choice_prompt: 'tax_choice_prompt',
   free_parking_pot: 'free_parking_won',
   build_house: 'house_built',
+  upgrade_property: 'house_built',
   sell_house: 'house_sold',
   sell_house_shortage: 'house_sold',
   mortgage: 'property_mortgaged',
@@ -151,22 +152,19 @@ function normalizeActiveTrade(raw: unknown): TradeOffer | null {
 
 export function serializeWireAction(action: ActionPayload): Record<string, unknown> {
   switch (action.type) {
-    case 'pay_jail_bail':
-      return { type: 'pay_bail' };
-    case 'use_jail_card':
-      return { type: 'use_goojf' };
-    case 'roll_jail_doubles':
-      return { type: 'roll_dice' };
-    case 'confirm_jail_use_goojf':
-      return { type: 'confirm_jail_use_goojf' };
-    case 'confirm_jail_enter':
-      return { type: 'confirm_jail_enter' };
-    case 'choose_income_tax':
-      return { type: 'choose_income_tax', taxChoice: action.taxChoice, choice: action.taxChoice };
-    case 'acknowledge_card':
-      return { type: 'acknowledge_card' };
-    case 'roll_utility_dice':
-      return { type: 'roll_utility_dice' };
+    case 'pay_jail_bail': return { type: 'pay_bail' };
+    case 'use_jail_card': return { type: 'use_goojf' };
+    case 'roll_jail_doubles': return { type: 'roll_dice' };
+    case 'confirm_jail_use_goojf': return { type: 'confirm_jail_use_goojf' };
+    case 'confirm_jail_enter': return { type: 'confirm_jail_enter' };
+    case 'choose_income_tax': return { type: 'choose_income_tax', taxChoice: action.taxChoice, choice: action.taxChoice };
+    case 'acknowledge_card': return { type: 'acknowledge_card' };
+    case 'roll_utility_dice': return { type: 'roll_utility_dice' };
+    case 'skip_upgrade': return { type: 'skip_upgrade' };
+    case 'upgrade_property':
+      return action.tileIndex !== undefined
+        ? { type: 'upgrade_property', tileIndex: action.tileIndex, tileId: action.tileIndex }
+        : { type: 'upgrade_property' };
     case 'build_house':
     case 'mortgage_property':
     case 'unmortgage_property':
@@ -234,6 +232,7 @@ export function normalizeServerGameState(raw: unknown): MonopolyGameState | null
     noRentInJail: Boolean(rawRules.noRentInJail),
     skipAuctionOnDecline: Boolean(rawRules.skipAuctionOnDecline),
     vietnamQuickWin: Boolean(rawRules.vietnamQuickWin),
+    visitUpgrade: Boolean(rawRules.visitUpgrade),
   };
 
   let pendingJailEntry: PendingJailEntry | null = null;
@@ -258,7 +257,7 @@ export function normalizeServerGameState(raw: unknown): MonopolyGameState | null
     pendingTaxChoice = {
       playerId: String(ptc.playerId ?? ''),
       tileIndex: typeof ptc.tileIndex === 'number' ? ptc.tileIndex : 4,
-      fixedAmount: typeof ptc.fixedAmount === 'number' ? ptc.fixedAmount : 2000,
+      fixedAmount: typeof ptc.fixedAmount === 'number' ? ptc.fixedAmount : 2500,
       percentAmount: typeof ptc.percentAmount === 'number' ? ptc.percentAmount : 1500,
     };
   }
@@ -323,6 +322,8 @@ export function normalizeServerGameState(raw: unknown): MonopolyGameState | null
     players,
     activeTrade,
     properties: base.properties && typeof base.properties === 'object' ? base.properties : {},
+    pendingUpgradeTileIndex:
+      typeof st.pendingUpgradeTileIndex === 'number' ? st.pendingUpgradeTileIndex : null,
     pendingJailEntry,
     pendingTaxChoice,
     pendingUtilityRoll,

@@ -124,7 +124,7 @@ function listFilesRecursive(dir: string): string[] {
   return out;
 }
 
-describe('Canonical Vietnamese CCW Co Ca Ngua, Pass-Through Sweep Kick & 3D/2.5D/2D Graphics', () => {
+describe('Canonical Vietnamese CCW Co Ca Ngua Rules & 3D/2.5D/2D Graphics', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -188,84 +188,104 @@ describe('Canonical Vietnamese CCW Co Ca Ngua, Pass-Through Sweep Kick & 3D/2.5D
     expect(Number.isFinite(getHorseFacingYaw({ index: 0, zone: 'track', steps: 0, trackPos: 0, homeRank: 0, locked: false, shielded: false }, 'red'))).toBe(true);
   });
 
-  it('implements Pass-Through Sweep Kick: multi-kick in one roll, Safe Star/shield bypass, own-horse pass-through, home-entry sweep, and concurrent knockbacks', () => {
+  it('enforces canonical Vietnamese blocking (can ngua), exact single-die capture, doorway stop, step-by-step climbing, and landing knockback animation', () => {
     const st = createLocalLudoMatch(makeConfig({ mode: 'classic_vn', maxPlayers: 4 }), 901);
     const red = st.players[0];
     const blue = st.players[1];
     const yellow = st.players[2];
 
-    // Place Red horse 0 at track 1, own horse 1 at track 2 (pass-through own horse allowed!),
-    // Blue at track 3 (kickable), Yellow at track 5 (kickable), Blue horse 1 on Safe Star 6 (protected!)
+    // Rule 1: Friendly horse at track 2 blocks Red horse 0 from jumping past track 2; Blue at track 4 is exact-captured by Red horse 1 with single die 2
     red.horses[0] = { index: 0, zone: 'track', steps: 1, trackPos: 1, homeRank: 0, locked: false, shielded: false };
     red.horses[1] = { index: 1, zone: 'track', steps: 2, trackPos: 2, homeRank: 0, locked: false, shielded: false };
-    blue.horses[0] = { index: 0, zone: 'track', steps: 45, trackPos: 3, homeRank: 0, locked: false, shielded: false };
-    yellow.horses[0] = { index: 0, zone: 'track', steps: 33, trackPos: 5, homeRank: 0, locked: false, shielded: false };
-    blue.horses[1] = { index: 1, zone: 'track', steps: 48, trackPos: 6, homeRank: 0, locked: false, shielded: false };
+    blue.horses[0] = { index: 0, zone: 'track', steps: 46, trackPos: 4, homeRank: 0, locked: false, shielded: false };
+    yellow.horses[0] = { index: 0, zone: 'track', steps: 34, trackPos: 6, homeRank: 0, locked: false, shielded: false };
 
-    // Roll 2-4 -> combined 6 moves horse 0 from 1 -> 7, passing over own horse at 2, kicking Blue@3 + Yellow@5, passing safely over Blue@SafeStar6!
+    // Roll 2-4: Horse 0 cannot jump over own Horse 1@2; Horse 1 captures Blue@4 with exact die 2, CANNOT jump over Blue@4 with die 4 or combined 6!
     rollLudoDice(st, [2, 4]);
-    const multiSweep = st.legalMoves.find((m) => m.horseIndex === 0 && m.actionType === 'move_combined' && m.dieValue === 6);
-    expect(multiSweep).toBeDefined();
-    expect(multiSweep?.willCapture).toBe(true);
-    expect(multiSweep?.captureTargets?.map((c) => c.trackPos)).toEqual([3, 5]);
-    expect(multiSweep?.labelVi).toContain('ĐÁ x2');
+    expect(st.legalMoves.filter((m) => m.horseIndex === 0)).toHaveLength(0);
+    const exactCap = st.legalMoves.find((m) => m.horseIndex === 1 && m.actionType === 'move_die' && m.dieValue === 2);
+    expect(exactCap).toBeDefined();
+    expect(exactCap?.willCapture).toBe(true);
+    expect(exactCap?.captureTargets?.map((c) => c.trackPos)).toEqual([4]);
+    expect(exactCap?.labelVi).toContain('ĐÁ NGỰA (XX 2)');
+    expect(st.legalMoves.find((m) => m.horseIndex === 1 && m.dieValue === 4)).toBeUndefined();
+    expect(st.legalMoves.find((m) => m.horseIndex === 1 && m.actionType === 'move_combined')).toBeUndefined();
 
-    // AI prioritizes a 2-victim multi-kick sweep over any single-capture or regular move!
+    // AI picks exact single-die capture!
     const aiPick = chooseLudoBotMove(st, 'hard');
-    expect(aiPick?.willCapture).toBe(true);
-    expect(aiPick?.captureTargets?.length).toBe(2);
+    expect(aiPick?.id).toBe(exactCap?.id);
 
-    // Execute multi-sweep -> BOTH Blue@3 and Yellow@5 return to stable; own horse@2 & SafeStar Blue@6 stay untouched!
-    applyLudoMove(st, { moveId: multiSweep!.id });
-    expect(red.horses[0].trackPos).toBe(7);
-    expect(red.horses[1].trackPos).toBe(2);
+    // Execute capture -> Blue@4 returns to stable, NO capture bonus turn earned (Rule 4)!
+    applyLudoMove(st, { moveId: exactCap!.id });
+    expect(red.horses[1].trackPos).toBe(4);
     expect(blue.horses[0].zone).toBe('stable');
-    expect(yellow.horses[0].zone).toBe('stable');
-    expect(blue.horses[1].trackPos).toBe(6);
-    expect(red.captures).toBe(2);
-    expect(st.totalCaptures).toBe(2);
-    expect(st.currentPlayerIndex).toBe(0); // Bonus turn earned!
+    expect(yellow.horses[0].trackPos).toBe(6);
+    expect(red.captures).toBe(1);
+    expect(st.totalCaptures).toBe(1);
+    expect(st.bonusTurnPending).toBe(false);
 
-    // Timeline plays step-by-step concurrent knockbacks as the stallion crosses track 3 and 5
+    // Timeline plays landing knockback back to stable when Red lands on track 4
     const tl = createLudoVisualTimeline(0);
     const metrics = computeBoardMetrics(720, 720);
     ingestLudoEvents(tl, st.lastEvents);
-    let sawConcurrentKnockback = false;
+    let sawKnockback = false;
     for (let i = 0; i < 120; i += 1) {
       stepLudoVisualTimeline(tl, 1 / 60, 1.5, metrics, true, false);
-      if (tl.activeKnockbacks.length >= 2) sawConcurrentKnockback = true;
-      if (tl.activeHorse && tl.activeKnockbacks.length >= 1) {
+      if (tl.activeKnockbacks.length >= 1) {
+        sawKnockback = true;
         const kb = tl.activeKnockbacks[0];
         expect(getActiveHorsePose(tl, kb.playerId, kb.horseIndex, metrics)).not.toBeNull();
       }
     }
-    expect(sawConcurrentKnockback).toBe(true);
+    expect(sawKnockback).toBe(true);
     expect(isLudoTimelineBusy(tl)).toBe(false);
 
-    // Own horse cannot stack on final cell (red horse 1 at track 2 blocks landing on 2 from 1 with die 1)
-    red.horses[0] = { index: 0, zone: 'track', steps: 1, trackPos: 1, homeRank: 0, locked: false, shielded: false };
-    st.currentPlayerIndex = 0;
-    st.currentPlayerId = red.id;
-    st.phase = 'rolling';
-    rollLudoDice(st, [1, 3]);
-    expect(st.legalMoves.find((m) => m.horseIndex === 0 && m.targetTrack === 2)).toBeUndefined();
-
-    // Track -> Home ladder entry still sweeps outer-track opponent sitting on gate (55)!
+    // Rule 2: Mandatory doorway stop at steps === 55; cannot overshoot 55 into home stairs from steps === 53!
     red.horses[0] = { index: 0, zone: 'track', steps: 53, trackPos: 53, homeRank: 0, locked: false, shielded: false };
+    red.horses[1] = { index: 1, zone: 'stable', steps: -1, trackPos: -1, homeRank: 0, locked: false, shielded: false };
     yellow.horses[0] = { index: 0, zone: 'track', steps: 27, trackPos: 55, homeRank: 0, locked: false, shielded: false };
     st.currentPlayerIndex = 0;
     st.currentPlayerId = red.id;
     st.phase = 'rolling';
     rollLudoDice(st, [4, 2]);
-    const homeSweep = st.legalMoves.find((m) => m.horseIndex === 0 && m.targetHomeRank === 2);
-    expect(homeSweep?.willCapture).toBe(true);
-    expect(homeSweep?.captureTargets?.[0]?.trackPos).toBe(55);
-    applyLudoMove(st, { moveId: homeSweep!.id });
-    expect(red.horses[0].zone).toBe('home');
-    expect(red.horses[0].homeRank).toBe(2);
+    // Die 4 overshoots 55 (illegal!); ONLY die 2 lands on doorway 55 (capturing Yellow@55), then remaining die 4 enters stair 4 directly!
+    expect(st.legalMoves.find((m) => m.dieValue === 4)).toBeUndefined();
+    const doorwayCap = st.legalMoves.find((m) => m.dieValue === 2 && m.targetTrack === 55);
+    expect(doorwayCap?.willCapture).toBe(true);
+    applyLudoMove(st, { moveId: doorwayCap!.id });
+    expect(red.horses[0].zone).toBe('track');
+    expect(red.horses[0].steps).toBe(55);
     expect(yellow.horses[0].zone).toBe('stable');
 
-    // Lucky boost2 slide attaches following sweep-capture and triggers knockback mid-slide (#297)
+    // Remaining die 4 enters stair 4 directly from doorway 55!
+    const enter4 = st.legalMoves.find((m) => m.targetHomeRank === 4);
+    expect(enter4?.path).toHaveLength(4);
+    applyLudoMove(st, { moveId: enter4!.id });
+    expect(red.horses[0].zone).toBe('home');
+    expect(red.horses[0].homeRank).toBe(4);
+    expect(red.horses[0].steps).toBe(59);
+
+    // Rule 3: Inside home at stair 4, roll [5, 6] climbs 4 -> 5 then 5 -> 6 (crowning!), still no bonus turn!
+    st.currentPlayerIndex = 0;
+    st.currentPlayerId = red.id;
+    st.phase = 'rolling';
+    rollLudoDice(st, [5, 6]);
+    expect(st.legalMoves).toHaveLength(1);
+    expect(st.legalMoves[0].dieValue).toBe(5);
+    expect(st.legalMoves[0].targetHomeRank).toBe(5);
+    expect(st.legalMoves[0].path).toHaveLength(1);
+    applyLudoMove(st, { moveId: st.legalMoves[0].id });
+    expect(red.horses[0].homeRank).toBe(5);
+    expect(red.horses[0].steps).toBe(60);
+    expect(st.legalMoves).toHaveLength(1);
+    expect(st.legalMoves[0].dieValue).toBe(6);
+    expect(st.legalMoves[0].willCrown).toBe(true);
+    applyLudoMove(st, { moveId: st.legalMoves[0].id });
+    expect(red.horses[0].locked).toBe(true);
+    expect(red.horses[0].steps).toBe(61);
+    expect(st.currentPlayerIndex).toBe(1);
+
+    // Lucky boost2 landing-capture attaches following capture event and triggers knockback on arrival
     const luckyTl = createLudoVisualTimeline(0);
     ingestLudoEvents(luckyTl, [
       {
@@ -276,11 +296,10 @@ describe('Canonical Vietnamese CCW Co Ca Ngua, Pass-Through Sweep Kick & 3D/2.5D
         horseIndex: 0,
         luckyKind: 'boost2',
         fromTrack: 10,
-        toTrack: 12,
+        toTrack: 11,
         path: [
           { zone: 'track', trackPos: 10 },
           { zone: 'track', trackPos: 11 },
-          { zone: 'track', trackPos: 12 },
         ],
       },
       {
@@ -298,7 +317,7 @@ describe('Canonical Vietnamese CCW Co Ca Ngua, Pass-Through Sweep Kick & 3D/2.5D
     ]);
     stepLudoVisualTimeline(luckyTl, 0.02, 1, metrics, true, false);
     expect(luckyTl.pendingStepCaptures).toHaveLength(1);
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       stepLudoVisualTimeline(luckyTl, 0.02, 1, metrics, true, false);
     }
     expect(luckyTl.activeKnockbacks.length).toBeGreaterThanOrEqual(1);

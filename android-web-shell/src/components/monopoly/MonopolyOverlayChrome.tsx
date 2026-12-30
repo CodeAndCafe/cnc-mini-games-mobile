@@ -177,6 +177,51 @@ export function MonopolyActionDock({
               {gameState.rules.skipAuctionOnDecline ? str.skipBuyBtn : str.auctionBtn}
             </button>
           </>
+        ) : !isSequenceLocked &&
+          isMyTurn &&
+          gameState.phase === 'upgrade_decision' &&
+          gameState.pendingUpgradeTileIndex !== null &&
+          gameState.pendingUpgradeTileIndex !== undefined ? (
+          (() => {
+            const tileIdx = gameState.pendingUpgradeTileIndex;
+            const tile = getTileSpec(tileIdx);
+            const prop = gameState.properties[tileIdx];
+            const cost = tile.houseCost ?? 0;
+            const curLvl = prop?.hotel ? 5 : prop?.houses ?? 0;
+            const nextLvl = Math.min(5, curLvl + 1);
+            const visits = Math.max(2, prop?.ownerVisits ?? 2);
+            const nextRent = tile.rents?.[nextLvl];
+            return (
+              <>
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--primary mp-btn--cta"
+                  data-testid="mp-upgrade-property-btn"
+                  disabled={!me || me.cash < cost}
+                  onClick={() => {
+                    onDispatchAction({ type: 'upgrade_property', tileIndex: tileIdx });
+                    onClearSelectedTile();
+                  }}
+                >
+                  {curLvl === 4 ? str.upgradeHotelBtn : str.upgradeHouseBtn}{' '}
+                  {getTileShortName(tile, locale)} ({formatVndK(cost)}) · {str.upgradeVisitPrefix}{' '}
+                  {visits}
+                  {nextRent ? ` · ${str.upgradeNextRentPrefix} ${formatVndK(nextRent)}` : ''}
+                </button>
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--gold"
+                  data-testid="mp-skip-upgrade-btn"
+                  onClick={() => {
+                    onDispatchAction({ type: 'skip_upgrade' });
+                    onClearSelectedTile();
+                  }}
+                >
+                  {str.skipUpgradeBtn}
+                </button>
+              </>
+            );
+          })()
         ) : !isSequenceLocked && isMyTurn && gameState.phase === 'turn_end' ? (
           <button
             type="button"

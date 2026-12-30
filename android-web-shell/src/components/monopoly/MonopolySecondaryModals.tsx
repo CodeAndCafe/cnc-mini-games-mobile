@@ -12,8 +12,8 @@ import {
 } from './boardData';
 import {
   canPlayerRaiseCash,
+  canTradeTile,
   getPlayerById,
-  groupHasAnyBuildings,
 } from './MonopolyEngine';
 import { getMonopolyStrings } from './monopolyStrings';
 import type { ActionPayload, MonopolyGameState } from './monopolyTypes';
@@ -277,15 +277,8 @@ export const TradeModal = memo(function TradeModal({
   const me = getPlayerById(state, localPlayerId)!;
   const target = getPlayerById(state, effectiveTarget)!;
 
-  const isTradable = (idx: number, ownerId: string) => {
-    const p = state.properties[idx];
-    const spec = getTileSpec(idx);
-    if (!p || p.ownerId !== ownerId) return false;
-    if (spec.colorGroup && groupHasAnyBuildings(state, spec.colorGroup)) return false;
-    return true;
-  };
-  const myTiles = OWNABLE_TILE_INDICES.filter((i) => isTradable(i, localPlayerId));
-  const theirTiles = OWNABLE_TILE_INDICES.filter((i) => isTradable(i, effectiveTarget));
+  const myTiles = OWNABLE_TILE_INDICES.filter((i) => canTradeTile(state, localPlayerId, i));
+  const theirTiles = OWNABLE_TILE_INDICES.filter((i) => canTradeTile(state, effectiveTarget, i));
 
   const toggleIdx = (list: number[], idx: number) =>
     list.includes(idx) ? list.filter((x) => x !== idx) : [...list, idx];

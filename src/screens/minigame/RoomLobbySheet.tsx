@@ -62,6 +62,7 @@ function isLobbyPresetActive(
     Boolean(rules.noRentInJail) === Boolean(p.noRentInJail) &&
     Boolean(rules.skipAuctionOnDecline) === Boolean(p.skipAuctionOnDecline) &&
     Boolean(rules.vietnamQuickWin) === Boolean(p.vietnamQuickWin) &&
+    Boolean(rules.visitUpgrade) === Boolean(p.visitUpgrade) &&
     rules.turnLimit === p.turnLimit
   );
 }
@@ -80,6 +81,16 @@ export interface RoomLobbySheetProps {
   ruleMode?: MonopolyRuleMode;
   rules: MonopolyRulesConfig;
   onApplyPreset?: (preset: MonopolyRulePresetId) => void;
+  onToggleRuleFlag?: (
+    key:
+      | 'freeParkingPot'
+      | 'doubleGoSalary'
+      | 'incomeTaxChoice'
+      | 'noRentInJail'
+      | 'skipAuctionOnDecline'
+      | 'vietnamQuickWin'
+      | 'visitUpgrade',
+  ) => void;
   onCopyCode: (code: string) => Promise<boolean>;
   onLaunchOnlineRoom: (room: MonopolyRoomSummary) => void;
   onClose: () => void;
@@ -99,6 +110,7 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
   ruleMode = 'official',
   rules,
   onApplyPreset,
+  onToggleRuleFlag,
   onCopyCode,
   onLaunchOnlineRoom,
   onClose,
@@ -107,13 +119,15 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
 
   const [draftMaxPlayers, setDraftMaxPlayers] = useState<number>(maxPlayers);
   const [draftDifficulty, setDraftDifficulty] = useState<MonopolyBotDifficulty>(botDifficulty);
+  const [draftVisitUpgrade, setDraftVisitUpgrade] = useState<boolean>(Boolean(rules.visitUpgrade));
 
   useEffect(() => {
     if (open) {
       setDraftMaxPlayers(maxPlayers);
       setDraftDifficulty(botDifficulty);
+      setDraftVisitUpgrade(Boolean(rules.visitUpgrade));
     }
-  }, [open, maxPlayers, botDifficulty]);
+  }, [open, maxPlayers, botDifficulty, rules.visitUpgrade]);
 
   const {
     sheetMode: mode,
@@ -351,6 +365,10 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
       setErrorMsg('');
       setInfoMsg('');
       try {
+        const nextRules: MonopolyRulesConfig = {
+          ...activeRoom.rules,
+          visitUpgrade: draftVisitUpgrade,
+        };
         const updated = await updateMonopolyRoomConfig(
           activeRoom.id,
           {
@@ -362,12 +380,13 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
             ...(patch.difficulty
               ? { botDifficulty: patch.difficulty as MonopolyBotDifficulty }
               : {}),
-            rules,
+            rules: nextRules,
           },
           authToken,
           guestToken,
         );
         setActiveRoom(updated);
+        setDraftVisitUpgrade(Boolean(updated.rules.visitUpgrade));
         setInfoMsg(t('minigame.lobby.configSaved'));
       } catch (err) {
         setErrorMsg(resolveLobbyErrorMessage(err, t));
@@ -375,8 +394,25 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
         setBusy(false);
       }
     },
-    [activeRoom, busy, rules, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t],
+    [
+      activeRoom,
+      busy,
+      draftVisitUpgrade,
+      authToken,
+      guestToken,
+      setActiveRoom,
+      setBusy,
+      setErrorMsg,
+      setInfoMsg,
+      t,
+    ],
   );
+
+  useEffect(() => {
+    if (activeRoom) {
+      setDraftVisitUpgrade(Boolean(activeRoom.rules.visitUpgrade));
+    }
+  }, [activeRoom?.id, activeRoom?.rules.visitUpgrade]);
 
   const handleStartRoom = useCallback(async () => {
     'background only';
@@ -501,6 +537,13 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
                         : t('minigame.ruleHouse')}
                     </text>
                   </view>
+                  {Boolean(activeRoom.rules.visitUpgrade) && (
+                    <view className="minigame-rule-badge minigame-rule-badge--house">
+                      <text className="minigame-rule-badge-text minigame-rule-badge-text--house">
+                        {t('minigame.houseVisitUpgradeShort')}
+                      </text>
+                    </view>
+                  )}
                   <text className="minigame-config-label">
                     {t('minigame.waitingPlayers', {
                       current: activeRoom.players.length,
@@ -522,18 +565,47 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
 
               <view className="unified-lobby-col-side">
                 {isHost && activeRoom.status === 'waiting' && (
-                  <LobbyHostConfigBar
-                    t={t}
-                    busy={busy}
-                    initialName={activeRoom.name}
-                    initialIsPrivate={activeRoom.isPrivate}
-                    initialHasPassword={activeRoom.hasPassword}
-                    seatOptions={MONOPOLY_SEAT_OPTIONS}
-                    initialSeats={activeRoom.maxPlayers}
-                    difficultyOptions={difficultyOptions}
-                    initialDifficulty={activeRoom.botDifficulty}
-                    onSaveConfig={(patch) => void handleSaveHostConfig(patch)}
-                  />
+                  <>
+                    <view
+                      className={
+                        draftVisitUpgrade
+                          ? 'minigame-toggle-pill minigame-toggle-pill--on'
+                          : 'minigame-toggle-pill'
+                      }
+                      accessibility-element={true}
+                      accessibility-label={t('minigame.houseVisitUpgrade')}
+                      accessibility-traits={draftVisitUpgrade ? 'selected' : 'button'}
+                      bindtap={() => setDraftVisitUpgrade((prev) => !prev)}
+                    >
+                      <NavIcon
+                        name="check"
+                        size={14}
+                        color={draftVisitUpgrade ? 'var(--pill-selected-fg)' : 'var(--ink-muted)'}
+                      />
+                      <text
+                        className={
+                          draftVisitUpgrade
+                            ? 'minigame-toggle-text minigame-toggle-text--on'
+                            : 'minigame-toggle-text'
+                        }
+                      >
+                        {t('minigame.houseVisitUpgrade')}
+                      </text>
+                    </view>
+
+                    <LobbyHostConfigBar
+                      t={t}
+                      busy={busy}
+                      initialName={activeRoom.name}
+                      initialIsPrivate={activeRoom.isPrivate}
+                      initialHasPassword={activeRoom.hasPassword}
+                      seatOptions={MONOPOLY_SEAT_OPTIONS}
+                      initialSeats={activeRoom.maxPlayers}
+                      difficultyOptions={difficultyOptions}
+                      initialDifficulty={activeRoom.botDifficulty}
+                      onSaveConfig={(patch) => void handleSaveHostConfig(patch)}
+                    />
+                  </>
                 )}
 
                 <text className="muted-text minigame-lobby-hint">
@@ -645,6 +717,39 @@ export const RoomLobbySheet = memo(function RoomLobbySheet({
                               </view>
                             );
                           })}
+                        </view>
+                      </view>
+                    )}
+
+                    {onToggleRuleFlag && (
+                      <view className="minigame-lobby-preset-block">
+                        <view
+                          className={
+                            rules.visitUpgrade
+                              ? 'minigame-toggle-pill minigame-toggle-pill--on'
+                              : 'minigame-toggle-pill'
+                          }
+                          accessibility-element={true}
+                          accessibility-label={t('minigame.houseVisitUpgrade')}
+                          accessibility-traits={rules.visitUpgrade ? 'selected' : 'button'}
+                          bindtap={() => onToggleRuleFlag('visitUpgrade')}
+                        >
+                          <NavIcon
+                            name="check"
+                            size={14}
+                            color={
+                              rules.visitUpgrade ? 'var(--pill-selected-fg)' : 'var(--ink-muted)'
+                            }
+                          />
+                          <text
+                            className={
+                              rules.visitUpgrade
+                                ? 'minigame-toggle-text minigame-toggle-text--on'
+                                : 'minigame-toggle-text'
+                            }
+                          >
+                            {t('minigame.houseVisitUpgrade')}
+                          </text>
                         </view>
                       </view>
                     )}

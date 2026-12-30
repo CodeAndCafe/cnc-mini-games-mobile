@@ -219,12 +219,17 @@ export function useMonopolyHubState(params: UseMonopolyHubStateParams) {
         | 'incomeTaxChoice'
         | 'noRentInJail'
         | 'skipAuctionOnDecline'
-        | 'vietnamQuickWin',
+        | 'vietnamQuickWin'
+        | 'visitUpgrade',
     ) => {
-      setRuleMode('house');
+      if (ruleMode === 'official') {
+        setRuleMode('house');
+        setHouseRules({ ...MONOPOLY_RULE_PRESETS.official, [key]: true });
+        return;
+      }
       setHouseRules((prev) => ({ ...prev, [key]: !prev[key] }));
     },
-    [],
+    [ruleMode],
   );
 
   const handleSelectTurnLimit = useCallback((limit: MonopolyTurnLimit) => {

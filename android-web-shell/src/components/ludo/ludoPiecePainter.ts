@@ -100,41 +100,6 @@ export function drawMovePreview(
   const pulse = 0.88 + 0.16 * Math.sin(clockSec * 7);
   const r = metrics.cellSize * 0.44 * pulse * dest.scale;
 
-  // Highlight EVERY opponent along the pass-through path that will be swept & kicked!
-  if (move.captureTargets && move.captureTargets.length > 0) {
-    const destTrackPos = move.targetTrack;
-    for (const ct of move.captureTargets) {
-      if (ct.trackPos === destTrackPos) continue;
-      const rawPt = resolvePathPointCanvas({ zone: 'track', trackPos: ct.trackPos }, metrics, seatColor);
-      const cp = perspective25d
-        ? project25dPoint(rawPt.x, rawPt.y, 0, metrics)
-        : { x: rawPt.x, y: rawPt.y, scale: 1 };
-      const cr = metrics.cellSize * 0.46 * pulse * cp.scale;
-      ctx.save();
-      ctx.beginPath();
-      if (perspective25d) ctx.ellipse(cp.x, cp.y, cr, cr * 0.68, 0, 0, Math.PI * 2);
-      else ctx.arc(cp.x, cp.y, cr, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.3)';
-      ctx.fill();
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = '#e11d48';
-      ctx.stroke();
-
-      const cFont = Math.max(8, Math.round(metrics.cellSize * 0.25 * cp.scale));
-      ctx.font = `900 ${cFont}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const ctw = ctx.measureText('ĐÁ!').width + 8;
-      const cbh = metrics.cellSize * 0.38 * cp.scale;
-      drawRoundedRect(ctx, cp.x - ctw / 2, cp.y - metrics.cellSize * 0.84 * cp.scale, ctw, cbh, 5);
-      ctx.fillStyle = '#e11d48';
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('ĐÁ!', cp.x, cp.y - metrics.cellSize * 0.84 * cp.scale + cbh * 0.52);
-      ctx.restore();
-    }
-  }
-
   ctx.save();
   ctx.beginPath();
   if (perspective25d) {
@@ -152,9 +117,13 @@ export function drawMovePreview(
   ctx.strokeStyle = strokeColor;
   ctx.stroke();
 
-  const kickCount = move.captureTargets?.length ?? (move.willCapture ? 1 : 0);
-  const tag =
-    kickCount >= 2 ? `ĐÁ x${kickCount}!` : move.willCapture ? 'ĐÁ!' : move.willCrown ? 'VỀ ĐÍCH!' : 'ĐI';
+  const tag = move.willCapture
+    ? 'ĐÁ!'
+    : move.willCrown
+      ? 'VỀ ĐÍCH!'
+      : move.targetHomeRank !== null && move.targetHomeRank >= 1
+        ? `BẬC ${move.targetHomeRank}`
+        : 'ĐI';
   const fontPx = Math.max(9, Math.round(metrics.cellSize * 0.28 * dest.scale));
   ctx.font = `900 ${fontPx}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
@@ -531,11 +500,13 @@ export function drawDiceTray(
   const dieSize = metrics.cellSize * 0.94 * centerPt.scale;
   const gap = values.length === 2 ? dieSize * 0.64 : 0;
   const isSpecial = anim
-    ? anim.isDouble || anim.isOneSix
-    : values.length === 2 &&
-      (values[0] === values[1] ||
-        (values[0] === 1 && values[1] === 6) ||
-        (values[0] === 6 && values[1] === 1));
+    ? anim.isDouble || anim.isOneSix || (state.mode === 'turbo_arcade' && anim.dice[0] === 6)
+    : state.mode === 'turbo_arcade'
+      ? values.length === 1 && values[0] === 6
+      : values.length === 2 &&
+        (values[0] === values[1] ||
+          (values[0] === 1 && values[1] === 6) ||
+          (values[0] === 6 && values[1] === 1));
 
   if (isSpecial) {
     ctx.save();

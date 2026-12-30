@@ -20,7 +20,8 @@ export type MonopolyRuleFlagKey =
   | 'incomeTaxChoice'
   | 'noRentInJail'
   | 'skipAuctionOnDecline'
-  | 'vietnamQuickWin';
+  | 'vietnamQuickWin'
+  | 'visitUpgrade';
 
 export interface MiniGameHubCardProps {
   t: TranslateFn;
@@ -61,6 +62,7 @@ const HOUSE_RULE_TOGGLES: ReadonlyArray<{ key: MonopolyRuleFlagKey; labelKey: st
   { key: 'noRentInJail', labelKey: 'minigame.houseNoRentInJail' },
   { key: 'skipAuctionOnDecline', labelKey: 'minigame.houseSkipAuction' },
   { key: 'vietnamQuickWin', labelKey: 'minigame.houseVietnamQuickWin' },
+  { key: 'visitUpgrade', labelKey: 'minigame.houseVisitUpgrade' },
 ];
 const TURN_LIMITS: ReadonlyArray<{ value: MonopolyTurnLimit; labelKey: string }> = [
   { value: 0, labelKey: 'minigame.turnUnlimited' },
@@ -84,6 +86,7 @@ function rulesMatchPreset(
     Boolean(rules.noRentInJail) === Boolean(p.noRentInJail) &&
     Boolean(rules.skipAuctionOnDecline) === Boolean(p.skipAuctionOnDecline) &&
     Boolean(rules.vietnamQuickWin) === Boolean(p.vietnamQuickWin) &&
+    Boolean(rules.visitUpgrade) === Boolean(p.visitUpgrade) &&
     rules.turnLimit === p.turnLimit
   );
 }

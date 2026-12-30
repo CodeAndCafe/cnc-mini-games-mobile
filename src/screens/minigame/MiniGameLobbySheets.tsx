@@ -73,6 +73,7 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
         ruleMode={monopoly.ruleMode}
         rules={monopoly.activeRules}
         onApplyPreset={monopoly.handleApplyRulePreset}
+        onToggleRuleFlag={monopoly.handleToggleRuleFlag}
         onCopyCode={onCopyCode}
         onLaunchOnlineRoom={(room) => {
           onClearPendingRejoin?.();
