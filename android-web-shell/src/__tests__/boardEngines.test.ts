@@ -301,4 +301,69 @@ describe('Luxury 2027 Board Engines (Chess, Xiangqi, Domino, Go) & Result Verifi
     });
     fetchSpy.mockRestore();
   });
+
+  it('Domino AI multi-turn progression: handles bot opening first, drawing, passing, round_end -> next_round across 2P and 4P', () => {
+    // 1. Find a deterministic seed where a Bot (seat !== 0) opens first in 2P Draw mode and play full round -> next_round
+    let botOpenedFirst = false;
+    let sawDraw = false;
+    for (let seed = 1; seed <= 30; seed += 1) {
+      let st = createDominoLocalState({
+        maxPlayers: 2,
+        dominoMode: 'draw',
+        targetScore: 100,
+        aiDifficulty: 'hard',
+        seed,
+      });
+      if (st.turnSeat === 0) continue;
+      botOpenedFirst = true;
+      let guard = 0;
+      while (st.phase === 'playing' && guard < 120) {
+        const act = chooseDominoAiAction(st, 'hard');
+        if (act.type === 'draw') sawDraw = true;
+        const res = applyDominoAction(st, act);
+        expect(res.error).toBeUndefined();
+        st = res.state;
+        guard += 1;
+      }
+      expect(st.phase === 'round_end' || st.phase === 'match_end').toBe(true);
+      if (st.phase === 'round_end') {
+        const next = applyDominoAction(st, { seatIndex: 0, type: 'next_round' });
+        expect(next.error).toBeUndefined();
+        expect(next.state.roundNumber).toBe(2);
+        expect(next.state.phase).toBe('playing');
+      }
+      if (sawDraw) break;
+    }
+    expect(botOpenedFirst).toBe(true);
+    expect(sawDraw).toBe(true);
+
+    // 2. 4P Block mode: verify bot passes cleanly when unable to play and progresses through round_end -> next_round
+    let sawPass = false;
+    for (let seed = 1; seed <= 25; seed += 1) {
+      let st4 = createDominoLocalState({
+        maxPlayers: 4,
+        dominoMode: 'block',
+        targetScore: 100,
+        aiDifficulty: 'medium',
+        seed,
+      });
+      let guard = 0;
+      while (st4.phase === 'playing' && guard < 120) {
+        const act = chooseDominoAiAction(st4, 'medium');
+        if (act.type === 'pass') sawPass = true;
+        const res = applyDominoAction(st4, act);
+        expect(res.error).toBeUndefined();
+        st4 = res.state;
+        guard += 1;
+      }
+      expect(st4.phase === 'round_end' || st4.phase === 'match_end').toBe(true);
+      if (st4.phase === 'round_end') {
+        const next = applyDominoAction(st4, { seatIndex: 0, type: 'next_round' });
+        expect(next.error).toBeUndefined();
+        expect(next.state.roundNumber).toBe(2);
+      }
+      if (sawPass) break;
+    }
+    expect(sawPass).toBe(true);
+  });
 });

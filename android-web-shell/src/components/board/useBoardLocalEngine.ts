@@ -97,6 +97,20 @@ export function useBoardLocalEngine({
     enabled && config.game === 'go' ? initGo(config) : null,
   );
 
+  // Lazily initialize local engine if enabled flips from false -> true (e.g. online solo hydration fallback)
+  useEffect(() => {
+    if (!enabled) return;
+    if (config.game === 'chess' && !chessLocal) {
+      setChessLocal(createLocalChessGame(config.timeControlSec, config.incrementSec));
+    } else if (config.game === 'xiangqi' && !xiangqiLocal) {
+      setXiangqiLocal(createLocalXiangqiGame(config.timeControlSec, config.incrementSec));
+    } else if (config.game === 'domino' && !dominoLocal) {
+      setDominoLocal(initDomino(config));
+    } else if (config.game === 'go' && !goLocal) {
+      setGoLocal(initGo(config));
+    }
+  }, [chessLocal, config, dominoLocal, enabled, goLocal, xiangqiLocal]);
+
   const chessSnap = useMemo(
     () => (enabled && chessLocal ? getChessSnapshot(chessLocal) : null),
     [chessLocal, enabled],

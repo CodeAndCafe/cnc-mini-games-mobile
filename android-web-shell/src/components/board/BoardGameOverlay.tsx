@@ -122,18 +122,22 @@ export default function BoardGameOverlay({
 
   const [activeRoomId, setActiveRoomId] = useState<string | null>(config.roomId);
   const [activeRoomCode, setActiveRoomCode] = useState<string | null>(config.roomCode);
+  const [offlineFallback, setOfflineFallback] = useState<boolean>(false);
+  const [aiRetryTick, setAiRetryTick] = useState<number>(0);
   useEffect(() => {
     setActiveRoomId(config.roomId);
     setActiveRoomCode(config.roomCode);
+    setOfflineFallback(false);
+    setAiRetryTick(0);
   }, [config.roomCode, config.roomId]);
 
   const effectiveConfig = useMemo<BoardOverlayConfig>(
     () => ({
       ...config,
-      roomId: activeRoomId,
-      roomCode: activeRoomCode,
+      roomId: offlineFallback ? null : activeRoomId,
+      roomCode: offlineFallback ? null : activeRoomCode,
     }),
-    [activeRoomCode, activeRoomId, config],
+    [activeRoomCode, activeRoomId, config, offlineFallback],
   );
   const isOnlineRoom = Boolean(effectiveConfig.roomId);
   const skins = BOARD_SKINS_BY_GAME[effectiveConfig.game];
@@ -148,6 +152,8 @@ export default function BoardGameOverlay({
   const [roomSnap, setRoomSnap] = useState<BoardRoomSnapshotDTO | null>(() =>
     config.initialState ? normalizeBoardRoomSnapshot(config.game, config.initialState) : null,
   );
+  const roomSnapRef = useRef<BoardRoomSnapshotDTO | null>(roomSnap);
+  roomSnapRef.current = roomSnap;
 
   const startedAtSecRef = useRef<number>(Math.floor(Date.now() / 1000));
   const reportedKeyRef = useRef<string>('');
@@ -183,16 +189,28 @@ export default function BoardGameOverlay({
     onErrorToast: showToast,
   });
 
-  // Online room snapshot & SSE subscription (follows activeRoomId across rematches)
+  // Online room snapshot & SSE subscription (follows activeRoomId across rematches; falls back to local solo AI if hydration fails)
   useEffect(() => {
     if (!effectiveConfig.roomId) return;
     let cancelled = false;
     void fetchBoardRoom(effectiveConfig).then((snap) => {
-      if (!cancelled && snap) setRoomSnap(snap);
+      if (cancelled) return;
+      if (snap) {
+        setRoomSnap(snap);
+        return;
+      }
+      if (effectiveConfig.isSoloAi && !roomSnapRef.current?.state) {
+        setOfflineFallback(true);
+        setRoomSnap(null);
+        showToast('Đã chuyển sang Bot AI ngoại tuyến');
+      }
     });
     const unsub = subscribeBoardRoomStream(effectiveConfig, {
       onSnapshot: (snap) => {
-        if (!cancelled) setRoomSnap(snap);
+        if (!cancelled) {
+          setRoomSnap(snap);
+          setAiRetryTick(0);
+        }
       },
       onRoomClosed: (reason) => {
         showToast(reason === 'room_kicked' ? 'Bạn đã bị mời khỏi phòng' : 'Phòng đã đóng');
@@ -302,31 +320,67 @@ export default function BoardGameOverlay({
   );
   const movesList = useMemo(() => extractMovesSummary(activeStateRecord), [activeStateRecord]);
 
-  // Online room bot stepper
+  // Online room bot stepper (guards Domino round_end, handles Go scoring Bot confirmation, retries on transient errors)
   useEffect(() => {
     if (!isOnlineRoom || !roomSnap || roomSnap.status !== 'playing' || outcome?.finished) return;
     const st = roomSnap.state;
-    const turnSeat =
-      typeof st?.turnSeat === 'number'
-        ? st.turnSeat
-        : st?.turn === 'black'
-          ? config.game === 'go'
-            ? 0
-            : 1
-          : st?.turn === 'white'
+    if (config.game === 'domino' && st?.phase === 'round_end') return;
+
+    let botShouldAct = false;
+    if (config.game === 'go' && st?.phase === 'scoring') {
+      const confirmed =
+        st.scoreConfirmedBy && typeof st.scoreConfirmedBy === 'object'
+          ? (st.scoreConfirmedBy as { black?: boolean; white?: boolean })
+          : null;
+      botShouldAct = players.some((p) => {
+        if (!p.isBot) return false;
+        const side = p.seatIndex === 0 ? 'black' : 'white';
+        return !confirmed?.[side];
+      });
+    } else {
+      const turnSeat =
+        typeof st?.turnSeat === 'number'
+          ? st.turnSeat
+          : st?.turn === 'black'
             ? config.game === 'go'
-              ? 1
-              : 0
-            : 0;
-    const activePlayer = players.find((p) => p.seatIndex === turnSeat);
-    if (!activePlayer?.isBot) return;
+              ? 0
+              : 1
+            : st?.turn === 'white'
+              ? config.game === 'go'
+                ? 1
+                : 0
+              : 0;
+      const activePlayer = players.find((p) => p.seatIndex === turnSeat);
+      botShouldAct = Boolean(activePlayer?.isBot);
+    }
+
+    if (!botShouldAct) return;
+    let cancelled = false;
+    const prevVersion = roomSnap.version;
+    const prevSig = JSON.stringify(roomSnap.state ?? null);
+    const delayMs = aiRetryTick > 0 ? 1200 : 450;
+
     const timer = window.setTimeout(() => {
       void requestBoardStepAi(effectiveConfig).then((next) => {
-        if (next) setRoomSnap(next);
+        if (cancelled) return;
+        const changed =
+          Boolean(next) &&
+          (next!.version !== prevVersion ||
+            next!.status !== roomSnap.status ||
+            JSON.stringify(next!.state ?? null) !== prevSig);
+        if (next && changed) {
+          setRoomSnap(next);
+          setAiRetryTick(0);
+        } else {
+          setAiRetryTick((t) => (t < 30 ? t + 1 : t));
+        }
       });
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [effectiveConfig, isOnlineRoom, outcome?.finished, players, roomSnap]);
+    }, delayMs);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [aiRetryTick, config.game, effectiveConfig, isOnlineRoom, outcome?.finished, players, roomSnap]);
 
   // Report match outcome once per dedupeKey
   useEffect(() => {

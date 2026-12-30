@@ -2,19 +2,19 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.11 (`versionCode = 12`) - Live on S3
+## v1.0.12 (`versionCode = 13`) - Live on S3
 
 - **Build Date (UTC)**: `2026-12-30`
-- **Published At (UTC)**: `2026-12-30T17:53:39Z`
-- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.11-release.apk`
+- **Published At (UTC)**: `2026-12-30T18:40:17Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.12-release.apk`
 - **Application ID**: `com.codeandcafe.minigames`
 - **Application Label**: `CNC Mini Games`
-- **Version**: `1.0.11` (`versionCode = 12`, visible in Account/Profile UI as `v1.0.11 (build 12)`)
+- **Version**: `1.0.12` (`versionCode = 13`, visible in Account/Profile UI as `v1.0.12 (build 13)`)
 - **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
 - **Baked Production API URL**: `https://api-mini-games.codeandcafe.com`
 - **WebViewAssetLoader Origin**: `https://mini-games.codeandcafe.com/_mobile/`
 - **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`, verified HTTP 200 + SHA-256):
-  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.11-release.apk`
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.12-release.apk`
   - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
   - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
 - **Authentication**:
@@ -24,22 +24,29 @@ Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.
   - Profile / Logout: `GET /api/users/profile`, `GET /auth/logout`
   - Account Portal: `https://sso.codeandcafe.com/`
 - **Locale**: Vietnamese-only (`vi`)
-- **APK Size**: `8,515,253` bytes (`8.12 MiB`)
-- **SHA-256**: `c5d9f02099c6879b3adc282d917ea335588411584f7047e19d74810004043c4b`
+- **APK Size**: `8,515,862` bytes (`8.12 MiB`)
+- **SHA-256**: `9cc4560e60936fc09fecf2a18e7e3b8ff6472a0d3270ad475448b73a5f4e7a12`
 - **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
 - **Changelog (`vi`)**:
-  - Ra mắt trọn bộ 4 game cờ Luxury 2027 (Atelier 2027): Cờ Vua chuẩn FIDE, Cờ Tướng 10x9 đổi Chữ Hán / Hán-Việt, Cờ Domino 2-4 người Monte Carlo, và Cờ Vây 9x9 / 13x13 / 19x19 chuẩn Ko/Superko & đếm đất Trung Quốc.
-  - Mỗi game sở hữu 3 chất liệu bàn cờ cao cấp, âm thanh gỗ/đá/ngà thủ công qua WebAudio singleton, Bot AI 3 cấp ngoại tuyến và chế độ sáng/tối tương phản cao.
-  - Tối ưu xoay ngang 3 cột trên điện thoại với nút chạm chuẩn 44px, đồng bộ 159 tài nguyên ngoại tuyến (thêm 4 ảnh bìa 2027) và tích hợp trọn vẹn 12 game vào Sảnh chờ trực tuyến, phòng PvP và Bảng Vàng ELO.
-- **Offline Assets Bundled**: `199` files (`9919.6 KiB`, including `main.34e9bccd23.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `25` JS bundles covering all 12 games including lazy `board-game` chunk `38.9 kB` gzip + CSS `2.8 kB` gzip, plus all `159` `.webp` art assets, `199/199` SHA-256 sync parity)
+  - Sửa triệt để lỗi Bot AI không phản hồi trong chế độ Domino và Cờ Vây (áp dụng trực tiếp nước đi AI trên API, bổ sung tự động retry và tự chuyển sang Bot ngoại tuyến mượt mà khi mất kết nối phòng solo).
+  - Cải thiện thao tác Cờ Domino: chạm 1 lần đánh ngay khi mở bàn hoặc quân chỉ khớp 1 đầu, giữ nguyên màn tổng kết điểm cuối ván trước khi sang ván mới.
+  - Reset sạch bộ máy ván đấu khi đổi game hoặc khai cuộc ván mới trên giao diện Mobile WebView.
+- **Offline Assets Bundled**: `199` files (`9920.8 KiB`, including `main.6801dd3529.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `25` JS bundles covering all 12 games including lazy `board-game` chunk `39.3 kB` gzip + CSS `2.8 kB` gzip, plus all `159` `.webp` art assets, `199/199` SHA-256 sync parity)
 - **Signing**: Release PKCS12 keystore (`cnc-mini-games-release`, `CN=Code and Cafe Mini Games, O=Code and Cafe, C=VN`, RSA-4096, non-debug, APK Signature Scheme v2 + v3 verified at `minSdk 26`, `zipalign -c -p 4` passed)
 - **Gradle Build & Unit Tests (`ghcr.io/cirruslabs/android-sdk:35`)**:
   - Command: `./gradlew --no-daemon clean testReleaseUnitTest lintVitalRelease assembleRelease`
   - Result: **BUILD SUCCESSFUL** (`testReleaseUnitTest` and `lintVitalRelease` passed, R8 minification & resource shrinking enabled)
-- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.11` / `versionCode=12`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 159 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
+- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.12` / `versionCode=13`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 159 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
 - **JS/TS/Vitest Gates**:
   - `npm run check`: **PASS** (0 errors across root, `android-web-shell`, `web-preview`)
-  - `npm test`: **PASS** (`48/48` files, `216/216` tests: `test:lynx` 18/18 files, 79/79 tests incl. `appVersion.test.tsx` & `minigameBoard.test.tsx`; `test:shell` 30/30 files, 137/137 tests incl. `boardEngines.test.ts`)
+  - `npm test`: **PASS** (`48/48` files, `217/217` tests: `test:lynx` 18/18 files, 79/79 tests incl. `appVersion.test.tsx` & `minigameBoard.test.tsx`; `test:shell` 30/30 files, 138/138 tests incl. `boardEngines.test.ts`)
+
+## v1.0.11 (`versionCode = 12`) - Superseded
+
+- **Published At (UTC)**: `2026-12-30T17:53:39Z`
+- **APK Size**: `8,515,253` bytes (`8.12 MiB`, Luxury 2027 Board Games Suite launch: Chess FIDE, Xiangqi 10x9, Domino 2-4P Monte Carlo, Go 9x9/13x13/19x19, 12 games total, 159 `.webp` assets)
+- **SHA-256**: `c5d9f02099c6879b3adc282d917ea335588411584f7047e19d74810004043c4b`
+- **Versioned APK**: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.11-release.apk`
 
 ## v1.0.10 (`versionCode = 11`) - Superseded
 

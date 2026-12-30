@@ -262,6 +262,7 @@ export function MinigameOverlayHost({
       {boardConfig && onCloseBoard && (
         <Suspense fallback={null}>
           <BoardGameOverlay
+            key={`${boardConfig.game}-${boardConfig.roomId ?? 'local'}-${boardConfig.maxPlayers}-${boardConfig.mode}`}
             config={boardConfig}
             containerMode={containerMode}
             safeAreaTop={safeAreaTop}
