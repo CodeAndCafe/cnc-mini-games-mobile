@@ -1,6 +1,6 @@
 import { getLynxRuntime } from './runtime';
 
-export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber';
+export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
 
 export interface MinigameScoreUpdatedEvent {
   game?: MinigameKind;
@@ -28,6 +28,12 @@ export interface MinigameScoreUpdatedEvent {
   stage?: number;
   bossKilled?: boolean;
   easterEggsFound?: string[];
+  horsesFinished?: number;
+  captures?: number;
+  timesCaptured?: number;
+  doubleRolls?: number;
+  totalTurns?: number;
+  boardTheme?: 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
   myRank?: number;
   won?: boolean;
   isDraw?: boolean;
@@ -49,7 +55,9 @@ export interface MinigameScoreUpdatedEvent {
     | 'chaos'
     | 'campaign'
     | 'survival'
-    | 'ai_battle';
+    | 'ai_battle'
+    | 'classic_vn'
+    | 'turbo_arcade';
   isOfflineLocal?: boolean;
 }
 
@@ -74,6 +82,7 @@ function parseMinigameKind(raw: unknown): MinigameKind {
   if (raw === 'uno') return 'uno';
   if (raw === 'kittens') return 'kittens';
   if (raw === 'bomber') return 'bomber';
+  if (raw === 'ludo') return 'ludo';
   return 'monopoly';
 }
 
@@ -129,13 +138,17 @@ export function subscribeMinigameHostEvents(handlers: {
         rawMode === 'chaos' ||
         rawMode === 'campaign' ||
         rawMode === 'survival' ||
-        rawMode === 'ai_battle'
+        rawMode === 'ai_battle' ||
+        rawMode === 'classic_vn' ||
+        rawMode === 'turbo_arcade'
           ? rawMode
-          : game === 'bomber'
-            ? 'campaign'
-            : game === 'uno' || game === 'kittens'
-              ? 'classic'
-              : 'solo_ai';
+          : game === 'ludo'
+            ? 'classic_vn'
+            : game === 'bomber'
+              ? 'campaign'
+              : game === 'uno' || game === 'kittens'
+                ? 'classic'
+                : 'solo_ai';
       const rawEggs = Array.isArray(rec.easterEggsFound)
         ? rec.easterEggsFound.filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
         : undefined;
@@ -165,6 +178,19 @@ export function subscribeMinigameHostEvents(handlers: {
         stage: asNumber(rec.stage, 0),
         bossKilled: asBoolean(rec.bossKilled, false),
         easterEggsFound: rawEggs,
+        horsesFinished: asNumber(rec.horsesFinished, 0),
+        captures: asNumber(rec.captures, 0),
+        timesCaptured: asNumber(rec.timesCaptured, 0),
+        doubleRolls: asNumber(rec.doubleRolls, 0),
+        totalTurns: asNumber(rec.totalTurns, 0),
+        boardTheme:
+          rec.boardTheme === 'jade_cafe' ||
+          rec.boardTheme === 'sakura_festival' ||
+          rec.boardTheme === 'neon_arcade'
+            ? rec.boardTheme
+            : rec.boardTheme === 'royal_wood'
+              ? 'royal_wood'
+              : undefined,
         myRank: asNumber(rec.myRank, 0),
         won: asBoolean(rec.won, false),
         isDraw: asBoolean(rec.isDraw, false),

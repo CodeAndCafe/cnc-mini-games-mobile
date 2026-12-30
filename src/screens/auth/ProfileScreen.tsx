@@ -9,6 +9,7 @@ import {
   readLocalBomberStats,
   readLocalGunnyStats,
   readLocalKittensStats,
+  readLocalLudoStats,
   readLocalMonopolyStats,
   readLocalUnoStats,
   readStoredGuestProfile,
@@ -19,6 +20,7 @@ import {
 } from '../../api/client';
 import { LynxInput } from '../../components/LynxInput';
 import { NavIcon } from '../../components/NavIcons';
+import { APP_DISPLAY_NAME, APP_VERSION_LABEL } from '../../lib/appVersion';
 import { useApp } from '../../store/AppContext';
 import {
   AccountDivider,
@@ -226,14 +228,21 @@ export function ProfileScreen() {
   const unoLocal = readLocalUnoStats();
   const kittensLocal = readLocalKittensStats();
   const bomberLocal = readLocalBomberStats();
+  const ludoLocal = readLocalLudoStats();
   const totalLocalMatches =
     monopolyLocal.gamesPlayed +
     gunnyLocal.gamesPlayed +
     unoLocal.matchesPlayed +
     kittensLocal.matchesPlayed +
-    bomberLocal.matchesPlayed;
+    bomberLocal.matchesPlayed +
+    ludoLocal.matchesPlayed;
   const totalLocalWins =
-    monopolyLocal.wins + gunnyLocal.wins + unoLocal.wins + kittensLocal.wins + bomberLocal.wins;
+    monopolyLocal.wins +
+    gunnyLocal.wins +
+    unoLocal.wins +
+    kittensLocal.wins +
+    bomberLocal.wins +
+    ludoLocal.wins;
 
   const cleanUsername = auth.user?.username?.trim() || '';
   const displayName = auth.isLoggedIn
@@ -409,6 +418,13 @@ export function ProfileScreen() {
                     setAppearanceSheetOpen(true);
                   }}
                 />
+                <AccountDivider />
+                <AccountListRow
+                  leading={<AccountRowIcon name="info" />}
+                  title={t('pages.profile.appVersion')}
+                  subtitle={`${APP_DISPLAY_NAME} ${APP_VERSION_LABEL}`}
+                  staticRow
+                />
               </AccountGroupCard>
             </>
           ) : (
@@ -559,6 +575,14 @@ export function ProfileScreen() {
                       'background only';
                       void handleCopyUserId();
                     }}
+                  />
+
+                  <AccountDivider />
+                  <AccountListRow
+                    leading={<AccountRowIcon name="info" />}
+                    title={t('pages.profile.appVersion')}
+                    subtitle={`${APP_DISPLAY_NAME} ${APP_VERSION_LABEL}`}
+                    staticRow
                   />
                 </AccountGroupCard>
               </AccountSection>

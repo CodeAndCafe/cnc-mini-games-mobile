@@ -1,0 +1,269 @@
+/* 6-game 3x2 switcher & Ludo HD Hub styling (imported after BomberHub.scss; MiniGameScreen.scss, KittensHub.scss & BomberHub.scss untouched) */
+.minigame-game-switcher {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.minigame-game-tab {
+  flex: 1 1 calc(33.333% - 4px);
+  width: auto;
+  min-width: calc(33.333% - 4px);
+  min-height: 44px;
+  gap: 5px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+.minigame-game-tab--ludo {
+  background-image: linear-gradient(135deg, #047857 0%, #059669 52%, #7c3aed 100%);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.34);
+}
+
+.minigame-game-tab-text--ludo {
+  color: #ffffff;
+}
+
+.ludo-hero-banner {
+  background-color: #0b241d;
+}
+
+.ludo-hero-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-image: linear-gradient(135deg, #065f46 0%, #059669 50%, #7c3aed 100%);
+}
+
+.ludo-hero-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(6, 24, 19, 0.16) 0%,
+    rgba(8, 28, 22, 0.54) 50%,
+    rgba(6, 18, 15, 0.94) 100%
+  );
+}
+
+.ludo-featured-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: rgba(4, 120, 87, 0.92);
+}
+
+.ludo-featured-text {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: #fef08a;
+}
+
+.ludo-seg-btn--active {
+  background-color: #059669;
+}
+
+.ludo-seg-text--active {
+  color: #ffffff;
+}
+
+.ludo-mode-grid {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.ludo-mode-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+  box-sizing: border-box;
+}
+
+.ludo-mode-card--active {
+  background-color: #059669;
+  border-color: #34d399;
+}
+
+.ludo-mode-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ludo-mode-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.ludo-mode-name--active {
+  color: #ffffff;
+}
+
+.ludo-mode-tag {
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.ludo-mode-tag-text {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ludo-mode-desc-box {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+}
+
+.ludo-mode-desc-text {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--color-05);
+}
+
+.ludo-theme-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ludo-theme-card {
+  width: calc(50% - 4px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+  box-sizing: border-box;
+}
+
+.ludo-theme-card--active {
+  background-color: rgba(5, 150, 105, 0.16);
+  border-color: #059669;
+}
+
+.ludo-theme-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.ludo-theme-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+}
+
+.ludo-theme-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-01);
+}
+
+.ludo-theme-name--active {
+  color: #059669;
+}
+
+.ludo-theme-tag {
+  font-size: 10.5px;
+  color: var(--color-05);
+}
+
+.ludo-primary-cta {
+  background-image: linear-gradient(135deg, #047857 0%, #059669 55%, #7c3aed 100%);
+}
+
+.ludo-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--border-subtle);
+}
+
+.ludo-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ludo-history-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--surface-control-tonal);
+}
+
+.ludo-history-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.ludo-history-outcome {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.ludo-history-sub {
+  font-size: 11px;
+  color: var(--color-05);
+}
+
+.ludo-history-elo {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ludo-history-elo--pos {
+  color: #10b981;
+}
+
+.ludo-history-elo--neg {
+  color: #ef4444;
+}

@@ -191,6 +191,10 @@ export function App() {
               bomberBackHandlerRef={host.bomberBackHandlerRef}
               onBomberScoreUpdated={host.handleBomberScoreUpdated}
               onCloseBomber={host.handleCloseBomber}
+              ludoConfig={host.ludoConfig}
+              ludoBackHandlerRef={host.ludoBackHandlerRef}
+              onLudoScoreUpdated={host.handleLudoScoreUpdated}
+              onCloseLudo={host.handleCloseLudo}
             />
           </div>
         </div>

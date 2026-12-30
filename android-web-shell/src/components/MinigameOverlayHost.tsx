@@ -4,6 +4,10 @@ import type {
   GunnyScoreReport,
 } from './gunny/gunnyTypes';
 import type {
+  LudoOverlayConfig,
+  LudoOverlayScoreReport,
+} from './ludo/ludoTypes';
+import type {
   MonopolyLaunchConfig,
   MonopolyScoreReport,
 } from './monopoly/monopolyTypes';
@@ -28,6 +32,9 @@ const KittensGameOverlay = lazy(
 );
 const BomberGameOverlay = lazy(
   () => import(/* webpackChunkName: "bomber-game" */ './bomber/BomberGameOverlay'),
+);
+const LudoGameOverlay = lazy(
+  () => import(/* webpackChunkName: "ludo-game" */ './ludo/LudoGameOverlay'),
 );
 
 export interface MinigameOverlayHostProps {
@@ -54,10 +61,14 @@ export interface MinigameOverlayHostProps {
   bomberBackHandlerRef: MutableRefObject<(() => boolean) | null>;
   onBomberScoreUpdated: (report: BomberOverlayScoreReport) => void;
   onCloseBomber: () => void;
+  ludoConfig: LudoOverlayConfig | null;
+  ludoBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onLudoScoreUpdated: (report: LudoOverlayScoreReport) => void;
+  onCloseLudo: () => void;
 }
 
 /**
- * Shared lazy-loaded overlay host for all 5 playable React 19 mini-games,
+ * Shared lazy-loaded overlay host for all 6 playable React 19 mini-games,
  * mounted identically by both `android-web-shell` and `web-preview`.
  */
 export function MinigameOverlayHost({
@@ -84,6 +95,10 @@ export function MinigameOverlayHost({
   bomberBackHandlerRef,
   onBomberScoreUpdated,
   onCloseBomber,
+  ludoConfig,
+  ludoBackHandlerRef,
+  onLudoScoreUpdated,
+  onCloseLudo,
 }: MinigameOverlayHostProps) {
   return (
     <>
@@ -153,6 +168,20 @@ export function MinigameOverlayHost({
             backHandlerRef={bomberBackHandlerRef}
             onScoreUpdated={onBomberScoreUpdated}
             onClose={onCloseBomber}
+          />
+        </Suspense>
+      )}
+
+      {ludoConfig && (
+        <Suspense fallback={null}>
+          <LudoGameOverlay
+            config={ludoConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={ludoBackHandlerRef}
+            onScoreUpdated={onLudoScoreUpdated}
+            onClose={onCloseLudo}
           />
         </Suspense>
       )}

@@ -28,8 +28,8 @@ const AWS_EMPTY_SHA256 =
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const DEFAULT_S3_ENDPOINT = 'https://s3.codeandcafe.com';
 const DEFAULT_S3_PUBLIC_URL = 'https://s3.codeandcafe.com';
-const DEFAULT_S3_BUCKET = 'cnc-mini-games';
-const DEFAULT_S3_KEY_PREFIX = 'releases/android';
+const DEFAULT_S3_BUCKET = 'cnc-blog';
+const DEFAULT_S3_KEY_PREFIX = 'releases/android/mini-games';
 const DEFAULT_S3_REGION = 'us-east-1';
 
 const APK_CONTENT_TYPE = 'application/vnd.android.package-archive';
@@ -43,9 +43,9 @@ const DEFAULT_S3_ENV_FILES = [
 ];
 
 const DEFAULT_CHANGELOG_VI = [
-  'Phát hành chính thức Code & Cafe Mini-Games Android APK v1.0.0 với trọn bộ 5 trò chơi: Ai Là Tỷ Phú (3D/2.5D/2D), Gunny II HD, UNO Đại Chiến HD, Mèo Nổ Đại Chiến HD và Đặt Boom Đại Chiến HD.',
-  'Sửa lỗi phòng chờ bị treo khi chủ phòng thoát đột ngột: tự động đóng sảnh khi polling nhận mã 404/410 và xử lý sự kiện SSE room_closed đồng bộ trên toàn bộ client trò chơi.',
-  'Đóng gói offline toàn bộ 85 tài nguyên đồ họa .webp, kết nối trực tiếp https://api-mini-games.codeandcafe.com, hỗ trợ đăng nhập CNC SSO bảo mật bằng Android Keystore và đồng bộ bảng xếp hạng ELO.',
+  'Ra mắt trò chơi thứ 6 Cờ Cá Ngựa HD 60FPS với xúc xắc 3D nảy mượt, ngựa phi theo từng bước, hiệu ứng đá bay chuồng, leo thang khóa vương miện 6-5-4-3, 4 chủ đề bàn cờ, chế độ Truyền Thống VN (2 xúc xắc) & Turbo Siêu Tốc (1 xúc xắc + ô Tăng Tốc / Bí Ẩn) cùng đấu phòng Online SSE.',
+  'Nâng cấp trọn bộ 6 trò chơi offline & online (Ai Là Tỷ Phú, Gunny II HD, UNO Đại Chiến HD, Mèo Nổ Đại Chiến HD, Đặt Boom Đại Chiến HD, Cờ Cá Ngựa HD) với lưới chọn 3x2 cân đối và hiển thị phiên bản ứng dụng ngay tại màn hình Tài khoản.',
+  'Đóng gói offline toàn bộ 87 tài nguyên đồ họa .webp, kết nối trực tiếp https://api-mini-games.codeandcafe.com, bảo mật CNC SSO bằng Android Keystore và đồng bộ bảng xếp hạng ELO.',
 ];
 
 export function parseEnvFileContent(text) {

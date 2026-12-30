@@ -27,6 +27,7 @@ import {
   verifyBomberResult,
   verifyGunnyResult,
   verifyKittensResult,
+  verifyLudoResult,
   verifyMonopolyResult,
   verifyUnoResult,
 } from '../lib/gameResultVerifier';
@@ -697,5 +698,148 @@ describe('gameResultVerifier: SHA-256, 4-game valid/tampered verification, serve
     } finally {
       (window as unknown as { AudioContext: unknown }).AudioContext = origAudio;
     }
+  });
+
+  it('verifies Ludo (Co Ca Ngua HD) local wins, rejects inconsistent winners, and preserves server_verified envelopes', () => {
+    const validLocal = verifyLudoResult(
+      {
+        matchId: 'ludo-local-1',
+        mode: 'classic_vn',
+        boardTheme: 'royal_wood',
+        phase: 'finished',
+        winnerId: 'p-1',
+        isDraw: false,
+        turns: 42,
+        totalCaptures: 4,
+        durationSec: 210,
+        players: [
+          {
+            id: 'p-1',
+            displayName: 'Ky Si 1',
+            seatColor: 'red',
+            isBot: false,
+            horsesFinished: 4,
+            captures: 3,
+            score: 4800,
+            eloDelta: 20,
+          },
+          {
+            id: 'bot-1',
+            displayName: 'Bot AI',
+            seatColor: 'green',
+            isBot: true,
+            horsesFinished: 2,
+            captures: 1,
+            score: 2100,
+            eloDelta: -12,
+          },
+        ],
+      },
+      { localActorId: 'p-1', isOnline: false },
+    );
+
+    expect(validLocal.gameSlug).toBe('ludo');
+    expect(validLocal.integrityPassed).toBe(true);
+    expect(validLocal.outcome).toBe('win');
+    expect(validLocal.verificationSource).toBe('local_verified');
+    expect(validLocal.rankedEligible).toBe(false);
+    expect(validLocal.digest).toMatch(/^[a-f0-9]{64}$/);
+
+    // Tampered winner with fewer finished horses fails winner_consistent
+    const tampered = verifyLudoResult(
+      {
+        matchId: 'ludo-local-2',
+        mode: 'turbo_arcade',
+        phase: 'finished',
+        winnerId: 'p-1',
+        turns: 30,
+        durationSec: 120,
+        players: [
+          {
+            id: 'p-1',
+            displayName: 'Ky Si 1',
+            seatColor: 'red',
+            isBot: false,
+            horsesFinished: 1,
+            captures: 0,
+            score: 500,
+          },
+          {
+            id: 'bot-1',
+            displayName: 'Bot AI',
+            seatColor: 'green',
+            isBot: true,
+            horsesFinished: 4,
+            captures: 2,
+            score: 4200,
+          },
+        ],
+      },
+      { localActorId: 'p-1', isOnline: false },
+    );
+    expect(tampered.integrityPassed).toBe(false);
+    expect(tampered.violations.some((v) => v.includes('winner_consistent'))).toBe(true);
+
+    // Server-verified envelope preserved cleanly
+    const serverEnv = verifyLudoResult(
+      {
+        matchId: 'ludo-srv-99',
+        mode: 'classic_vn',
+        phase: 'finished',
+        winnerId: 'p-1',
+        turns: 50,
+        durationSec: 300,
+        players: [
+          {
+            id: 'p-1',
+            displayName: 'Ky Si 1',
+            seatColor: 'red',
+            isBot: false,
+            horsesFinished: 4,
+            captures: 4,
+            score: 5200,
+          },
+          {
+            id: 'p-2',
+            displayName: 'Ky Si 2',
+            seatColor: 'green',
+            isBot: false,
+            horsesFinished: 3,
+            captures: 2,
+            score: 3600,
+          },
+        ],
+      },
+      {
+        localActorId: 'p-1',
+        isOnline: true,
+        serverVerifiedResult: {
+          schemaVersion: 1,
+          gameSlug: 'ludo',
+          matchId: 'ludo-srv-99',
+          mode: 'online',
+          outcome: 'win',
+          winnerId: 'p-1',
+          winnerTeam: null,
+          isDraw: false,
+          turns: 50,
+          durationSec: 300,
+          rankedEligible: true,
+          integrityPassed: true,
+          verificationSource: 'server_verified',
+          digest: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+          verifiedAt: '2026-12-30T02:00:00Z',
+          checks: [{ code: 'phase_terminal', passed: true, detail: 'finished' }],
+          violations: [],
+          standings: [
+            { playerId: 'p-1', displayName: 'Ky Si 1', rank: 1, outcome: 'win', score: 5200, eloDelta: 24, isBot: false },
+            { playerId: 'p-2', displayName: 'Ky Si 2', rank: 2, outcome: 'loss', score: 3600, eloDelta: -24, isBot: false },
+          ],
+        },
+      },
+    );
+    expect(serverEnv.verificationSource).toBe('server_verified');
+    expect(serverEnv.rankedEligible).toBe(true);
+    expect(serverEnv.outcome).toBe('win');
   });
 });

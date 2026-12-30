@@ -5,6 +5,10 @@ import type {
   GunnyScoreReport,
 } from '../components/gunny/gunnyTypes';
 import type {
+  LudoOverlayConfig,
+  LudoOverlayScoreReport,
+} from '../components/ludo/ludoTypes';
+import type {
   MonopolyLaunchConfig,
   MonopolyScoreReport,
 } from '../components/monopoly/monopolyTypes';
@@ -563,6 +567,7 @@ export function useMinigameOverlayState({
   const [unoConfig, setUnoConfig] = useState<UnoOverlayConfig | null>(null);
   const [kittensConfig, setKittensConfig] = useState<KittensOverlayConfig | null>(null);
   const [bomberConfig, setBomberConfig] = useState<BomberOverlayConfig | null>(null);
+  const [ludoConfig, setLudoConfig] = useState<LudoOverlayConfig | null>(null);
 
   const monopolyConfigRef = useRef<MonopolyLaunchConfig | null>(monopolyConfig);
   monopolyConfigRef.current = monopolyConfig;
@@ -583,6 +588,10 @@ export function useMinigameOverlayState({
   const bomberConfigRef = useRef<BomberOverlayConfig | null>(bomberConfig);
   bomberConfigRef.current = bomberConfig;
   const bomberBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const ludoConfigRef = useRef<LudoOverlayConfig | null>(ludoConfig);
+  ludoConfigRef.current = ludoConfig;
+  const ludoBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   const handleCloseMonopoly = useCallback(() => {
     monopolyConfigRef.current = null;
@@ -664,6 +673,22 @@ export function useMinigameOverlayState({
     [lynxViewRef],
   );
 
+  const handleCloseLudo = useCallback(() => {
+    ludoConfigRef.current = null;
+    setLudoConfig(null);
+    syncCanGoBackRef.current();
+    lynxViewRef.current?.sendGlobalEvent('minigameClosed', [{ game: 'ludo' }]);
+  }, [lynxViewRef, syncCanGoBackRef]);
+
+  const handleLudoScoreUpdated = useCallback(
+    (report: LudoOverlayScoreReport) => {
+      lynxViewRef.current?.sendGlobalEvent('minigameScoreUpdated', [
+        { ...report, game: 'ludo' } as unknown as Record<string, never>,
+      ]);
+    },
+    [lynxViewRef],
+  );
+
   const isAnyOverlayActive = useCallback(
     (): boolean =>
       Boolean(
@@ -671,12 +696,19 @@ export function useMinigameOverlayState({
           gunnyConfigRef.current ||
           unoConfigRef.current ||
           kittensConfigRef.current ||
-          bomberConfigRef.current,
+          bomberConfigRef.current ||
+          ludoConfigRef.current,
       ),
     [],
   );
 
   const handleMinigameBack = useCallback((): boolean => {
+    if (ludoConfigRef.current) {
+      if (!ludoBackHandlerRef.current?.()) {
+        handleCloseLudo();
+      }
+      return true;
+    }
     if (bomberConfigRef.current) {
       if (!bomberBackHandlerRef.current?.()) {
         handleCloseBomber();
@@ -712,12 +744,13 @@ export function useMinigameOverlayState({
     handleCloseBomber,
     handleCloseGunny,
     handleCloseKittens,
+    handleCloseLudo,
     handleCloseMonopoly,
     handleCloseUno,
   ]);
 
   const hasActiveOverlay = Boolean(
-    monopolyConfig || gunnyConfig || unoConfig || kittensConfig || bomberConfig,
+    monopolyConfig || gunnyConfig || unoConfig || kittensConfig || bomberConfig || ludoConfig,
   );
 
   return {
@@ -741,6 +774,10 @@ export function useMinigameOverlayState({
     setBomberConfig,
     bomberConfigRef,
     bomberBackHandlerRef,
+    ludoConfig,
+    setLudoConfig,
+    ludoConfigRef,
+    ludoBackHandlerRef,
     hasActiveOverlay,
     isAnyOverlayActive,
     handleCloseMonopoly,
@@ -753,6 +790,8 @@ export function useMinigameOverlayState({
     handleKittensScoreUpdated,
     handleCloseBomber,
     handleBomberScoreUpdated,
+    handleCloseLudo,
+    handleLudoScoreUpdated,
     handleMinigameBack,
   };
 }

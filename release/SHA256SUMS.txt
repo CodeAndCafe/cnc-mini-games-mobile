@@ -1,1 +1,1 @@
-3440847e7076aae4e54d16d9ca4c26af78d25ede20341335950f25584ea431bf  cnc-mini-games-v1.0.0-release.apk
+b374c579ee9b6ae0d4377bf17e84ae840652c6a8d856ac86aeaa1376fbff956f  cnc-mini-games-v1.0.1-release.apk

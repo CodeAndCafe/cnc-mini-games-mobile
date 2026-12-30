@@ -1,34 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from '@lynx-js/react';
 
 import {
-  MONOPOLY_RULE_PRESETS,
   claimGuestSessionToAccount,
   createFallbackGuestProfile,
-  createMonopolyRoom,
   ensureGuestSession,
-  getMonopolyLeaderboard,
   hydrateStoredGuestSession,
-  openMonopolyOverlay,
-  readLocalMonopolyStats,
   readStoredGuestProfile,
   readStoredGuestToken,
-  recordLocalMonopolyResult,
-  startMonopolyRoom,
   subscribeMinigameHostEvents,
   updateGuestNickname,
-  type LocalMonopolyStats,
   type MiniGameGuestProfile,
-  type MiniGameLeaderboardEntry,
-  type MonopolyBotDifficulty,
-  type MonopolyLeaderboardFilter,
-  type MonopolyLeaderboardRuleFilter,
-  type MonopolyLeaderboardSort,
-  type MonopolyRoomSummary,
-  type MonopolyRuleMode,
-  type MonopolyRulePresetId,
-  type MonopolyRulesConfig,
-  type MonopolyTokenId,
-  type MonopolyTurnLimit,
 } from '../api/minigames';
 import { NavIcon } from '../components/NavIcons';
 import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
@@ -43,21 +24,29 @@ import { KittensHubCard } from './minigame/KittensHubCard';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
 import { KittensLobbySheet } from './minigame/KittensLobbySheet';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
+import { LudoHubCard } from './minigame/LudoHubCard';
+import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
+import { LudoLobbySheet } from './minigame/LudoLobbySheet';
 import { MiniGameHubCard } from './minigame/MiniGameHubCard';
 import { MiniGameIdentityBar } from './minigame/MiniGameIdentityBar';
-import { RoomLobbySheet, type RoomLobbyMode } from './minigame/RoomLobbySheet';
+import { RoomLobbySheet } from './minigame/RoomLobbySheet';
 import { UnoHubCard } from './minigame/UnoHubCard';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import { UnoLobbySheet } from './minigame/UnoLobbySheet';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
+import { useLudoHubState } from './minigame/useLudoHubState';
+import { useMonopolyHubState } from './minigame/useMonopolyHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
 import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
 import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
+import './minigame/LudoHub.scss';
+
+type ActiveHubGame = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
 
 const GAME_SWITCHER_TABS = [
   {
@@ -105,6 +94,15 @@ const GAME_SWITCHER_TABS = [
     activeIconColor: '#fef08a',
     filled: true,
   },
+  {
+    id: 'ludo' as const,
+    labelKey: 'minigame.switchLudo',
+    icon: 'knight' as const,
+    activeTabCls: 'minigame-game-tab minigame-game-tab--ludo',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--ludo',
+    activeIconColor: '#fef08a',
+    filled: true,
+  },
 ];
 
 export function MiniGameScreen() {
@@ -126,28 +124,7 @@ export function MiniGameScreen() {
   const [savingGuestName, setSavingGuestName] = useState(false);
   const [claimingGuest, setClaimingGuest] = useState(false);
   const [statusNote, setStatusNote] = useState<{ text: string; isError?: boolean } | null>(null);
-
-  const [selectedToken, setSelectedToken] = useState<MonopolyTokenId>('nonla');
-  const [playerCount, setPlayerCount] = useState<number>(4);
-  const [botDifficulty, setBotDifficulty] = useState<MonopolyBotDifficulty>('medium');
-  const [ruleMode, setRuleMode] = useState<MonopolyRuleMode>('official');
-  const [houseRules, setHouseRules] = useState<MonopolyRulesConfig>({
-    ...MONOPOLY_RULE_PRESETS.classic_vn,
-  });
-  const [launching, setLaunching] = useState(false);
-
-  const [lbFilter, setLbFilter] = useState<MonopolyLeaderboardFilter>('all');
-  const [lbRuleMode, setLbRuleMode] = useState<MonopolyLeaderboardRuleFilter>('official');
-  const [lbSort, setLbSort] = useState<MonopolyLeaderboardSort>('elo');
-  const [lbEntries, setLbEntries] = useState<MiniGameLeaderboardEntry[]>([]);
-  const [lbMyEntry, setLbMyEntry] = useState<MiniGameLeaderboardEntry | null>(null);
-  const [lbLoading, setLbLoading] = useState(false);
-  const [lbError, setLbError] = useState<string | null>(null);
-  const [localStats, setLocalStats] = useState<LocalMonopolyStats>(() => readLocalMonopolyStats());
-
-  const [lobbyOpen, setLobbyOpen] = useState(false);
-  const [lobbyMode, setLobbyMode] = useState<RoomLobbyMode>('create');
-  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber'>('monopoly');
+  const [activeGame, setActiveGame] = useState<ActiveHubGame>('monopoly');
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -157,7 +134,6 @@ export function MiniGameScreen() {
     };
   }, []);
 
-  // Hydrate & ensure guest session for guests, or detect claimable guest token for members
   useEffect(() => {
     'background only';
     let cancelled = false;
@@ -182,7 +158,9 @@ export function MiniGameScreen() {
     };
   }, [auth.isLoggedIn]);
 
-  const effectiveGuestToken = auth.isLoggedIn ? null : guestProfile?.guestToken || readStoredGuestToken();
+  const effectiveGuestToken = auth.isLoggedIn
+    ? null
+    : guestProfile?.guestToken || readStoredGuestToken();
 
   const selfDisplayName = auth.isLoggedIn
     ? auth.user?.fullName?.trim() || auth.user?.username?.trim() || t('minigame.memberBadge')
@@ -207,89 +185,41 @@ export function MiniGameScreen() {
     t,
     setStatusNote,
   };
+
+  const monopoly = useMonopolyHubState({
+    ...sharedHubArgs,
+    avatarImageUrl: auth.user?.avatarImageUrl,
+    active: activeGame === 'monopoly',
+  });
   const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeGame === 'gunny' });
   const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
   const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
   const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
+  const ludo = useLudoHubState({ ...sharedHubArgs, active: activeGame === 'ludo' });
 
-  const fetchLeaderboard = useCallback(async () => {
-    'background only';
-    setLbLoading(true);
-    setLbError(null);
-    try {
-      const res = await getMonopolyLeaderboard({
-        filter: lbFilter,
-        ruleMode: lbRuleMode,
-        sort: lbSort,
-        limit: 25,
-        authToken: auth.token,
-        guestToken: effectiveGuestToken,
-      });
-      if (!mountedRef.current) return;
-      setLbEntries(res.entries);
-      setLbMyEntry(res.myEntry);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setLbError(err instanceof Error ? err.message : 'leaderboard_error');
-    } finally {
-      if (mountedRef.current) {
-        setLbLoading(false);
-      }
-    }
-  }, [lbFilter, lbRuleMode, lbSort, auth.token, effectiveGuestToken]);
-
-  useEffect(() => {
-    void fetchLeaderboard();
-  }, [fetchLeaderboard]);
-
-  // Listen for Monopoly, Gunny, UNO & Exploding Kittens overlay close / match completion events
   useEffect(() => {
     'background only';
     return subscribeMinigameHostEvents({
       onClosed: (payload) => {
-        if (payload?.game === 'gunny') {
-          gunny.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'uno') {
-          uno.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'kittens') {
-          kittens.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'bomber') {
-          bomber.handleClosedEvent();
-          return;
-        }
-        setLocalStats(readLocalMonopolyStats());
-        void fetchLeaderboard();
+        if (payload?.game === 'gunny') return gunny.handleClosedEvent();
+        if (payload?.game === 'uno') return uno.handleClosedEvent();
+        if (payload?.game === 'kittens') return kittens.handleClosedEvent();
+        if (payload?.game === 'bomber') return bomber.handleClosedEvent();
+        if (payload?.game === 'ludo') return ludo.handleClosedEvent();
+        monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
-        if (evt.game === 'gunny') {
-          gunny.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'uno') {
-          uno.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'kittens') {
-          kittens.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'bomber') {
-          bomber.handleScoreEvent(evt);
-          return;
-        }
-        const updated = recordLocalMonopolyResult(evt);
-        setLocalStats(updated);
-        void fetchLeaderboard();
+        if (evt.game === 'gunny') return gunny.handleScoreEvent(evt);
+        if (evt.game === 'uno') return uno.handleScoreEvent(evt);
+        if (evt.game === 'kittens') return kittens.handleScoreEvent(evt);
+        if (evt.game === 'bomber') return bomber.handleScoreEvent(evt);
+        if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
+        monopoly.handleScoreEvent(evt);
       },
     });
   }, [
-    fetchLeaderboard,
+    monopoly.handleClosedEvent,
+    monopoly.handleScoreEvent,
     gunny.handleClosedEvent,
     gunny.handleScoreEvent,
     uno.handleClosedEvent,
@@ -298,21 +228,33 @@ export function MiniGameScreen() {
     kittens.handleScoreEvent,
     bomber.handleClosedEvent,
     bomber.handleScoreEvent,
+    ludo.handleClosedEvent,
+    ludo.handleScoreEvent,
   ]);
 
-  // Register Android back button when lobby sheet is open
   useEffect(() => {
-    if (!lobbyOpen && !gunny.lobbyOpen && !uno.lobbyOpen && !kittens.lobbyOpen && !bomber.lobbyOpen) return;
+    if (
+      !monopoly.lobbyOpen &&
+      !gunny.lobbyOpen &&
+      !uno.lobbyOpen &&
+      !kittens.lobbyOpen &&
+      !bomber.lobbyOpen &&
+      !ludo.lobbyOpen
+    ) {
+      return;
+    }
     return registerBackHandler('minigame-lobby-sheet', 45, () => {
-      setLobbyOpen(false);
+      monopoly.setLobbyOpen(false);
       gunny.setLobbyOpen(false);
       uno.setLobbyOpen(false);
       kittens.setLobbyOpen(false);
       bomber.setLobbyOpen(false);
+      ludo.setLobbyOpen(false);
       return true;
     });
   }, [
-    lobbyOpen,
+    monopoly.lobbyOpen,
+    monopoly.setLobbyOpen,
     gunny.lobbyOpen,
     gunny.setLobbyOpen,
     uno.lobbyOpen,
@@ -321,43 +263,10 @@ export function MiniGameScreen() {
     kittens.setLobbyOpen,
     bomber.lobbyOpen,
     bomber.setLobbyOpen,
+    ludo.lobbyOpen,
+    ludo.setLobbyOpen,
     registerBackHandler,
   ]);
-
-  const activeRules: MonopolyRulesConfig =
-    ruleMode === 'official'
-      ? { ...MONOPOLY_RULE_PRESETS.official }
-      : houseRules;
-
-  const handleApplyRulePreset = useCallback((presetId: MonopolyRulePresetId) => {
-    if (presetId === 'official') {
-      setRuleMode('official');
-      return;
-    }
-    setRuleMode('house');
-    setHouseRules({ ...MONOPOLY_RULE_PRESETS[presetId] });
-  }, []);
-
-  const handleToggleRuleFlag = useCallback(
-    (
-      key:
-        | 'freeParkingPot'
-        | 'doubleGoSalary'
-        | 'incomeTaxChoice'
-        | 'noRentInJail'
-        | 'skipAuctionOnDecline'
-        | 'vietnamQuickWin',
-    ) => {
-      setRuleMode('house');
-      setHouseRules((prev) => ({ ...prev, [key]: !prev[key] }));
-    },
-    [],
-  );
-
-  const handleSelectTurnLimit = useCallback((limit: MonopolyTurnLimit) => {
-    setRuleMode('house');
-    setHouseRules((prev) => ({ ...prev, turnLimit: limit }));
-  }, []);
 
   const handleStartEditGuestName = useCallback(() => {
     setGuestNameDraft(guestProfile?.displayName || '');
@@ -380,9 +289,7 @@ export function MiniGameScreen() {
         setEditingGuestName(false);
       }
     } finally {
-      if (mountedRef.current) {
-        setSavingGuestName(false);
-      }
+      if (mountedRef.current) setSavingGuestName(false);
     }
   }, [savingGuestName, guestNameDraft, effectiveGuestToken]);
 
@@ -396,147 +303,16 @@ export function MiniGameScreen() {
       if (mountedRef.current && res.claimed) {
         setHasClaimableGuest(false);
         setStatusNote({ text: t('minigame.claimedSuccess') });
-        void fetchLeaderboard();
+        void monopoly.fetchLeaderboard();
       }
     } catch {
       if (mountedRef.current) {
         setStatusNote({ text: t('minigame.roomErrorGeneric'), isError: true });
       }
     } finally {
-      if (mountedRef.current) {
-        setClaimingGuest(false);
-      }
+      if (mountedRef.current) setClaimingGuest(false);
     }
-  }, [claimingGuest, auth.token, t, fetchLeaderboard]);
-
-  const handlePlaySoloAi = useCallback(async () => {
-    'background only';
-    if (launching) return;
-    setLaunching(true);
-    setStatusNote(null);
-    try {
-      let currentGuest = guestProfile;
-      if (!auth.isLoggedIn && !currentGuest) {
-        currentGuest = await ensureGuestSession();
-        if (mountedRef.current) setGuestProfile(currentGuest);
-      }
-
-      const activeGuestToken = auth.isLoggedIn ? null : currentGuest?.guestToken || null;
-      let startedRoom: MonopolyRoomSummary | null = null;
-      try {
-        const created = await createMonopolyRoom(
-          {
-            mode: 'solo_ai',
-            maxPlayers: playerCount,
-            botCount: Math.max(1, playerCount - 1),
-            botDifficulty,
-            tokenId: selectedToken,
-            rules: activeRules,
-          },
-          auth.token,
-          activeGuestToken,
-        );
-        startedRoom =
-          created.status === 'playing' && created.gameState
-            ? created
-            : await startMonopolyRoom(created.id, auth.token, activeGuestToken, true);
-      } catch {
-        // Offline or server unavailable -> launch seamlessly in 100%-parity local tabletop mode!
-        startedRoom = null;
-      }
-
-      const launchRes = await openMonopolyOverlay({
-        mode: 'solo_ai',
-        ...(startedRoom ? { roomId: startedRoom.id, roomCode: startedRoom.code } : {}),
-        authToken: auth.token,
-        guestToken: activeGuestToken,
-        playerType: auth.isLoggedIn ? 'user' : 'guest',
-        playerId: selfPlayerId,
-        playerName: selfDisplayName,
-        avatarUrl: auth.isLoggedIn ? auth.user?.avatarImageUrl ?? null : null,
-        avatarSeed: auth.isLoggedIn ? null : currentGuest?.avatarSeed ?? null,
-        tokenId: selectedToken,
-        maxPlayers: playerCount,
-        botDifficulty,
-        rules: activeRules,
-        locale,
-        theme,
-        themePreset,
-        initialGameState: startedRoom?.gameState ?? null,
-      });
-
-      if (!mountedRef.current) return;
-      if (!launchRes.ok) {
-        setStatusNote({ text: t('minigame.overlayUnavailable'), isError: true });
-      } else if (!startedRoom) {
-        setStatusNote({ text: t('minigame.offlineFallbackNote') });
-      }
-    } finally {
-      if (mountedRef.current) {
-        setLaunching(false);
-      }
-    }
-  }, [
-    launching,
-    guestProfile,
-    auth.isLoggedIn,
-    auth.token,
-    auth.user?.avatarImageUrl,
-    playerCount,
-    botDifficulty,
-    selectedToken,
-    activeRules,
-    selfPlayerId,
-    selfDisplayName,
-    locale,
-    theme,
-    themePreset,
-    t,
-  ]);
-
-  const handleLaunchOnlineRoom = useCallback(
-    async (room: MonopolyRoomSummary) => {
-      'background only';
-      setLobbyOpen(false);
-      const launchRes = await openMonopolyOverlay({
-        mode: room.mode,
-        roomId: room.id,
-        roomCode: room.code,
-        authToken: auth.token,
-        guestToken: effectiveGuestToken,
-        playerType: auth.isLoggedIn ? 'user' : 'guest',
-        playerId: selfPlayerId,
-        playerName: selfDisplayName,
-        avatarUrl: auth.isLoggedIn ? auth.user?.avatarImageUrl ?? null : null,
-        avatarSeed: auth.isLoggedIn ? null : guestProfile?.avatarSeed ?? null,
-        tokenId: selectedToken,
-        maxPlayers: room.maxPlayers,
-        botDifficulty: room.botDifficulty,
-        rules: room.rules,
-        locale,
-        theme,
-        themePreset,
-        initialGameState: room.gameState,
-      });
-      if (!launchRes.ok && mountedRef.current) {
-        setStatusNote({ text: t('minigame.overlayUnavailable'), isError: true });
-      }
-    },
-    [
-      auth.token,
-      auth.isLoggedIn,
-      auth.user?.avatarImageUrl,
-      effectiveGuestToken,
-      selfPlayerId,
-      selfDisplayName,
-      guestProfile?.avatarSeed,
-      selectedToken,
-      locale,
-      theme,
-      themePreset,
-      t,
-    ],
-  );
+  }, [claimingGuest, auth.token, t, monopoly.fetchLeaderboard]);
 
   const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
   const commonSheetProps = {
@@ -552,7 +328,6 @@ export function MiniGameScreen() {
     <>
       <scroll-view className="screen-scroll" scroll-orientation="vertical">
         <view className="screen-container minigame-screen">
-          {/* Player Identity Pill (Registered Member OR Guest with inline rename) */}
           <MiniGameIdentityBar
             t={t}
             isLoggedIn={auth.isLoggedIn}
@@ -576,7 +351,7 @@ export function MiniGameScreen() {
             }}
           />
 
-          {/* 2x2 4-Game Switcher: Ai La Ty Phu | Gunny II | UNO HD | Meo No */}
+          {/* 3x2 6-Game Switcher */}
           <view className="minigame-game-switcher">
             {GAME_SWITCHER_TABS.map((tab) => {
               const isSelected = activeGame === tab.id;
@@ -632,53 +407,51 @@ export function MiniGameScreen() {
 
           {activeGame === 'monopoly' ? (
             <>
-              {/* Featured Collector's Card: Ai Là Tỷ Phú? */}
               <MiniGameHubCard
                 t={t}
                 locale={locale}
-                selectedToken={selectedToken}
-                onSelectToken={setSelectedToken}
-                playerCount={playerCount}
-                onSelectPlayerCount={setPlayerCount}
-                botDifficulty={botDifficulty}
-                onSelectDifficulty={setBotDifficulty}
-                ruleMode={ruleMode}
-                onSelectRuleMode={setRuleMode}
-                rules={activeRules}
-                onApplyPreset={handleApplyRulePreset}
-                onToggleRuleFlag={handleToggleRuleFlag}
-                onSelectTurnLimit={handleSelectTurnLimit}
-                launching={launching}
+                selectedToken={monopoly.selectedToken}
+                onSelectToken={monopoly.setSelectedToken}
+                playerCount={monopoly.playerCount}
+                onSelectPlayerCount={monopoly.setPlayerCount}
+                botDifficulty={monopoly.botDifficulty}
+                onSelectDifficulty={monopoly.setBotDifficulty}
+                ruleMode={monopoly.ruleMode}
+                onSelectRuleMode={monopoly.setRuleMode}
+                rules={monopoly.activeRules}
+                onApplyPreset={monopoly.handleApplyRulePreset}
+                onToggleRuleFlag={monopoly.handleToggleRuleFlag}
+                onSelectTurnLimit={monopoly.handleSelectTurnLimit}
+                launching={monopoly.launching}
                 onPlaySoloAi={() => {
-                  void handlePlaySoloAi();
+                  void monopoly.handlePlaySoloAi();
                 }}
                 onOpenCreateRoom={() => {
-                  setLobbyMode('create');
-                  setLobbyOpen(true);
+                  monopoly.setLobbyMode('create');
+                  monopoly.setLobbyOpen(true);
                 }}
                 onOpenJoinRoom={() => {
-                  setLobbyMode('join');
-                  setLobbyOpen(true);
+                  monopoly.setLobbyMode('join');
+                  monopoly.setLobbyOpen(true);
                 }}
               />
 
-              {/* Bảng Xếp Hạng Tỷ Phú */}
               <LeaderboardSection
-                t={t}
-                entries={lbEntries}
-                myEntry={lbMyEntry}
-                localStats={localStats}
-                selfDisplayName={selfDisplayName}
-                selfIsGuest={!auth.isLoggedIn}
-                filter={lbFilter}
-                onChangeFilter={setLbFilter}
-                ruleMode={lbRuleMode}
-                onChangeRuleMode={setLbRuleMode}
-                sort={lbSort}
-                onChangeSort={setLbSort}
-                loading={lbLoading}
-                error={lbError}
-                onRefresh={() => { void fetchLeaderboard(); }}
+                {...commonLbProps}
+                entries={monopoly.lbEntries}
+                myEntry={monopoly.lbMyEntry}
+                localStats={monopoly.localStats}
+                filter={monopoly.lbFilter}
+                onChangeFilter={monopoly.setLbFilter}
+                ruleMode={monopoly.lbRuleMode}
+                onChangeRuleMode={monopoly.setLbRuleMode}
+                sort={monopoly.lbSort}
+                onChangeSort={monopoly.setLbSort}
+                loading={monopoly.lbLoading}
+                error={monopoly.lbError}
+                onRefresh={() => {
+                  void monopoly.fetchLeaderboard();
+                }}
               />
             </>
           ) : activeGame === 'gunny' ? (
@@ -701,9 +474,17 @@ export function MiniGameScreen() {
                 botDifficulty={gunny.botDifficulty}
                 onSelectDifficulty={gunny.setBotDifficulty}
                 launching={gunny.launching}
-                onLaunchBattle={() => { void gunny.handleLaunchBattle(); }}
-                onOpenCreateRoom={() => { gunny.setLobbyMode('create'); gunny.setLobbyOpen(true); }}
-                onOpenJoinRoom={() => { gunny.setLobbyMode('join'); gunny.setLobbyOpen(true); }}
+                onLaunchBattle={() => {
+                  void gunny.handleLaunchBattle();
+                }}
+                onOpenCreateRoom={() => {
+                  gunny.setLobbyMode('create');
+                  gunny.setLobbyOpen(true);
+                }}
+                onOpenJoinRoom={() => {
+                  gunny.setLobbyMode('join');
+                  gunny.setLobbyOpen(true);
+                }}
               />
 
               <GunnyLeaderboardSection
@@ -717,7 +498,9 @@ export function MiniGameScreen() {
                 onChangeSort={gunny.setLbSort}
                 loading={gunny.lbLoading}
                 error={gunny.lbError}
-                onRefresh={() => { void gunny.fetchLeaderboard(); }}
+                onRefresh={() => {
+                  void gunny.fetchLeaderboard();
+                }}
               />
             </>
           ) : activeGame === 'uno' ? (
@@ -740,9 +523,17 @@ export function MiniGameScreen() {
                 tableTheme={uno.tableTheme}
                 onSelectTableTheme={uno.setTableTheme}
                 launching={uno.launching}
-                onPlaySoloAi={() => { void uno.handlePlaySoloAi(); }}
-                onOpenCreateRoom={() => { uno.setLobbyMode('create'); uno.setLobbyOpen(true); }}
-                onOpenJoinRoom={() => { uno.setLobbyMode('join'); uno.setLobbyOpen(true); }}
+                onPlaySoloAi={() => {
+                  void uno.handlePlaySoloAi();
+                }}
+                onOpenCreateRoom={() => {
+                  uno.setLobbyMode('create');
+                  uno.setLobbyOpen(true);
+                }}
+                onOpenJoinRoom={() => {
+                  uno.setLobbyMode('join');
+                  uno.setLobbyOpen(true);
+                }}
               />
 
               <UnoLeaderboardSection
@@ -756,7 +547,9 @@ export function MiniGameScreen() {
                 onChangeModeFilter={uno.setLbMode}
                 loading={uno.lbLoading}
                 error={uno.lbError}
-                onRefresh={() => { void uno.fetchLeaderboardAndHistory(); }}
+                onRefresh={() => {
+                  void uno.fetchLeaderboardAndHistory();
+                }}
               />
             </>
           ) : activeGame === 'kittens' ? (
@@ -777,9 +570,17 @@ export function MiniGameScreen() {
                 tableTheme={kittens.tableTheme}
                 onSelectTableTheme={kittens.setTableTheme}
                 launching={kittens.launching}
-                onPlaySoloAi={() => { void kittens.handlePlaySoloAi(); }}
-                onOpenCreateRoom={() => { kittens.setLobbyMode('create'); kittens.setLobbyOpen(true); }}
-                onOpenJoinRoom={() => { kittens.setLobbyMode('join'); kittens.setLobbyOpen(true); }}
+                onPlaySoloAi={() => {
+                  void kittens.handlePlaySoloAi();
+                }}
+                onOpenCreateRoom={() => {
+                  kittens.setLobbyMode('create');
+                  kittens.setLobbyOpen(true);
+                }}
+                onOpenJoinRoom={() => {
+                  kittens.setLobbyMode('join');
+                  kittens.setLobbyOpen(true);
+                }}
               />
 
               <KittensLeaderboardSection
@@ -793,10 +594,12 @@ export function MiniGameScreen() {
                 onChangeModeFilter={kittens.setLbMode}
                 loading={kittens.lbLoading}
                 error={kittens.lbError}
-                onRefresh={() => { void kittens.fetchLeaderboardAndHistory(); }}
+                onRefresh={() => {
+                  void kittens.fetchLeaderboardAndHistory();
+                }}
               />
             </>
-          ) : (
+          ) : activeGame === 'bomber' ? (
             <>
               <BomberHubCard
                 t={t}
@@ -820,9 +623,17 @@ export function MiniGameScreen() {
                 onSelectDifficulty={bomber.setAiDifficulty}
                 unlockedEggs={bomber.unlockedEggs}
                 launching={bomber.launching}
-                onLaunchGame={() => { void bomber.handleLaunchGame(); }}
-                onOpenCreateRoom={() => { bomber.setLobbyMode('create'); bomber.setLobbyOpen(true); }}
-                onOpenJoinRoom={() => { bomber.setLobbyMode('join'); bomber.setLobbyOpen(true); }}
+                onLaunchGame={() => {
+                  void bomber.handleLaunchGame();
+                }}
+                onOpenCreateRoom={() => {
+                  bomber.setLobbyMode('create');
+                  bomber.setLobbyOpen(true);
+                }}
+                onOpenJoinRoom={() => {
+                  bomber.setLobbyMode('join');
+                  bomber.setLobbyOpen(true);
+                }}
               />
 
               <BomberLeaderboardSection
@@ -836,7 +647,52 @@ export function MiniGameScreen() {
                 onChangeModeFilter={bomber.setLbMode}
                 loading={bomber.lbLoading}
                 error={bomber.lbError}
-                onRefresh={() => { void bomber.fetchLeaderboardAndHistory(); }}
+                onRefresh={() => {
+                  void bomber.fetchLeaderboardAndHistory();
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <LudoHubCard
+                t={t}
+                locale={locale}
+                mode={ludo.mode}
+                onSelectMode={ludo.setMode}
+                boardTheme={ludo.boardTheme}
+                onSelectBoardTheme={ludo.setBoardTheme}
+                maxPlayers={ludo.maxPlayers}
+                onSelectMaxPlayers={ludo.setMaxPlayers}
+                aiDifficulty={ludo.aiDifficulty}
+                onSelectDifficulty={ludo.setAiDifficulty}
+                launching={ludo.launching}
+                onPlaySoloAi={() => {
+                  void ludo.handlePlaySoloAi();
+                }}
+                onOpenCreateRoom={() => {
+                  ludo.setLobbyMode('create');
+                  ludo.setLobbyOpen(true);
+                }}
+                onOpenJoinRoom={() => {
+                  ludo.setLobbyMode('join');
+                  ludo.setLobbyOpen(true);
+                }}
+              />
+
+              <LudoLeaderboardSection
+                {...commonLbProps}
+                entries={ludo.lbEntries}
+                myEntry={ludo.lbMyEntry}
+                localStats={ludo.localStats}
+                history={ludo.history}
+                historyLoading={ludo.historyLoading}
+                modeFilter={ludo.lbMode}
+                onChangeModeFilter={ludo.setLbMode}
+                loading={ludo.lbLoading}
+                error={ludo.lbError}
+                onRefresh={() => {
+                  void ludo.fetchLeaderboardAndHistory();
+                }}
               />
             </>
           )}
@@ -844,21 +700,23 @@ export function MiniGameScreen() {
       </scroll-view>
 
       <RoomLobbySheet
-        open={lobbyOpen}
-        initialMode={lobbyMode}
+        open={monopoly.lobbyOpen}
+        initialMode={monopoly.lobbyMode}
         t={t}
         authToken={auth.token}
         guestToken={effectiveGuestToken}
         selfPlayerId={selfPlayerId}
-        selectedToken={selectedToken}
-        maxPlayers={playerCount}
-        botDifficulty={botDifficulty}
-        ruleMode={ruleMode}
-        rules={activeRules}
-        onApplyPreset={handleApplyRulePreset}
+        selectedToken={monopoly.selectedToken}
+        maxPlayers={monopoly.playerCount}
+        botDifficulty={monopoly.botDifficulty}
+        ruleMode={monopoly.ruleMode}
+        rules={monopoly.activeRules}
+        onApplyPreset={monopoly.handleApplyRulePreset}
         onCopyCode={copyTextToClipboard}
-        onLaunchOnlineRoom={(room) => { void handleLaunchOnlineRoom(room); }}
-        onClose={() => setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          void monopoly.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => monopoly.setLobbyOpen(false)}
       />
 
       <GunnyLobbySheet
@@ -872,7 +730,9 @@ export function MiniGameScreen() {
         avatarId={gunny.avatarId}
         teamSize={gunny.teamSize}
         botDifficulty={gunny.botDifficulty}
-        onLaunchOnlineRoom={(room) => { void gunny.handleLaunchOnlineRoom(room); }}
+        onLaunchOnlineRoom={(room) => {
+          void gunny.handleLaunchOnlineRoom(room);
+        }}
         onClose={() => gunny.setLobbyOpen(false)}
       />
 
@@ -888,7 +748,9 @@ export function MiniGameScreen() {
         aiDifficulty={uno.aiDifficulty}
         tableTheme={uno.tableTheme}
         avatarId={uno.avatarId}
-        onLaunchOnlineRoom={(room) => { void uno.handleLaunchOnlineRoom(room); }}
+        onLaunchOnlineRoom={(room) => {
+          void uno.handleLaunchOnlineRoom(room);
+        }}
         onClose={() => uno.setLobbyOpen(false)}
       />
 
@@ -902,7 +764,9 @@ export function MiniGameScreen() {
         aiDifficulty={kittens.aiDifficulty}
         tableTheme={kittens.tableTheme}
         avatarId={kittens.avatarId}
-        onLaunchOnlineRoom={(room) => { void kittens.handleLaunchOnlineRoom(room); }}
+        onLaunchOnlineRoom={(room) => {
+          void kittens.handleLaunchOnlineRoom(room);
+        }}
         onClose={() => kittens.setLobbyOpen(false)}
       />
 
@@ -914,8 +778,24 @@ export function MiniGameScreen() {
         characterId={bomber.characterId}
         maxPlayers={bomber.maxPlayers}
         aiDifficulty={bomber.aiDifficulty}
-        onLaunchOnlineRoom={(room) => { void bomber.handleLaunchOnlineRoom(room); }}
+        onLaunchOnlineRoom={(room) => {
+          void bomber.handleLaunchOnlineRoom(room);
+        }}
         onClose={() => bomber.setLobbyOpen(false)}
+      />
+
+      <LudoLobbySheet
+        {...commonSheetProps}
+        open={ludo.lobbyOpen}
+        initialMode={ludo.lobbyMode}
+        mode={ludo.mode}
+        boardTheme={ludo.boardTheme}
+        maxPlayers={ludo.maxPlayers}
+        aiDifficulty={ludo.aiDifficulty}
+        onLaunchOnlineRoom={(room) => {
+          void ludo.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => ludo.setLobbyOpen(false)}
       />
     </>
   );

@@ -67,7 +67,8 @@ export type NavIconName =
   | 'trophy'
   | 'crown'
   | 'dice'
-  | 'bomb';
+  | 'bomb'
+  | 'knight';
 
 export interface NavIconProps {
   name: NavIconName;
@@ -203,6 +204,7 @@ const EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         crown: `<path d="${CROWN_PATH}" ~S/><path d="M4.5 20.25h15" ~S/>`,
         dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5" ~S/><circle cx="8.5" cy="8.5" r="1.15" fill="~C"/><circle cx="15.5" cy="8.5" r="1.15" fill="~C"/><circle cx="12" cy="12" r="1.15" fill="~C"/><circle cx="8.5" cy="15.5" r="1.15" fill="~C"/><circle cx="15.5" cy="15.5" r="1.15" fill="~C"/>',
         bomb: '<circle cx="10.5" cy="14" r="6.75" ~S/><path d="M14.75 9.25l2-2M17 4.25l.75 1.5M20.25 7.5l-1.5.75M19.5 4.5l-1.25 1.25" ~S/>',
+        knight: '<path d="M6.25 20h11.5M7.5 17.5h9l-1-4.5c1.6-1.1 2.75-2.75 2.75-5.25 0-2.1-1.2-3.75-3.25-4.5L13 5l-1.5-1.5-2.5 2c-1.5 1.15-2.5 2.65-2.5 4.25 0 1.2.8 2 2 2l2-.35-2.5 3.1-.5 3Z" ~S/><circle cx="12.25" cy="7.75" r="0.85" fill="~C"/>',
       };
 
 const FILLED_COLD_ICONS: Partial<Record<NavIconName, string>> = {
@@ -226,6 +228,7 @@ const FILLED_EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         star: `<path d="${STAR_PATH}" ~F/>`,
         crown: `<path d="${CROWN_PATH}" ~F/><path d="M4.5 20.25h15" ~S/>`,
         bomb: '<circle cx="10.5" cy="14" r="6.75" ~F/><path d="M14.75 9.25l2-2M17 4.25l.75 1.5M20.25 7.5l-1.5.75M19.5 4.5l-1.25 1.25" ~S/>',
+        knight: '<path d="M6.25 20h11.5" ~S/><path d="M7.5 17.5h9l-1-4.5c1.6-1.1 2.75-2.75 2.75-5.25 0-2.1-1.2-3.75-3.25-4.5L13 5l-1.5-1.5-2.5 2c-1.5 1.15-2.5 2.65-2.5 4.25 0 1.2.8 2 2 2l2-.35-2.5 3.1-.5 3Z" ~F/>',
       };
 
 function getSvgInnerMarkup(name: NavIconName, color: string, filled: boolean): string {

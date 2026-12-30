@@ -24,16 +24,19 @@ import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
+import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
+import { useLudoHubState } from './minigame/useLudoHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
 import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
 import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
+import './minigame/LudoHub.scss';
 
 const LEADERBOARD_TABS = [
   {
@@ -81,6 +84,15 @@ const LEADERBOARD_TABS = [
     activeIconColor: '#fef08a',
     filled: true,
   },
+  {
+    id: 'ludo' as const,
+    labelKey: 'minigame.switchLudo',
+    icon: 'knight' as const,
+    activeTabCls: 'minigame-game-tab minigame-game-tab--ludo',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--ludo',
+    activeIconColor: '#fef08a',
+    filled: true,
+  },
 ];
 
 export function ArcadeLeaderboardScreen() {
@@ -90,7 +102,7 @@ export function ArcadeLeaderboardScreen() {
   const { t, locale, theme, themePreset } = useThemeLocale();
   const auth = useAuth();
 
-  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber'>('monopoly');
+  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo'>('monopoly');
   const [guestProfile, setGuestProfile] = useState<MiniGameGuestProfile | null>(() =>
     auth.isLoggedIn ? null : readStoredGuestProfile() ?? createFallbackGuestProfile(),
   );
@@ -160,6 +172,7 @@ export function ArcadeLeaderboardScreen() {
   const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
   const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
   const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
+  const ludo = useLudoHubState({ ...sharedHubArgs, active: activeGame === 'ludo' });
 
   const fetchMonopolyLeaderboard = useCallback(async () => {
     'background only';
@@ -210,6 +223,10 @@ export function ArcadeLeaderboardScreen() {
           bomber.handleClosedEvent();
           return;
         }
+        if (payload?.game === 'ludo') {
+          ludo.handleClosedEvent();
+          return;
+        }
         setLocalStats(readLocalMonopolyStats());
         void fetchMonopolyLeaderboard();
       },
@@ -230,6 +247,10 @@ export function ArcadeLeaderboardScreen() {
           bomber.handleScoreEvent(evt);
           return;
         }
+        if (evt.game === 'ludo') {
+          ludo.handleScoreEvent(evt);
+          return;
+        }
         setLocalStats(recordLocalMonopolyResult(evt));
         void fetchMonopolyLeaderboard();
       },
@@ -244,6 +265,8 @@ export function ArcadeLeaderboardScreen() {
     kittens.handleScoreEvent,
     bomber.handleClosedEvent,
     bomber.handleScoreEvent,
+    ludo.handleClosedEvent,
+    ludo.handleScoreEvent,
   ]);
 
   const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
@@ -347,7 +370,7 @@ export function ArcadeLeaderboardScreen() {
               void kittens.fetchLeaderboardAndHistory();
             }}
           />
-        ) : (
+        ) : activeGame === 'bomber' ? (
           <BomberLeaderboardSection
             {...commonLbProps}
             entries={bomber.lbEntries}
@@ -361,6 +384,22 @@ export function ArcadeLeaderboardScreen() {
             error={bomber.lbError}
             onRefresh={() => {
               void bomber.fetchLeaderboardAndHistory();
+            }}
+          />
+        ) : (
+          <LudoLeaderboardSection
+            {...commonLbProps}
+            entries={ludo.lbEntries}
+            myEntry={ludo.lbMyEntry}
+            localStats={ludo.localStats}
+            history={ludo.history}
+            historyLoading={ludo.historyLoading}
+            modeFilter={ludo.lbMode}
+            onChangeModeFilter={ludo.setLbMode}
+            loading={ludo.lbLoading}
+            error={ludo.lbError}
+            onRefresh={() => {
+              void ludo.fetchLeaderboardAndHistory();
             }}
           />
         )}

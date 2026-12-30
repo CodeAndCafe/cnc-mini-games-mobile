@@ -10,6 +10,12 @@ import {
   type BomberVerifiableState,
 } from './bomberResultVerifier';
 import {
+  verifyLudoResult,
+  type LudoVerifiableMode,
+  type LudoVerifiablePlayer,
+  type LudoVerifiableState,
+} from './ludoResultVerifier';
+import {
   buildMatchDedupeKey,
   computeCanonicalDigest,
   generateFreshLocalMatchId,
@@ -32,9 +38,13 @@ export {
   normalizeServerVerifiedResult,
   sha256Hex,
   verifyBomberResult,
+  verifyLudoResult,
   type BomberVerifiableMode,
   type BomberVerifiablePlayer,
   type BomberVerifiableState,
+  type LudoVerifiableMode,
+  type LudoVerifiablePlayer,
+  type LudoVerifiableState,
   type GameOutcome,
   type GameResultEnvelope,
   type MinigameSlug,
