@@ -3,11 +3,17 @@ import { getLaunchSpeed, getWorldLaunchAngleDeg, simulateProjectile } from './gu
 import { rebuildTerrainFromState } from './gunnyTerrain';
 import {
   GUNNY_WORLD,
+  normalizeGunnyTeamId,
+  parseGunnyBossId,
+  parseGunnyPveMode,
+  parseGunnyPvpFormat,
   type BotDifficulty,
   type GunnyAction,
   type GunnyActor,
   type GunnyGameState,
+  type GunnyHazardZone,
   type GunnyLaunchConfig,
+  type GunnyMutatorId,
   type ItemId,
 } from './gunnyTypes';
 
@@ -22,15 +28,14 @@ export function solveBotShot(
   const terrain = rebuildTerrainFromState(state.mapId, state.craters);
   const facing: -1 | 1 = target.x >= bot.x ? 1 : -1;
 
-  // Target aim point (aim for Mathias weak-point during rage charge!)
-  const aimX =
-    target.bossId === 'mathias' && target.rageState === 'charging'
-      ? target.x + (target.facing === -1 ? -44 : 14)
-      : target.x;
-  const aimY =
-    target.bossId === 'mathias' && target.rageState === 'charging'
-      ? target.y - target.hitboxHeight - 40
-      : target.y - target.hitboxHeight * 0.45;
+  // Target aim point (aim for Boss weak-point during rage charge!)
+  const isWeakPointBoss =
+    (target.bossId === 'mathias' ||
+      target.bossId === 'frost_empress' ||
+      target.bossId === 'sky_dragon') &&
+    target.rageState === 'charging';
+  const aimX = isWeakPointBoss ? target.x + (target.facing === -1 ? -44 : 14) : target.x;
+  const aimY = isWeakPointBoss ? target.y - target.hitboxHeight - 40 : target.y - target.hitboxHeight * 0.45;
 
   // Candidate angles: test mid arcs + high-angle lobs for obstacle clearance
   const candidateAngles: number[] = [];
@@ -233,7 +238,7 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
         id: asStr(a.id),
         name: asStr(a.name || a.displayName, 'Gunner'),
         kind,
-        team: a.team === 2 ? 2 : 1,
+        team: normalizeGunnyTeamId(a.team),
         alive: a.alive !== false,
         koReason: a.koReason === 'abyss' || a.koReason === 'damage' ? a.koReason : null,
         x: asNum(a.x, 240),
@@ -255,10 +260,31 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
         lucky: asNum(a.lucky, 100 + wSpec.lukBonus),
         weaponId: wSpec.id,
         avatarId: asStr(a.avatarId, 'knight') as GunnyActor['avatarId'],
-        bossId: (asStr(a.bossId) || undefined) as GunnyActor['bossId'],
+        bossId: parseGunnyBossId(a.bossId),
         minionKind: (asStr(a.minionKind) || undefined) as GunnyActor['minionKind'],
         bossCycleIndex: asNum(a.bossCycleIndex, 0),
-        rageState: asStr(a.bossRageState || a.rageState, 'idle') as GunnyActor['rageState'],
+        ...(typeof a.bossPhase === 'number' ? { bossPhase: a.bossPhase } : {}),
+        ...(typeof a.bossMaxPhases === 'number' ? { bossMaxPhases: a.bossMaxPhases } : {}),
+        ...(Array.isArray(a.bossPhaseThresholds)
+          ? { bossPhaseThresholds: a.bossPhaseThresholds.filter((n): n is number => typeof n === 'number') }
+          : {}),
+        ...(typeof (a.bossShieldHp ?? a.bossShieldHP) === 'number'
+          ? { bossShieldHp: (a.bossShieldHp ?? a.bossShieldHP) as number }
+          : {}),
+        ...(typeof (a.bossShieldMaxHp ?? a.bossShieldMaxHP) === 'number'
+          ? { bossShieldMaxHp: (a.bossShieldMaxHp ?? a.bossShieldMaxHP) as number }
+          : {}),
+        ...(typeof a.bossRageThreshold === 'number' ? { bossRageThreshold: a.bossRageThreshold } : {}),
+        ...(typeof a.bossEnraged === 'boolean' ? { bossEnraged: a.bossEnraged } : {}),
+        ...(typeof (stObj?.vulnerableTurns ?? a.vulnerableTurns) === 'number'
+          ? { vulnerableTurns: (stObj?.vulnerableTurns ?? a.vulnerableTurns) as number }
+          : {}),
+        rageState: (() => {
+          const rawRage = asStr(a.bossRageState || a.rageState, 'idle');
+          if (rawRage === 'interrupted' || rawRage === 'stunned') return 'stunned';
+          if (rawRage === 'charging') return 'charging';
+          return 'idle';
+        })(),
         rageDamageTaken: asNum(a.bossRageDamageTaken ?? a.rageDamageTaken, 0),
         hitboxHalfW: asNum(a.hitboxHalfW, kind === 'boss' ? 50 : 18),
         hitboxHeight: asNum(a.hitboxHeight, kind === 'boss' ? 120 : 38),
@@ -312,11 +338,55 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
         ? Math.round(st.wind * 10)
         : 0;
 
+  const rawWinner = typeof st.winnerTeam === 'number' && st.winnerTeam >= 1 && st.winnerTeam <= 4
+    ? st.winnerTeam
+    : null;
+  const nonMinionCount = actors.filter((a) => a.kind !== 'minion').length;
+
   return {
     matchId: asStr(st.matchId, 'gunny-online'),
     mode: asStr(st.mode, 'online_pvp') as GunnyGameState['mode'],
+    pvpFormat: parseGunnyPvpFormat(st.pvpFormat, nonMinionCount),
+    pveMode: parseGunnyPveMode(st.pveMode),
+    ...(st.bossRushCount === 5 || st.bossRushCount === 3 ? { bossRushCount: st.bossRushCount } : {}),
+    activeMutators: Array.isArray(st.activeMutators)
+      ? (st.activeMutators.filter((m): m is GunnyMutatorId => typeof m === 'string') as GunnyMutatorId[])
+      : [],
+    hazardZones: Array.isArray(st.hazardZones)
+      ? st.hazardZones
+          .map((hz) => {
+            const h = asRecord(hz);
+            if (!h) return null;
+            const rawKind = asStr(h.kind, 'meteor');
+            const kind: GunnyHazardZone['kind'] =
+              rawKind === 'laser_line' || rawKind === 'laser'
+                ? 'laser'
+                : rawKind === 'flame_sweep'
+                  ? 'flame_sweep'
+                  : rawKind === 'frost_nova'
+                    ? 'frost_nova'
+                    : 'meteor';
+            return {
+              id: asStr(h.id, 'hz'),
+              kind,
+              x: asNum(h.x, 800),
+              y: asNum(h.y, 520),
+              radius: asNum(h.radius, 90),
+              ...(typeof h.width === 'number' ? { width: h.width } : {}),
+              turnsLeft: asNum(h.turnsLeft, 1),
+              damage: asNum(h.damage, 420),
+              ownerId: asStr(h.ownerId, 'boss'),
+              label: asStr(h.label, 'Vùng nguy hiểm'),
+            } as GunnyHazardZone;
+          })
+          .filter((z): z is GunnyHazardZone => z !== null)
+      : [],
+    ...(typeof st.bossWaveIndex === 'number' ? { bossWaveIndex: st.bossWaveIndex } : {}),
+    ...(typeof st.bossWaveTotal === 'number' ? { bossWaveTotal: st.bossWaveTotal } : {}),
+    ...(typeof st.raidTurnLimit === 'number' ? { raidTurnLimit: st.raidTurnLimit } : {}),
+    ...(typeof st.raidTurnsUsed === 'number' ? { raidTurnsUsed: st.raidTurnsUsed } : {}),
     mapId: asStr(st.mapId, 'bridge') as GunnyGameState['mapId'],
-    bossId: (asStr(st.bossId) || null) as GunnyGameState['bossId'],
+    bossId: parseGunnyBossId(st.bossId) ?? null,
     terrainSeed: asNum(st.terrainSeed, 1),
     phase: st.phase === 'finished' ? 'finished' : 'playing',
     turnNumber: asNum(st.turnNumber, 1),
@@ -332,10 +402,10 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
       : [],
     lastShotReplay: (asRecord(st.lastShotReplay) as GunnyGameState['lastShotReplay']) ?? null,
     telegraphBanner: asStr(st.bossBannerAlert || st.telegraphBanner) || null,
-    winnerTeam: st.winnerTeam === 1 ? 1 : st.winnerTeam === 2 ? 2 : null,
+    winnerTeam: rawWinner,
     bossCleared: Boolean(
       st.bossCleared ||
-        (st.bossId && st.phase === 'finished' && st.winnerTeam === 1),
+        (st.bossId && st.phase === 'finished' && rawWinner === 1),
     ),
     version: asNum(st.version, asNum(st.turnNumber, 1)),
     ...(typeof st.rngState === 'number' && Number.isFinite(st.rngState)

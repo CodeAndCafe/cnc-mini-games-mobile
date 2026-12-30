@@ -1,16 +1,28 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { isDocumentHidden, subscribeDocumentVisibility } from '../../lib/arcadeAudio';
 import {
+  createBossVfxState,
+  drawBossAurasAndShields,
+  drawBossScreenTint,
+  drawHazardZones,
+  ingestBossVfxEvents,
+  resetBossVfxState,
+  stepAndDrawActiveBossVfx,
+  type GunnyBossVfxState,
+} from './gunnyBossVfx';
+import {
   GUNNY_AVATARS,
   GUNNY_BOSSES,
   GUNNY_MAPS,
   GUNNY_WEAPONS,
   type GunnyUiStrings,
 } from './gunnyCatalog';
+import type { GunnySfxKind } from './gunnySoundFx';
 import { GunnyTerrain } from './gunnyTerrain';
 import { getCachedGunnyImage as getCachedImage, paintTerrainToOffscreen } from './gunnyTerrainPainter';
 import {
   GUNNY_WORLD,
+  getGunnyTeamColor,
   type GunnyActor,
   type GunnyGameState,
   type GunnyShotReplay,
@@ -29,6 +41,7 @@ export interface GunnyCanvasProps {
   paused?: boolean;
   strings: GunnyUiStrings;
   onReplayImpact?: (info: { isCrit: boolean; hasPitKo: boolean; isFrost: boolean; isPow: boolean }) => void;
+  onBossSfx?: (cue: GunnySfxKind) => void;
   onReplayComplete?: (seq: number) => void;
 }
 
@@ -67,6 +80,7 @@ export function GunnyCanvas({
   paused = false,
   strings,
   onReplayImpact,
+  onBossSfx,
   onReplayComplete,
 }: GunnyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -79,8 +93,8 @@ export function GunnyCanvas({
   const loopCtrlRef = useRef<{ start: () => void; stop: () => void } | null>(null);
   const stringsRef = useRef(strings);
   stringsRef.current = strings;
-  const callbacksRef = useRef({ onReplayImpact, onReplayComplete });
-  callbacksRef.current = { onReplayImpact, onReplayComplete };
+  const callbacksRef = useRef({ onReplayImpact, onBossSfx, onReplayComplete });
+  callbacksRef.current = { onReplayImpact, onBossSfx, onReplayComplete };
 
   // Offscreen terrain cache & live visual terrain
   const terrainRef = useRef<{
@@ -128,6 +142,7 @@ export function GunnyCanvas({
   });
   const particlesRef = useRef<Particle[]>([]);
   const popupsRef = useRef<FloatingPopup[]>([]);
+  const bossVfxRef = useRef<GunnyBossVfxState>(createBossVfxState());
 
   // Reset replay sequence, VFX, and rebuild clean terrain whenever matchId or rematchKey changes!
   useEffect(() => {
@@ -144,6 +159,7 @@ export function GunnyCanvas({
     };
     particlesRef.current = [];
     popupsRef.current = [];
+    resetBossVfxState(bossVfxRef.current);
     camRef.current.manualPan = false;
     camRef.current.shake = 0;
     camRef.current.powFlash = 0;
@@ -309,26 +325,22 @@ export function GunnyCanvas({
       const spriteW = actor.kind === 'boss' ? actor.hitboxHalfW * 2.3 : actor.kind === 'minion' ? 42 : 58;
       const spriteH = actor.kind === 'boss' ? actor.hitboxHeight * 1.15 : actor.kind === 'minion' ? 42 : 62;
 
-      // Ground contact shadow
+      // Ground contact shadow + 4-team ring for gunners
       ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.beginPath();
       ctx.ellipse(actor.x, actor.y + 1, actor.hitboxHalfW * 0.9, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      // Mathias glowing weak-point halo during rage charge
-      if (actor.bossId === 'mathias' && actor.rageState === 'charging') {
-        const wpX = actor.x + (actor.facing === -1 ? -46 : 12);
-        const wpY = actor.y - actor.hitboxHeight - 44;
-        const pulse = 1 + Math.sin(nowSec * 12) * 0.18;
-        ctx.save();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 4;
+      if (actor.kind !== 'boss' && actor.kind !== 'minion') {
+        ctx.strokeStyle = getGunnyTeamColor(actor.team);
+        ctx.lineWidth = isActive ? 3 : 2;
         ctx.beginPath();
-        ctx.arc(wpX, wpY, 26 * pulse, 0, Math.PI * 2);
+        ctx.ellipse(actor.x, actor.y + 1, actor.hitboxHalfW * 0.95, 6.5, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
-        ctx.fill();
-        ctx.restore();
+      }
+
+      // Boss Phase Aura, Shield Dome, Weak-Point Reticle & Vulnerable Tag
+      if (actor.kind === 'boss') {
+        drawBossAurasAndShields(ctx, actor, nowSec);
       }
 
       // Draw Gunny Angle Protractor around active human/ally actor
@@ -421,25 +433,49 @@ export function GunnyCanvas({
         ctx.arc(actor.x, actor.y - actor.hitboxHeight * 0.5, actor.hitboxHalfW + 14, 0, Math.PI * 2);
         ctx.stroke();
       }
+      if (actor.status.burnTurns > 0) {
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(actor.x, actor.y - actor.hitboxHeight * 0.5, actor.hitboxHalfW + 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       // Nameplate & HP bar above head (hidden for stealthed enemies)
       if (!isStealthedEnemy) {
-        const barW = actor.kind === 'boss' ? 116 : 62;
+        const barW = actor.kind === 'boss' ? 124 : 64;
         const barH = actor.kind === 'boss' ? 9 : 6;
         const barY = actor.y - actor.hitboxHeight - (actor.kind === 'boss' ? 24 : 20);
         const hpRatio = Math.max(0, Math.min(1, actor.hp / Math.max(1, actor.maxHp)));
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
         ctx.fillRect(actor.x - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
-        ctx.fillStyle = actor.team === 1 ? '#22c55e' : '#ef4444';
+        ctx.fillStyle =
+          actor.kind === 'boss'
+            ? actor.bossEnraged
+              ? '#dc2626'
+              : '#ef4444'
+            : actor.kind === 'minion'
+              ? '#f43f5e'
+              : getGunnyTeamColor(actor.team);
         ctx.fillRect(actor.x - barW / 2, barY, barW * hpRatio, barH);
+        if (actor.kind === 'boss' && (actor.bossShieldHp ?? 0) > 0) {
+          const shRatio = Math.max(
+            0,
+            Math.min(1, (actor.bossShieldHp ?? 0) / Math.max(1, actor.bossShieldMaxHp ?? actor.bossShieldHp ?? 1)),
+          );
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(actor.x - barW / 2, barY - 4, barW * shRatio, 3);
+        }
 
         ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
-        ctx.fillText(actor.name, actor.x + 1, barY - 5);
+        ctx.fillText(actor.name, actor.x + 1, barY - 6);
         ctx.fillStyle = isActive ? '#fde047' : '#ffffff';
-        ctx.fillText(actor.name, actor.x, barY - 6);
+        ctx.fillText(actor.name, actor.x, barY - 7);
       }
 
       ctx.restore();
@@ -477,19 +513,30 @@ export function GunnyCanvas({
 
         if (!repObj.bossEventsShown && rep.bossEvents && rep.bossEvents.length > 0) {
           repObj.bossEventsShown = true;
-          for (const ev of rep.bossEvents) {
+          const vfxResult = ingestBossVfxEvents(bossVfxRef.current, rep.bossEvents, st);
+          if (vfxResult.maxShake > 0) {
+            cam.shake = Math.max(cam.shake, vfxResult.maxShake);
+          }
+          for (const cue of vfxResult.sfxCues) {
+            callbacksRef.current.onBossSfx?.(cue);
+          }
+          for (let idx = 0; idx < rep.bossEvents.length; idx += 1) {
+            const ev = rep.bossEvents[idx];
+            const evColor =
+              ev.kind === 'phase_transition' || ev.kind === 'rage_wipe'
+                ? '#f43f5e'
+                : ev.kind === 'boss_wave_spawn' || ev.kind === 'rage_interrupt'
+                  ? '#38bdf8'
+                  : '#fde047';
             popupsRef.current.push({
               x: ev.x ?? 800,
-              y: (ev.y ?? 380) - 40,
+              y: Math.max(85, (ev.y ?? 380) - 42 - idx * 28),
               text: ev.label,
-              color: '#fde047',
-              scale: 1.15,
+              color: evColor,
+              scale: ev.kind === 'phase_transition' || ev.kind === 'rage_wipe' ? 1.3 : 1.12,
               life: 0,
-              maxLife: 1.8,
+              maxLife: 1.9,
             });
-            if (ev.kind === 'quake' || ev.kind === 'rage_wipe' || ev.kind === 'shatter') {
-              cam.shake = Math.max(cam.shake, 16);
-            }
           }
         }
 
@@ -580,16 +627,18 @@ export function GunnyCanvas({
                   ? stringsRef.current.thawedPopup
                   : hit.froze
                     ? stringsRef.current.frozenPopup
-                    : hit.isCrit
-                      ? `${stringsRef.current.critPopup} -${hit.damage}`
-                      : `-${hit.damage}`;
+                    : hit.damage === 0 && (hit.shieldAbsorbed ?? 0) > 0
+                      ? `${stringsRef.current.shieldAbsorbedPopup} -${hit.shieldAbsorbed}`
+                      : hit.isCrit
+                        ? `${stringsRef.current.critPopup} -${hit.damage}`
+                        : `-${hit.damage}`;
               popupsRef.current.push({
                 x: hit.newX,
                 y: Math.min(GUNNY_WORLD.HEIGHT - 70, hit.newY - 46),
                 text: label,
                 color: hit.abyssKo
                   ? '#f43f5e'
-                  : hit.froze || hit.thawed
+                  : hit.froze || hit.thawed || (hit.damage === 0 && (hit.shieldAbsorbed ?? 0) > 0)
                     ? '#38bdf8'
                     : hit.isCrit
                       ? '#fde047'
@@ -709,7 +758,8 @@ export function GunnyCanvas({
           ctx.imageSmoothingEnabled = true;
         }
 
-        // 4. Crystal Ice Walls (Gulu King boss mechanic)
+        // 4. Crystal Ice Walls & Telegraphed Boss Hazard Zones
+        const nowSec = now / 1000;
         for (const wall of st.crystalWalls) {
           if (wall.hp <= 0) continue;
           ctx.save();
@@ -720,9 +770,9 @@ export function GunnyCanvas({
           ctx.strokeRect(wall.x - wall.width / 2, wall.y - wall.height, wall.width, wall.height);
           ctx.restore();
         }
+        drawHazardZones(ctx, st.hazardZones, nowSec);
 
         // 5. All Living Actors
-        const nowSec = now / 1000;
         for (const actor of st.actors) {
           drawActor(ctx, actor, actor.id === st.activeActorId, nowSec);
         }
@@ -761,6 +811,9 @@ export function GunnyCanvas({
           }
           ctx.restore();
         }
+
+        // 6b. Boss Cinematic VFX (Lasers, Meteors, Flame Sweep, Shockwaves)
+        stepAndDrawActiveBossVfx(ctx, bossVfxRef.current, dt);
 
         // 7. Particles (Fire, Ice, Lightning, Dirt)
         const nextParticles: Particle[] = [];
@@ -802,11 +855,14 @@ export function GunnyCanvas({
 
         ctx.restore();
 
-        // 9. POW Dramatic Radial Flash Overlay
+        // 9. POW Dramatic Flash & Boss Screen Tint Overlay
         if (cam.powFlash > 0) {
           ctx.fillStyle = `rgba(253, 224, 71, ${(cam.powFlash * 0.32).toFixed(3)})`;
           ctx.fillRect(0, 0, cw, ch);
         }
+        drawBossScreenTint(ctx, bossVfxRef.current, cw, ch);
+      } else {
+        stepAndDrawActiveBossVfx(null, bossVfxRef.current, dt);
       }
 
       if (!isDocumentHidden() && !pausedRef.current) {

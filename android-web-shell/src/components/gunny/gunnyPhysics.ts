@@ -1,3 +1,4 @@
+import { hasActiveMutator } from './gunnyBossModes';
 import { GUNNY_MAPS, GUNNY_WEAPONS } from './gunnyCatalog';
 import type { GunnyTerrain } from './gunnyTerrain';
 import {
@@ -35,8 +36,13 @@ export function isPointInActorHitbox(
 ): { hit: boolean; hitWeakPoint: boolean } {
   if (!actor.alive) return { hit: false, hitWeakPoint: false };
 
-  // Mathias raised glowing crown weak-point hitbox during rage charge
-  if (actor.bossId === 'mathias' && actor.rageState === 'charging') {
+  // Boss raised glowing weak-point hitbox during rage charge (Mathias, Frost Empress, Sky Dragon)
+  if (
+    (actor.bossId === 'mathias' ||
+      actor.bossId === 'frost_empress' ||
+      actor.bossId === 'sky_dragon') &&
+    actor.rageState === 'charging'
+  ) {
     const wpX = actor.x + (actor.facing === -1 ? -46 : 12);
     const wpY = actor.y - actor.hitboxHeight - 44;
     if (px >= wpX - 36 && px <= wpX + 36 && py >= wpY - 26 && py <= wpY + 26) {
@@ -299,11 +305,15 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
 
   const hits: GunnyProjectileHit[] = [];
   let dug = false;
-  const craterRadius = isFly
+  const rawCraterRadius = isFly
     ? 0
     : isFrost
       ? 14
       : (params.overrideCraterRadius ?? (isPow ? weapon.powCraterRadius : weapon.craterRadius));
+  const craterRadius =
+    rawCraterRadius > 0 && hasActiveMutator(state, 'fragile_earth')
+      ? Math.round(rawCraterRadius * 1.35)
+      : rawCraterRadius;
   const blastRadius = isFly
     ? 0
     : isFrost
@@ -388,6 +398,7 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
     const inBlast = effectiveDist < blastRadius;
 
     let dmgApplied = 0;
+    let shieldAbsorbed = 0;
     let isCrit = false;
     let thawed = false;
     let froze = false;
@@ -398,11 +409,18 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
       if (target.status.stealthTurns > 0) target.status.stealthTurns = 0;
 
       if (isFrost) {
-        if (target.bossId === 'mathias' && target.rageState === 'charging') {
-          target.rageState = 'stunned';
+        if (target.kind === 'boss' && target.rageState === 'charging') {
+          // Locked Gunny v2 contract: Frost adds +400 stagger without freezing (so follow-up shots & interrupt recoil work!)
+          const threshold = target.bossRageThreshold ?? 750;
+          target.rageDamageTaken = (target.rageDamageTaken ?? 0) + 400;
+          if (target.rageDamageTaken >= threshold) {
+            target.rageState = 'stunned';
+          }
+          froze = true;
+        } else {
+          target.status.frozenTurns = target.kind === 'boss' ? 1 : 2;
+          froze = true;
         }
-        target.status.frozenTurns = 2;
-        froze = true;
       } else if (target.status.frozenTurns > 0) {
         // Authentic Gunny Frost rule: hit deals 0 dmg and IMMEDIATELY thaws target!
         target.status.frozenTurns = 0;
@@ -413,7 +431,10 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
           target,
           dist: effectiveDist,
           blastRadius,
-          damagePlus,
+          damagePlus:
+            damagePlus *
+            (hasActiveMutator(state, 'glass_cannon') ? 1.35 : 1.0) *
+            ((target.vulnerableTurns ?? 0) > 0 ? 1.25 : 1.0),
           shootMinus,
           ignoreArmor,
           extraCritPct: isPow ? weapon.powCritBonusPct : 0,
@@ -422,17 +443,18 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
         dmgApplied = res.totalDamage;
         isCrit = res.isCrit;
 
-        // Mathias weak-point bonus & interrupt tracking
-        if (target.bossId === 'mathias' && target.rageState === 'charging') {
+        // Boss charging weak-point bonus (1.6x dmg + 2x stagger toward scaled bossRageThreshold)
+        if (target.kind === 'boss' && target.rageState === 'charging') {
+          const threshold = target.bossRageThreshold ?? 750;
           if (hitWeakPointActorId === target.id) {
-            dmgApplied = Math.round(dmgApplied * 1.65);
+            dmgApplied = Math.round(dmgApplied * 1.6);
             isCrit = true;
-            target.rageState = 'stunned';
+            target.rageDamageTaken = (target.rageDamageTaken ?? 0) + dmgApplied * 2;
           } else {
             target.rageDamageTaken = (target.rageDamageTaken ?? 0) + dmgApplied;
-            if (target.rageDamageTaken >= 450) {
-              target.rageState = 'stunned';
-            }
+          }
+          if (target.rageDamageTaken >= threshold) {
+            target.rageState = 'stunned';
           }
         }
 
@@ -442,14 +464,32 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
           isCrit = false;
         }
 
-        target.hp = Math.max(0, target.hp - dmgApplied);
+        // Boss energy shield absorbs incoming damage before HP (unless armor pierce halves shield?)
+        let hpDamage = dmgApplied;
+        if (target.kind === 'boss' && (target.bossShieldHp ?? 0) > 0 && hpDamage > 0) {
+          const curShield = target.bossShieldHp ?? 0;
+          shieldAbsorbed = Math.min(curShield, hpDamage);
+          target.bossShieldHp = Math.max(0, curShield - shieldAbsorbed);
+          hpDamage -= shieldAbsorbed;
+        }
+
+        target.hp = Math.max(0, target.hp - hpDamage);
         if (target.hp > 0) {
-          const rageGain = Math.floor((res.baseDamage * 0.4 + 5) / 2);
+          const danderMult = hasActiveMutator(state, 'overcharge_dander') ? 1.5 : 1.0;
+          const rageGain = Math.floor(((res.baseDamage * 0.4 + 5) / 2) * danderMult);
           target.dander = Math.min(GUNNY_WORLD.MAX_DANDER, target.dander + Math.max(0, rageGain));
         }
 
         if (isPow && weapon.powAppliesFrost && target.hp > 0) {
-          target.status.frozenTurns = 1;
+          if (target.kind === 'boss' && target.rageState === 'charging') {
+            const threshold = target.bossRageThreshold ?? 750;
+            target.rageDamageTaken = (target.rageDamageTaken ?? 0) + 400;
+            if (target.rageDamageTaken >= threshold) {
+              target.rageState = 'stunned';
+            }
+          } else {
+            target.status.frozenTurns = 1;
+          }
           froze = true;
         }
         if (isPow && weapon.powAppliesBurn && target.hp > 0) {
@@ -500,6 +540,7 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
         targetId: target.id,
         damage: dmgApplied,
         isCrit,
+        ...(shieldAbsorbed > 0 ? { shieldAbsorbed } : {}),
         ...(thawed ? { thawed: true } : {}),
         ...(froze ? { froze: true } : {}),
         ...(burned ? { burned: true } : {}),

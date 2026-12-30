@@ -309,18 +309,24 @@ export function verifyGunnyResult(
     hpViolations.length === 0 ? `checked ${state.actors.length} actors` : hpViolations.join(', '),
   );
 
-  const team1Alive = state.actors.some((a) => a.team === 1 && a.alive);
-  const team2Alive = state.actors.some((a) => a.team === 2 && a.alive);
+  const livingTeams = new Set<number>();
+  for (const a of state.actors) {
+    if (a.alive && a.kind !== 'minion') {
+      livingTeams.add(a.team);
+    }
+  }
   let teamConsistencyOk = false;
-  if (state.winnerTeam === 1) teamConsistencyOk = !team2Alive && team1Alive;
-  else if (state.winnerTeam === 2) teamConsistencyOk = !team1Alive && team2Alive;
-  else teamConsistencyOk = !team1Alive && !team2Alive; // True Mutual-KO draw!
+  if (state.winnerTeam !== null) {
+    teamConsistencyOk = livingTeams.size === 1 && livingTeams.has(state.winnerTeam);
+  } else {
+    teamConsistencyOk = livingTeams.size === 0; // True Mutual-KO draw!
+  }
   makeCheck(
     checks,
     violations,
     'team_elimination_consistent',
     teamConsistencyOk,
-    `winnerTeam=${state.winnerTeam ?? 'draw'} t1Alive=${team1Alive} t2Alive=${team2Alive}`,
+    `winnerTeam=${state.winnerTeam ?? 'draw'} livingTeams=[${Array.from(livingTeams).sort().join(',')}]`,
   );
 
   const statViolations = state.actors.filter(

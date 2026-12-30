@@ -211,7 +211,12 @@ export function GunnyGameOverlay({
       if (gameState.lastShotReplay?.isPow) playGunnySound('pow', muted);
       else if (gameState.lastShotReplay?.isFly) playGunnySound('fly', muted);
       else if (gameState.lastShotReplay?.projectiles.length) playGunnySound('fire', muted);
-      else if (gameState.lastShotReplay?.bossEvents?.length) playGunnySound('boss_warn', muted);
+      else if (
+        gameState.lastShotReplay?.bossEvents?.length &&
+        !gameState.lastShotReplay.bossEvents.some((ev) => Boolean(ev.sfxCue))
+      ) {
+        playGunnySound('boss_warn', muted);
+      }
     }
   }, [gameState.lastShotReplay, muted]);
 
@@ -637,6 +642,7 @@ export function GunnyGameOverlay({
             else if (info.isFrost) playGunnySound('frost', muted);
             else playGunnySound('explosion', muted);
           }}
+          onBossSfx={(cue) => playGunnySound(cue, muted)}
           onReplayComplete={() => setIsReplaying(false)}
         />
       </div>

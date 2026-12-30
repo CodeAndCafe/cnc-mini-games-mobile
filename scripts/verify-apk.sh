@@ -57,8 +57,8 @@ else
   fail "Expected package name='com.codeandcafe.minigames' in aapt2 badging"
 fi
 
-EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-3}"
-EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-1.0.2}"
+EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-4}"
+EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-1.0.3}"
 if grep -q "versionCode='${EXPECTED_VERSION_CODE}'" <<<"$BADGING" && grep -q "versionName='${EXPECTED_VERSION_NAME}'" <<<"$BADGING"; then
   pass "Version is ${EXPECTED_VERSION_NAME} (versionCode=${EXPECTED_VERSION_CODE})"
 else
@@ -149,10 +149,10 @@ else
 fi
 
 WEBP_COUNT="$(grep -cE "assets/mobile/minigames/.*\.webp" <<<"$ZIP_LIST" || true)"
-if [[ "$WEBP_COUNT" -ge 129 ]]; then
+if [[ "$WEBP_COUNT" -ge 131 ]]; then
   pass "All ${WEBP_COUNT} mini-game .webp art assets bundled offline"
 else
-  fail "Expected >= 129 mini-game .webp assets, found ${WEBP_COUNT}"
+  fail "Expected >= 131 mini-game .webp assets, found ${WEBP_COUNT}"
 fi
 
 if grep -q "assets/mobile/main.lynx.bundle" <<<"$ZIP_LIST"; then

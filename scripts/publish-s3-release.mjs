@@ -43,9 +43,9 @@ const DEFAULT_S3_ENV_FILES = [
 ];
 
 const DEFAULT_CHANGELOG_VI = [
-  'Nâng cấp toàn diện Mèo Nổ Đại Chiến HD với bộ 25/25 lá bài vẽ tay phong cách comic bản gốc (Mèo Nổ, Gỡ Bom, NOPE, Mèo Taco, Mèo Dưa Hấu, Mèo Khoai Tây, Mèo Râu Rậm, Mèo Cầu Vồng, Mèo Trần Truồng, Bom Nguyên Tử...) cùng khung bài comic sắc nét.',
-  'Lột xác đồ họa Đặt Boom Đại Chiến HD với 6 nhân vật người 2D phong cách anime chibi, 9 quái vật & 3 Boss 2D riêng biệt, 7 nền đấu trường vẽ tay độ phân giải 960x704 cùng tường nổi 2.5D, sóng xung kích, vết cháy sém và hạt hiệu ứng môi trường.',
-  'Thiết kế lại trang chủ dạng Danh Sách Game trực quan kèm bộ lọc thể loại, vào riêng sảnh từng game có nút Quay lại Danh sách game, nút Đổi game nhanh, hỗ trợ nút Back Android và đóng gói offline trọn bộ 129 tài nguyên đồ họa .webp.',
+  'Nâng cấp lớn Gunny II Boss ải 3 Vua Bom Mathias (3 pha chiến đấu, Khiên Dung Nham, Mưa Thiên Thạch, Tia Laser Dung Nham, Cuồng Nộ 2 hành động và cơ chế phá nộ chuẩn điểm yếu) kèm chuỗi hiệu ứng VFX/SFX chiến trường mới.',
+  'Bổ sung 2 Boss huyền thoại mới với sprite vẽ tay độ phân giải cao: Nữ Hoàng Băng Giá (ải 4, Băng Đảo Tuyết Sơn) và Hắc Long Hủy Diệt (ải 5, Cầu Treo Gà Rừng), cùng 5 chế độ Boss PvE (Chiến Dịch, Liên Đấu 3/5 Boss, Ác Mộng, Đột Kích 20 Lượt, Biến Thể Hỗn Loạn).',
+  'Mở rộng toàn game Gunny II lên tối đa 4 người chơi cho cả PvP (1v1, 2v2, 3P FFA, 4P FFA) và PvE Co-op 1-4 người có tự động cân bằng Boss theo đội hình, đóng gói offline trọn bộ 131 tài nguyên đồ họa .webp.',
 ];
 
 export function parseEnvFileContent(text) {

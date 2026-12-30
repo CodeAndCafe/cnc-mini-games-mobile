@@ -1,7 +1,10 @@
 import { memo, useCallback } from '@lynx-js/react';
 
 import {
+  GUNNY_BOSS_OPTIONS,
   GUNNY_MAP_OPTIONS,
+  GUNNY_PVE_MODE_OPTIONS,
+  GUNNY_TEAM_COLORS,
   GUNNY_WEAPON_OPTIONS,
   createGunnyRoom,
   getGunnyRoom,
@@ -15,6 +18,8 @@ import {
   type GunnyBotDifficulty,
   type GunnyGameMode,
   type GunnyMapId,
+  type GunnyPveMode,
+  type GunnyPvpFormat,
   type GunnyRoomSummary,
   type GunnyWeaponId,
 } from '../../api/gunnyMinigame';
@@ -40,6 +45,11 @@ export interface GunnyLobbySheetProps {
   weaponId: GunnyWeaponId;
   avatarId: GunnyAvatarId;
   teamSize: 1 | 2;
+  pvpFormat?: GunnyPvpFormat;
+  pvpMaxPlayers?: 2 | 3 | 4;
+  pveSquadSize?: 1 | 2 | 3 | 4;
+  pveMode?: GunnyPveMode;
+  bossRushCount?: 3 | 5;
   botDifficulty: GunnyBotDifficulty;
   onCopyCode: (code: string) => Promise<boolean>;
   onLaunchOnlineRoom: (room: GunnyRoomSummary) => void;
@@ -56,6 +66,24 @@ function getMapName(mapId: GunnyMapId, _locale: LanguageCode): string {
   return m ? m.nameVi : mapId;
 }
 
+function getRoomModeBadge(room: Pick<GunnyRoomSummary, 'mode' | 'pvpFormat' | 'pveMode' | 'maxPlayers'>): string {
+  if (room.mode === 'boss_raid') {
+    const pve = GUNNY_PVE_MODE_OPTIONS.find((m) => m.id === (room.pveMode ?? 'campaign'));
+    return `Boss ${pve?.nameVi ?? 'Chiến Dịch'} (${room.maxPlayers}P)`;
+  }
+  if (room.pvpFormat === 'ffa') {
+    return `${room.maxPlayers}P FFA`;
+  }
+  return room.maxPlayers >= 4 ? '2v2' : '1v1';
+}
+
+function getTeamColor(team: number): string {
+  if (team === 2) return GUNNY_TEAM_COLORS[2];
+  if (team === 3) return GUNNY_TEAM_COLORS[3];
+  if (team === 4) return GUNNY_TEAM_COLORS[4];
+  return GUNNY_TEAM_COLORS[1];
+}
+
 export const GunnyLobbySheet = memo(function GunnyLobbySheet({
   open,
   initialMode,
@@ -70,6 +98,11 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
   weaponId,
   avatarId,
   teamSize,
+  pvpFormat = 'teams',
+  pvpMaxPlayers = teamSize === 2 ? 4 : 2,
+  pveSquadSize = 2,
+  pveMode = 'campaign',
+  bossRushCount = 3,
   botDifficulty,
   onCopyCode,
   onLaunchOnlineRoom,
@@ -114,12 +147,23 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     setErrorMsg('');
     try {
       const roomMode: GunnyGameMode = gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp';
-      const maxPlayers = roomMode === 'boss_raid' ? 2 : teamSize === 2 ? 4 : 2;
+      const effectiveBossId: GunnyBossId = pveMode === 'boss_rush' ? 'ant_queen' : bossId;
+      const effectiveMap: GunnyMapId =
+        roomMode === 'boss_raid'
+          ? (GUNNY_BOSS_OPTIONS.find((b) => b.id === effectiveBossId)?.mapId ?? mapId)
+          : mapId;
+      const maxPlayers = roomMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers;
       const created = await createGunnyRoom(
         {
           mode: roomMode,
-          mapId,
-          ...(roomMode === 'boss_raid' ? { bossId } : {}),
+          mapId: effectiveMap,
+          ...(roomMode === 'boss_raid'
+            ? {
+                bossId: effectiveBossId,
+                pveMode,
+                ...(pveMode === 'boss_rush' ? { bossRushCount } : {}),
+              }
+            : { pvpFormat }),
           maxPlayers,
           botDifficulty,
           weaponId,
@@ -129,6 +173,9 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
         guestToken,
       );
       setActiveRoom(created);
+      if (created.status === 'playing') {
+        launchRoom(created);
+      }
     } catch {
       setErrorMsg(t('minigame.roomErrorGeneric'));
     } finally {
@@ -137,7 +184,11 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
   }, [
     busy,
     gameMode,
-    teamSize,
+    pvpFormat,
+    pvpMaxPlayers,
+    pveSquadSize,
+    pveMode,
+    bossRushCount,
     mapId,
     bossId,
     botDifficulty,
@@ -145,6 +196,10 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     avatarId,
     authToken,
     guestToken,
+    launchRoom,
+    setActiveRoom,
+    setBusy,
+    setErrorMsg,
     t,
   ]);
 
@@ -206,7 +261,9 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     setBusy(true);
     setErrorMsg('');
     try {
-      const started = await startGunnyRoom(activeRoom.id, authToken, guestToken);
+      const started = await startGunnyRoom(activeRoom.id, authToken, guestToken, {
+        fillBots: true,
+      });
       launchRoom(started);
     } catch {
       setErrorMsg(t('minigame.roomErrorGeneric'));
@@ -294,7 +351,7 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
             </view>
 
             <text className="minigame-config-label">
-              {getMapName(activeRoom.mapId, locale)} |{' '}
+              {getRoomModeBadge(activeRoom)} | {getMapName(activeRoom.mapId, locale)} |{' '}
               {t('minigame.waitingPlayers', {
                 current: activeRoom.players.length,
                 max: activeRoom.maxPlayers,
@@ -304,6 +361,10 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
             <view className="minigame-room-players">
               {activeRoom.players.map((p) => (
                 <view key={p.id || p.displayName} className="minigame-room-player-row">
+                  <view
+                    className="gunny-lobby-team-dot"
+                    style={{ backgroundColor: getTeamColor(p.team) }}
+                  />
                   <view className="gunny-lobby-player-meta">
                     <text className="minigame-room-player-name" text-maxline="1">
                       {p.displayName}
@@ -423,7 +484,14 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
             {mode === 'create' ? (
               <view className="minigame-lobby-create-pane">
                 <text className="muted-text minigame-lobby-hint">
-                  {getMapName(mapId, locale)} | {getWeaponName(weaponId, locale)} |{' '}
+                  {getRoomModeBadge({
+                    mode: gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp',
+                    pvpFormat,
+                    pveMode,
+                    maxPlayers:
+                      gameMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers,
+                  })}{' '}
+                  | {getMapName(mapId, locale)} | {getWeaponName(weaponId, locale)} |{' '}
                   {t('minigame.gunny.fillBotsHint')}
                 </text>
                 <view
@@ -483,8 +551,8 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
                               #{room.code}
                             </text>
                             <text className="minigame-open-room-meta" text-maxline="1">
-                              {getMapName(room.mapId, locale)} | {room.players.length}/
-                              {room.maxPlayers}
+                              {getRoomModeBadge(room)} | {getMapName(room.mapId, locale)} |{' '}
+                              {room.players.length}/{room.maxPlayers}
                             </text>
                           </view>
                           <view

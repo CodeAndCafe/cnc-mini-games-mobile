@@ -2,6 +2,15 @@ import {
   generateFreshLocalMatchId,
   type GameResultEnvelope,
 } from '../../lib/gameResultVerifier';
+import {
+  applyInterWaveRecovery,
+  getBossWaveSequence,
+  getPveModeModifiers,
+  getSquadPlayerCount,
+  hasActiveMutator,
+  makeBossScaledStats,
+  pickChaosMutators,
+} from './gunnyBossModes';
 import { GUNNY_BOSSES, GUNNY_ITEMS, GUNNY_MAPS, GUNNY_WEAPONS } from './gunnyCatalog';
 import {
   getLaunchSpeed,
@@ -19,8 +28,11 @@ import {
   type GunnyActor,
   type GunnyGameState,
   type GunnyLaunchConfig,
+  type GunnyPveMode,
+  type GunnyPvpFormat,
   type GunnyReplayProjectile,
   type GunnyScoreReport,
+  type GunnyTeamId,
   type ItemId,
   type MapId,
   type WeaponId,
@@ -81,7 +93,7 @@ export function buildGunnerActor(params: {
   id: string;
   name: string;
   kind: 'player' | 'bot';
-  team: 1 | 2;
+  team: GunnyTeamId;
   weaponId: WeaponId;
   avatarId: AvatarId;
   x: number;
@@ -146,8 +158,16 @@ export function buildGunnerActor(params: {
   };
 }
 
-function buildBossActor(bossId: BossId, x: number, y: number): GunnyActor {
+function buildBossActor(
+  bossId: BossId,
+  x: number,
+  y: number,
+  squadCount = 1,
+  pveMode: GunnyPveMode = 'campaign',
+  bossRushCount: 3 | 5 = 3,
+): GunnyActor {
   const b = GUNNY_BOSSES[bossId];
+  const scaled = makeBossScaledStats(bossId, squadCount, pveMode, bossRushCount);
   return {
     id: `boss-${bossId}`,
     name: b.nameVi,
@@ -159,14 +179,14 @@ function buildBossActor(bossId: BossId, x: number, y: number): GunnyActor {
     y,
     facing: -1,
     angle: 45,
-    hp: b.maxHp,
-    maxHp: b.maxHp,
+    hp: scaled.maxHp,
+    maxHp: scaled.maxHp,
     energy: 300,
     maxEnergy: 300,
     dander: 0,
     delay: 950,
     grade: 18,
-    baseDamage: b.baseDamage,
+    baseDamage: scaled.baseDamage,
     baseGuard: b.baseGuard,
     attack: b.attack,
     defence: b.defence,
@@ -176,6 +196,14 @@ function buildBossActor(bossId: BossId, x: number, y: number): GunnyActor {
     avatarId: 'knight',
     bossId,
     bossCycleIndex: 0,
+    bossPhase: 1,
+    bossMaxPhases: b.maxPhases,
+    bossPhaseThresholds: scaled.thresholds,
+    bossShieldHp: 0,
+    bossShieldMaxHp: scaled.shieldMaxHp,
+    bossRageThreshold: scaled.rageThreshold,
+    bossEnraged: false,
+    vulnerableTurns: 0,
     rageState: 'idle',
     rageDamageTaken: 0,
     sweepSide: -1,
@@ -203,8 +231,11 @@ function buildBossActor(bossId: BossId, x: number, y: number): GunnyActor {
 export function cloneGunnyState(state: GunnyGameState): GunnyGameState {
   return {
     ...state,
+    ...(state.activeMutators ? { activeMutators: [...state.activeMutators] } : {}),
+    ...(state.hazardZones ? { hazardZones: state.hazardZones.map((hz) => ({ ...hz })) } : {}),
     actors: state.actors.map((a) => ({
       ...a,
+      ...(a.bossPhaseThresholds ? { bossPhaseThresholds: [...a.bossPhaseThresholds] } : {}),
       status: { ...a.status },
       itemCharges: { ...a.itemCharges },
       turnItemsUsed: [...a.turnItemsUsed],
@@ -251,60 +282,156 @@ export function advanceWind(state: GunnyGameState): void {
 }
 
 export function createLocalGunnyGame(config: GunnyLaunchConfig): GunnyGameState {
-  const bossId: BossId | null =
+  const pveMode: GunnyPveMode = config.pveMode ?? 'campaign';
+  const bossRushCount: 3 | 5 = config.bossRushCount === 5 ? 5 : 3;
+  const requestedBoss: BossId | null =
     config.mode === 'boss_raid' ? (config.bossId ?? 'ant_queen') : null;
+  const waveSeq = requestedBoss ? getBossWaveSequence(requestedBoss, pveMode, bossRushCount) : [];
+  const bossId: BossId | null = waveSeq[0] ?? requestedBoss;
   const mapId: MapId = bossId ? GUNNY_BOSSES[bossId].mapId : config.mapId;
   const mapSpec = GUNNY_MAPS[mapId];
   const terrain = new GunnyTerrain(mapId);
 
   const seed = Math.max(1, (Date.now() ^ 0x5f3759df) >>> 0);
   const actors: GunnyActor[] = [];
-
   const placeY = (wx: number, hintY: number) =>
     terrain.findGroundY(wx, Math.max(40, hintY - 140)) ?? hintY;
-
-  const p1Spawn = mapSpec.team1Spawns[0];
   const myId = config.myPlayerId || 'player-self';
-  actors.push(
-    buildGunnerActor({
-      id: myId,
-      name: config.playerName || 'Xạ Thủ Gà',
-      kind: 'player',
-      team: 1,
-      weaponId: config.weaponId,
-      avatarId: config.avatarId,
-      x: p1Spawn.x,
-      y: placeY(p1Spawn.x, p1Spawn.y),
-      facing: 1,
-      initialDelay: 0,
-    }),
-  );
 
-  if (config.teamSize === 2) {
-    const allySpawn = mapSpec.team1Spawns[1];
-    actors.push(
-      buildGunnerActor({
-        id: 'bot-ally-1',
-        name: 'Đồng Đội Gà',
-        kind: 'bot',
-        team: 1,
-        weaponId: BOT_WEAPONS[seed % BOT_WEAPONS.length],
-        avatarId: BOT_AVATARS[(seed + 1) % BOT_AVATARS.length],
-        x: allySpawn.x,
-        y: placeY(allySpawn.x, allySpawn.y),
-        facing: 1,
-        botDifficulty: config.botDifficulty,
-        initialDelay: 180,
-      }),
-    );
-  }
+  const maxPlayers = Math.max(
+    bossId ? 1 : 2,
+    Math.min(
+      4,
+      config.maxPlayers ?? (bossId ? config.teamSize : config.teamSize === 2 ? 4 : 2),
+    ),
+  ) as 1 | 2 | 3 | 4;
+  const pvpFormat: GunnyPvpFormat = bossId
+    ? 'teams'
+    : (config.pvpFormat ?? (maxPlayers === 3 ? 'ffa' : 'teams'));
 
   if (bossId) {
+    const allyCount = Math.max(
+      0,
+      Math.min(
+        3,
+        config.allyBotCount ??
+          (config.includeAllyBot ? 1 : Math.max(0, maxPlayers - 1)),
+      ),
+    );
+    const squadCount = Math.max(1, Math.min(4, 1 + allyCount));
+    const p1Spawn = mapSpec.team1Spawns[0];
+    actors.push(
+      buildGunnerActor({
+        id: myId,
+        name: config.playerName || 'Xạ Thủ Gà',
+        kind: 'player',
+        team: 1,
+        weaponId: config.weaponId,
+        avatarId: config.avatarId,
+        x: p1Spawn.x,
+        y: placeY(p1Spawn.x, p1Spawn.y),
+        facing: 1,
+        initialDelay: 0,
+      }),
+    );
+    for (let i = 0; i < allyCount; i += 1) {
+      const sp = mapSpec.team1Spawns[(i + 1) % mapSpec.team1Spawns.length];
+      actors.push(
+        buildGunnerActor({
+          id: `bot-ally-${i + 1}`,
+          name: `Đồng Đội Gà ${i + 1}`,
+          kind: 'bot',
+          team: 1,
+          weaponId: BOT_WEAPONS[(seed + i) % BOT_WEAPONS.length],
+          avatarId: BOT_AVATARS[(seed + i + 1) % BOT_AVATARS.length],
+          x: sp.x,
+          y: placeY(sp.x, sp.y),
+          facing: 1,
+          botDifficulty: config.botDifficulty,
+          initialDelay: 120 + i * 110,
+        }),
+      );
+    }
     const bs = mapSpec.bossSpawn;
-    actors.push(buildBossActor(bossId, bs.x, placeY(bs.x, bs.y)));
+    actors.push(
+      buildBossActor(bossId, bs.x, placeY(bs.x, bs.y), squadCount, pveMode, bossRushCount),
+    );
+  } else if (pvpFormat === 'ffa') {
+    const totalSeats = Math.max(2, Math.min(4, maxPlayers));
+    for (let i = 0; i < totalSeats; i += 1) {
+      const sp = mapSpec.ffaSpawns[i % mapSpec.ffaSpawns.length];
+      const team = (i + 1) as GunnyTeamId;
+      const facing: -1 | 1 = sp.x < GUNNY_WORLD.WIDTH / 2 ? 1 : -1;
+      if (i === 0) {
+        actors.push(
+          buildGunnerActor({
+            id: myId,
+            name: config.playerName || 'Xạ Thủ Gà',
+            kind: 'player',
+            team,
+            weaponId: config.weaponId,
+            avatarId: config.avatarId,
+            x: sp.x,
+            y: placeY(sp.x, sp.y),
+            facing,
+            initialDelay: 0,
+          }),
+        );
+      } else {
+        actors.push(
+          buildGunnerActor({
+            id: `bot-ffa-${i}`,
+            name: BOT_NAMES[(i - 1) % BOT_NAMES.length],
+            kind: 'bot',
+            team,
+            weaponId: BOT_WEAPONS[(seed + i + 1) % BOT_WEAPONS.length],
+            avatarId: BOT_AVATARS[(seed + i) % BOT_AVATARS.length],
+            x: sp.x,
+            y: placeY(sp.x, sp.y),
+            facing,
+            botDifficulty: config.botDifficulty,
+            initialDelay: 100 + i * 110,
+          }),
+        );
+      }
+    }
   } else {
-    const enemyCount = config.teamSize === 2 ? 2 : 1;
-    for (let i = 0; i < enemyCount; i += 1) {
+    // Teams PvP: 1v1 (2P) or 2v2 (4P)
+    const perTeam = maxPlayers >= 4 || config.teamSize === 2 ? 2 : 1;
+    const p1Spawn = mapSpec.team1Spawns[0];
+    actors.push(
+      buildGunnerActor({
+        id: myId,
+        name: config.playerName || 'Xạ Thủ Gà',
+        kind: 'player',
+        team: 1,
+        weaponId: config.weaponId,
+        avatarId: config.avatarId,
+        x: p1Spawn.x,
+        y: placeY(p1Spawn.x, p1Spawn.y),
+        facing: 1,
+        initialDelay: 0,
+      }),
+    );
+    if (perTeam >= 2) {
+      const allySpawn = mapSpec.team1Spawns[1];
+      actors.push(
+        buildGunnerActor({
+          id: 'bot-ally-1',
+          name: 'Đồng Đội Gà',
+          kind: 'bot',
+          team: 1,
+          weaponId: BOT_WEAPONS[seed % BOT_WEAPONS.length],
+          avatarId: BOT_AVATARS[(seed + 1) % BOT_AVATARS.length],
+          x: allySpawn.x,
+          y: placeY(allySpawn.x, allySpawn.y),
+          facing: 1,
+          botDifficulty: config.botDifficulty,
+          initialDelay: 180,
+        }),
+      );
+    }
+    for (let i = 0; i < perTeam; i += 1) {
       const sp = mapSpec.team2Spawns[i % mapSpec.team2Spawns.length];
       actors.push(
         buildGunnerActor({
@@ -326,10 +453,23 @@ export function createLocalGunnyGame(config: GunnyLaunchConfig): GunnyGameState 
 
   const initWind = Math.round((((seed % 41) - 20) / 20) * Math.min(25, mapSpec.windSpread));
   const nextWind = Math.round(((((seed >> 4) % 41) - 20) / 20) * mapSpec.windSpread);
+  const modeMods = getPveModeModifiers(pveMode, bossRushCount);
+  const activeMutators = bossId && pveMode === 'chaos_mutator' ? pickChaosMutators(seed, 0) : [];
 
   const state: GunnyGameState = {
     matchId: generateFreshLocalMatchId('gunny-local'),
     mode: config.mode,
+    pvpFormat,
+    pveMode: bossId ? pveMode : 'campaign',
+    ...(bossId && pveMode === 'boss_rush' ? { bossRushCount } : {}),
+    activeMutators,
+    hazardZones: [],
+    ...(bossId && waveSeq.length > 1
+      ? { bossWaveIndex: 1, bossWaveTotal: waveSeq.length }
+      : {}),
+    ...(bossId && modeMods.raidTurnLimit
+      ? { raidTurnLimit: modeMods.raidTurnLimit, raidTurnsUsed: 0 }
+      : {}),
     mapId,
     bossId,
     terrainSeed: seed,
@@ -353,30 +493,135 @@ export function createLocalGunnyGame(config: GunnyLaunchConfig): GunnyGameState 
 }
 
 export function checkMatchEnd(state: GunnyGameState): boolean {
-  const team1Alive = state.actors.some((a) => a.alive && a.team === 1);
-  const team2Alive = state.actors.some((a) => a.alive && a.team === 2);
-
   if (state.bossId) {
-    const boss = state.actors.find((a) => a.kind === 'boss');
-    if (boss && !boss.alive) {
+    const team1Alive = state.actors.some((a) => a.alive && a.team === 1);
+    const boss = state.actors.find((a) => a.kind === 'boss' && a.alive);
+    if (!boss && team1Alive) {
+      // Boss Rush multi-wave continuation!
+      const waveIdx = state.bossWaveIndex ?? 1;
+      const waveTotal = state.bossWaveTotal ?? 1;
+      if (state.pveMode === 'boss_rush' && waveIdx < waveTotal) {
+        const waveSeq = getBossWaveSequence(state.bossId, state.pveMode, state.bossRushCount ?? 3);
+        const nextBossId = waveSeq[waveIdx];
+        if (nextBossId) {
+          applyInterWaveRecovery(state);
+          const nextWave = waveIdx + 1;
+          const mapSpec = GUNNY_MAPS[state.mapId];
+          const terrain = rebuildTerrainFromState(state.mapId, state.craters);
+          const bs = mapSpec.bossSpawn;
+          const by = terrain.findGroundY(bs.x, Math.max(40, bs.y - 140)) ?? bs.y;
+          const nextBoss = buildBossActor(
+            nextBossId,
+            bs.x,
+            by,
+            getSquadPlayerCount(state),
+            state.pveMode,
+            state.bossRushCount ?? 3,
+          );
+          // Replace defeated boss entry
+          state.actors = state.actors.filter((a) => a.kind !== 'boss');
+          state.actors.push(nextBoss);
+          state.bossId = nextBossId;
+          state.bossWaveIndex = nextWave;
+          state.telegraphBanner = `ĐỢT ${nextWave}/${waveTotal}: ${nextBoss.name} XUẤT TRẬN! (+40% HP & +1 Đạo Cụ)`;
+          if (state.lastShotReplay) {
+            state.lastShotReplay.bossEvents = [
+              ...(state.lastShotReplay.bossEvents ?? []),
+              {
+                kind: 'boss_wave_spawn',
+                label: `ĐỢT ${nextWave}/${waveTotal}: ${nextBoss.name} XUẤT HIỆN!`,
+                x: nextBoss.x,
+                y: nextBoss.y - nextBoss.hitboxHeight,
+                intensity: 'ultimate',
+                sfxCue: 'boss_wave_fanfare',
+              },
+            ];
+          }
+          return false;
+        }
+      }
       state.phase = 'finished';
-      state.winnerTeam = team1Alive ? 1 : null;
-      state.bossCleared = team1Alive;
+      state.winnerTeam = 1;
+      state.bossCleared = true;
       return true;
     }
+    if (!team1Alive && !boss) {
+      state.phase = 'finished';
+      state.winnerTeam = null;
+      state.bossCleared = false;
+      return true;
+    }
+    if (!team1Alive) {
+      state.phase = 'finished';
+      state.winnerTeam = 2;
+      state.bossCleared = false;
+      return true;
+    }
+    const turnLimit = state.raidTurnLimit ?? 20;
+    if (state.pveMode === 'timed_raid' && turnLimit > 0 && (state.raidTurnsUsed ?? 0) >= turnLimit && boss) {
+      const victims = state.actors
+        .filter((a) => a.alive && a.team === 1)
+        .map((a) => {
+          a.hp = 0;
+          a.alive = false;
+          a.koReason = 'damage';
+          return a.id;
+        });
+      const wipeEv = {
+        kind: 'rage_wipe' as const,
+        label: `HẾT ${turnLimit} LƯỢT! ${boss.name} CUỒNG NỘ HỦY DIỆT TOÀN ĐỘI!`,
+        x: boss.x,
+        y: boss.y - 80,
+        radius: 950,
+        damage: 9999,
+        targetIds: victims,
+        intensity: 'ultimate' as const,
+        sfxCue: 'boss_quake_heavy',
+      };
+      state.lastShotReplay = state.lastShotReplay
+        ? { ...state.lastShotReplay, bossEvents: [...(state.lastShotReplay.bossEvents ?? []), wipeEv] }
+        : {
+            seq: (state.version ?? 0) + 1,
+            shooterId: boss.id,
+            shooterName: boss.name,
+            weaponId: boss.weaponId,
+            usedItems: [],
+            isPow: false,
+            isFly: false,
+            isFrost: false,
+            angle: 45,
+            power: 0,
+            facing: boss.facing,
+            windBefore: state.windTenths / 10,
+            projectiles: [],
+            bossEvents: [wipeEv],
+          };
+      state.telegraphBanner = wipeEv.label;
+      state.phase = 'finished';
+      state.winnerTeam = 2;
+      state.bossCleared = false;
+      return true;
+    }
+    return false;
   }
 
-  if (!team1Alive && !team2Alive) {
+  // Generalized Multi-Team (1..4) / FFA victory & mutual-KO draw check
+  const livingTeams = new Set<number>();
+  for (const actor of state.actors) {
+    if (actor.alive && actor.kind !== 'minion') {
+      livingTeams.add(actor.team);
+    }
+  }
+  if (livingTeams.size === 0) {
     state.phase = 'finished';
     state.winnerTeam = null;
     state.bossCleared = false;
     return true;
   }
-
-  if (!team1Alive || !team2Alive) {
+  if (livingTeams.size === 1) {
     state.phase = 'finished';
-    state.winnerTeam = team1Alive ? 1 : 2;
-    state.bossCleared = Boolean(state.bossId && state.winnerTeam === 1);
+    state.winnerTeam = Array.from(livingTeams)[0] ?? null;
+    state.bossCleared = false;
     return true;
   }
   return false;
@@ -585,9 +830,15 @@ export function applyGunnyAction(
 
   if (action.type === 'skip') {
     actor.delay += 100;
-    actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + 40);
+    const danderGain = hasActiveMutator(state, 'overcharge_dander') ? 60 : 40;
+    actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + danderGain);
+    if (state.pveMode === 'timed_raid' && actor.team === 1) {
+      state.raidTurnsUsed = (state.raidTurnsUsed ?? 0) + 1;
+    }
     state.lastShotReplay = null;
-    advanceTurnQueue(state);
+    if (!checkMatchEnd(state)) {
+      advanceTurnQueue(state);
+    }
     state.version += 1;
     return { ok: true, state };
   }
@@ -649,7 +900,11 @@ export function applyGunnyAction(
 
   // Turn-end Dander + Delay calculation
   if (!isPow) {
-    actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + 25);
+    const turnDander = hasActiveMutator(state, 'overcharge_dander') ? 38 : 25;
+    actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + turnDander);
+  }
+  if (state.pveMode === 'timed_raid' && actor.team === 1) {
+    state.raidTurnsUsed = (state.raidTurnsUsed ?? 0) + 1;
   }
   const secsUsed = Math.max(0, Math.min(20, Math.round(action.turnSecondsUsed ?? 5)));
   actor.delay += computeBaseDelay(actor.agility, actor.attack) + weapon.delay + secsUsed * 15;
@@ -694,14 +949,32 @@ export function buildGunnyScoreReport(
     verifiedResult && myActorId
       ? verifiedResult.standings.find((s) => s.playerId === myActorId) ?? null
       : null;
+  const modeMods = getPveModeModifiers(state.pveMode, state.bossRushCount ?? 3);
+  const speedBonus =
+    bossCleared && state.pveMode === 'timed_raid' && (state.raidTurnLimit ?? 20) > 0
+      ? Math.max(0, (state.raidTurnLimit ?? 20) - (state.raidTurnsUsed ?? 0)) * 120
+      : 0;
   const score =
     myStanding?.score ??
-    (Math.round(damageDealt * 1.4) +
-      pitKos * 600 +
-      (bossCleared ? 1800 : 0) +
-      (won ? 900 : isDraw ? 500 : 200));
+    Math.round(
+      (Math.round(damageDealt * 1.4) +
+        pitKos * 600 +
+        (bossCleared ? 1800 : 0) +
+        (won ? 900 : isDraw ? 500 : 200) +
+        speedBonus) *
+        (state.mode === 'boss_raid' ? modeMods.scoreMult : 1.0),
+    );
   const eloDelta =
-    myStanding?.eloDelta ?? (isDraw ? 0 : won ? (bossCleared ? 32 : 24) : -14);
+    myStanding?.eloDelta ??
+    (isDraw
+      ? 0
+      : won
+        ? bossCleared
+          ? state.pveMode === 'nightmare'
+            ? 42
+            : 32
+          : 24
+        : -14);
 
   return {
     game: 'gunny',
@@ -712,6 +985,8 @@ export function buildGunnyScoreReport(
     pitKos,
     bossCleared,
     mode: state.mode,
+    ...(state.pveMode ? { pveMode: state.pveMode } : {}),
+    ...(state.pvpFormat ? { pvpFormat: state.pvpFormat } : {}),
     eloDelta,
     ...(verifiedResult ? { verifiedResult, dedupeKey: verifiedResult.dedupeKey } : {}),
   };

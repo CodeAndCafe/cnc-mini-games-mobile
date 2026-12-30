@@ -256,7 +256,7 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
               powActive: true,
               weaponId: 'ronglua',
               avatarId: 'cyber',
-              statuses: { hideTurns: 2, frozenTurns: 0 },
+              statuses: { hideTurns: 2, frozenTurns: 0, vulnerableTurns: 1 },
               turnBuffs: { shootCount: 3, ballCount: 1, damagePlus: 1.5, usedItems: ['add_two', 'dmg_50'] },
             },
           ],
@@ -269,6 +269,7 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
     expect(normalized!.windTenths).toBe(-24);
     expect(normalized!.telegraphBanner).toBe('Ngắt chiêu ngay!');
     expect(normalized!.actors[0].status.stealthTurns).toBe(2);
+    expect(normalized!.actors[0].vulnerableTurns).toBe(1);
     expect(normalized!.actors[0].turnShootCount).toBe(3);
     expect(normalized!.actors[0].turnPowActive).toBe(true);
 
@@ -326,5 +327,45 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
     expect(received).toContain(7);
     unsub();
     (globalThis as unknown as { EventSource: unknown }).EventSource = origES;
+  });
+
+  it('renders Gunny v2 Boss Status Bar (phase/shield/mode chips) and 4-player Squad Strip in Boss Raid HUD', async () => {
+    act(() => {
+      root!.render(
+        <GunnyGameOverlay
+          config={{
+            mode: 'boss_raid',
+            mapId: 'volcano',
+            bossId: 'mathias',
+            pveMode: 'boss_rush',
+            bossRushCount: 5,
+            maxPlayers: 4,
+            allyBotCount: 3,
+            weaponId: 'ronglua',
+            avatarId: 'mage',
+            teamSize: 1,
+            botDifficulty: 'hard',
+            playerName: 'Leader',
+            isGuest: false,
+            apiBaseUrl: 'https://api.codeandcafe.com',
+            myPlayerId: 'player-self',
+            locale: 'vi',
+            theme: 'dark',
+            themePreset: 'apple-glass',
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await flushMicrotasks();
+
+    const bossBar = container.querySelector('[data-testid="gunny-boss-status-bar"]');
+    expect(bossBar).not.toBeNull();
+    expect(bossBar?.textContent).toContain('Đợt 1/5');
+    expect(bossBar?.textContent).toContain('Liên Đấu Boss');
+
+    const squadStrip = container.querySelector('[data-testid="gunny-squad-strip"]');
+    expect(squadStrip).not.toBeNull();
+    expect(squadStrip?.querySelectorAll('.gunny-squad-pill').length).toBe(4);
   });
 });

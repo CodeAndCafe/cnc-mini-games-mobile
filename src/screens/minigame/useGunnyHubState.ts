@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type MutableRefObject } from '@lynx-j
 
 import {
   GUNNY_BOSS_OPTIONS,
+  GUNNY_PVP_FORMAT_OPTIONS,
   createGunnyRoom,
   getGunnyLeaderboard,
   openGunnyOverlay,
@@ -16,6 +17,9 @@ import {
   type GunnyLeaderboardFilter,
   type GunnyLeaderboardSort,
   type GunnyMapId,
+  type GunnyPveMode,
+  type GunnyPvpFormat,
+  type GunnyPvpFormatOption,
   type GunnyRoomSummary,
   type GunnyWeaponId,
   type LocalGunnyStats,
@@ -69,7 +73,12 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
   const [avatarId, setAvatarId] = useState<GunnyAvatarId>('knight');
   const [mapId, setMapId] = useState<GunnyMapId>('bridge');
   const [bossId, setBossId] = useState<GunnyBossId>('ant_queen');
-  const [teamSize, setTeamSize] = useState<1 | 2>(1);
+  const [teamSize, setTeamSizeState] = useState<1 | 2>(1);
+  const [pvpFormat, setPvpFormat] = useState<GunnyPvpFormat>('teams');
+  const [pvpMaxPlayers, setPvpMaxPlayers] = useState<2 | 3 | 4>(2);
+  const [pveSquadSize, setPveSquadSize] = useState<1 | 2 | 3 | 4>(2);
+  const [pveMode, setPveMode] = useState<GunnyPveMode>('campaign');
+  const [bossRushCount, setBossRushCount] = useState<3 | 5>(3);
   const [botDifficulty, setBotDifficulty] = useState<GunnyBotDifficulty>('medium');
   const [launching, setLaunching] = useState(false);
 
@@ -83,6 +92,20 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
 
   const [lobbyOpen, setLobbyOpen] = useState(false);
   const [lobbyMode, setLobbyMode] = useState<GunnyLobbySheetMode>('create');
+
+  const setTeamSize = useCallback((size: 1 | 2) => {
+    setTeamSizeState(size);
+    setPvpFormat('teams');
+    setPvpMaxPlayers(size === 2 ? 4 : 2);
+  }, []);
+
+  const selectPvpPreset = useCallback((presetId: GunnyPvpFormatOption['id']) => {
+    const preset = GUNNY_PVP_FORMAT_OPTIONS.find((opt) => opt.id === presetId);
+    if (!preset) return;
+    setPvpFormat(preset.pvpFormat);
+    setPvpMaxPlayers(preset.maxPlayers);
+    setTeamSizeState(preset.teamSize);
+  }, []);
 
   const fetchLeaderboard = useCallback(async () => {
     'background only';
@@ -152,18 +175,41 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
         if (mountedRef.current) setGuestProfile(currentGuest);
       }
       const activeGuestToken = isLoggedIn ? null : currentGuest?.guestToken || null;
+      const effectiveBossId: GunnyBossId = pveMode === 'boss_rush' ? 'ant_queen' : bossId;
       const effectiveMap: GunnyMapId =
         mode === 'boss_raid'
-          ? (GUNNY_BOSS_OPTIONS.find((b) => b.id === bossId)?.mapId ?? mapId)
+          ? (GUNNY_BOSS_OPTIONS.find((b) => b.id === effectiveBossId)?.mapId ?? mapId)
           : mapId;
+      const effectiveMaxPlayers = (
+        mode === 'boss_raid' ? pveSquadSize : pvpMaxPlayers
+      ) as 1 | 2 | 3 | 4;
+      const effectivePvpFormat: GunnyPvpFormat =
+        mode === 'boss_raid' ? 'teams' : pvpFormat;
+      const effectiveTeamSize: 1 | 2 =
+        mode !== 'boss_raid' && effectivePvpFormat === 'teams' && effectiveMaxPlayers === 4 ? 2 : 1;
+      const effectiveAllyBotCount = (
+        mode === 'boss_raid'
+          ? Math.max(0, effectiveMaxPlayers - 1)
+          : effectiveTeamSize === 2
+            ? 1
+            : 0
+      ) as 0 | 1 | 2 | 3;
+
       let startedRoom: GunnyRoomSummary | null = null;
       try {
         const created = await createGunnyRoom(
           {
             mode,
             mapId: effectiveMap,
-            ...(mode === 'boss_raid' ? { bossId } : {}),
-            maxPlayers: teamSize === 2 ? 4 : 2,
+            ...(mode === 'boss_raid'
+              ? {
+                  bossId: effectiveBossId,
+                  pveMode,
+                  allyBotCount: effectiveAllyBotCount,
+                  ...(pveMode === 'boss_rush' ? { bossRushCount } : {}),
+                }
+              : { pvpFormat: effectivePvpFormat }),
+            maxPlayers: effectiveMaxPlayers,
             botDifficulty,
             weaponId,
             avatarId,
@@ -174,7 +220,7 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
         startedRoom =
           created.status === 'playing' && created.gameState
             ? created
-            : await startGunnyRoom(created.id, authToken, activeGuestToken);
+            : await startGunnyRoom(created.id, authToken, activeGuestToken, { fillBots: true });
       } catch {
         startedRoom = null;
       }
@@ -182,10 +228,18 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
       const launchRes = await openGunnyOverlay({
         mode,
         mapId: effectiveMap,
-        ...(mode === 'boss_raid' ? { bossId } : {}),
+        ...(mode === 'boss_raid'
+          ? {
+              bossId: effectiveBossId,
+              pveMode,
+              ...(pveMode === 'boss_rush' ? { bossRushCount } : {}),
+            }
+          : { pvpFormat: effectivePvpFormat }),
+        maxPlayers: effectiveMaxPlayers,
+        allyBotCount: effectiveAllyBotCount,
         weaponId,
         avatarId,
-        teamSize,
+        teamSize: effectiveTeamSize,
         botDifficulty,
         playerName: selfDisplayName,
         isGuest: !isLoggedIn,
@@ -216,7 +270,11 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
     setGuestProfile,
     bossId,
     mapId,
-    teamSize,
+    pvpFormat,
+    pvpMaxPlayers,
+    pveSquadSize,
+    pveMode,
+    bossRushCount,
     botDifficulty,
     weaponId,
     avatarId,
@@ -234,13 +292,30 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
     async (room: GunnyRoomSummary) => {
       'background only';
       setLobbyOpen(false);
+      const roomMax = Math.max(1, Math.min(4, room.maxPlayers)) as 1 | 2 | 3 | 4;
+      const roomPvpFormat: GunnyPvpFormat =
+        room.mode === 'boss_raid' ? 'teams' : room.pvpFormat ?? (roomMax === 3 ? 'ffa' : 'teams');
       const launchRes = await openGunnyOverlay({
         mode: room.mode,
         mapId: room.mapId,
         ...(room.bossId ? { bossId: room.bossId } : {}),
+        pvpFormat: roomPvpFormat,
+        ...(room.mode === 'boss_raid'
+          ? {
+              pveMode: room.pveMode ?? 'campaign',
+              bossRushCount: room.bossRushCount ?? 3,
+            }
+          : {}),
+        maxPlayers: roomMax,
+        allyBotCount:
+          room.mode === 'boss_raid'
+            ? (Math.max(0, roomMax - 1) as 0 | 1 | 2 | 3)
+            : roomPvpFormat === 'teams' && roomMax === 4
+              ? 1
+              : 0,
         weaponId,
         avatarId,
-        teamSize: room.maxPlayers >= 4 ? 2 : 1,
+        teamSize: room.mode !== 'boss_raid' && roomPvpFormat === 'teams' && roomMax >= 4 ? 2 : 1,
         botDifficulty: room.botDifficulty,
         playerName: selfDisplayName,
         isGuest: !isLoggedIn,
@@ -288,6 +363,15 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
     setBossId,
     teamSize,
     setTeamSize,
+    pvpFormat,
+    pvpMaxPlayers,
+    selectPvpPreset,
+    pveSquadSize,
+    setPveSquadSize,
+    pveMode,
+    setPveMode,
+    bossRushCount,
+    setBossRushCount,
     botDifficulty,
     setBotDifficulty,
     launching,

@@ -1,4 +1,5 @@
 import type { LocaleCode } from '../../shell/shellTypes';
+import type { GunnyMutatorId, GunnyPveMode } from './gunnyTypes';
 
 export interface GunnyUiStrings {
   title: string;
@@ -38,6 +39,17 @@ export interface GunnyUiStrings {
   critPopup: string;
   thawedPopup: string;
   frozenPopup: string;
+  shieldAbsorbedPopup: string;
+  bossEnragedBadge: string;
+  bossShieldLabel: string;
+  bossRageBreakLabel: string;
+  bossWaveLabel: string;
+  raidTurnLimitLabel: string;
+  standingsTitle: string;
+  koBadge: string;
+  aliveBadge: string;
+  pveModeNames: Record<GunnyPveMode, string>;
+  mutatorNames: Record<GunnyMutatorId, string>;
 }
 
 const GUNNY_STRINGS_VI: GunnyUiStrings = {
@@ -73,11 +85,34 @@ const GUNNY_STRINGS_VI: GunnyUiStrings = {
   unmuteBtn: 'Bật tiếng',
   frozenNotice: 'Đang bị Đóng Băng! Lượt tự bỏ qua.',
   sealedNotice: 'Bị Phong Ấn đạo cụ lượt này!',
-  weakPointWarn: 'Bắn trúng điểm yếu hoặc đóng Băng để ngắt chiêu!',
+  weakPointWarn: 'Bắn trúng điểm yếu hoặc đóng Băng để tích phá nộ!',
   pitKoPopup: 'ĐÀO HỐ KO!',
   critPopup: 'BẠO KÍCH!',
   thawedPopup: 'PHÁ BĂNG!',
   frozenPopup: 'ĐÓNG BĂNG!',
+  shieldAbsorbedPopup: 'KHIÊN',
+  bossEnragedBadge: 'CUỒNG NỘ',
+  bossShieldLabel: 'Khiên',
+  bossRageBreakLabel: 'PHÁ NỘ',
+  bossWaveLabel: 'Đợt',
+  raidTurnLimitLabel: 'Giới hạn lượt',
+  standingsTitle: 'Bảng Chiến Công',
+  koBadge: 'HẠ GỤC',
+  aliveBadge: 'CÒN SỐNG',
+  pveModeNames: {
+    campaign: 'Chiến Dịch',
+    boss_rush: 'Liên Đấu Boss',
+    nightmare: 'Ác Mộng',
+    timed_raid: 'Đột Kích 20T',
+    chaos_mutator: 'Biến Thể Hỗn Loạn',
+  },
+  mutatorNames: {
+    gale_force: 'Cuồng Phong',
+    fragile_earth: 'Đất Yếu',
+    glass_cannon: 'Thủy Tinh +35%',
+    overcharge_dander: 'Nộ +50%',
+    meteor_shower: 'Mưa Thiên Thạch',
+  },
 };
 
 export function getGunnyStrings(_locale: LocaleCode = 'vi'): GunnyUiStrings {

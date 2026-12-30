@@ -11,6 +11,7 @@ import {
 } from './gunnyCatalog';
 import {
   GUNNY_WORLD,
+  getGunnyTeamColor,
   type GunnyActor,
   type GunnyGameState,
   type GunnyScoreReport,
@@ -121,6 +122,31 @@ export function GunnyHud({
     ? Math.max(0, Math.min(100, Math.round((myActor.hp / Math.max(1, myActor.maxHp)) * 100)))
     : 0;
   const myWeapon = myActor ? GUNNY_WEAPONS[myActor.weaponId] : GUNNY_WEAPONS.lugach;
+  const activeBoss = state.actors.find((a) => a.kind === 'boss' && a.alive) ?? null;
+  const combatantRoster = state.actors.filter((a) => a.kind === 'player' || a.kind === 'bot');
+  const showSquadStrip =
+    combatantRoster.length > 2 || (state.mode === 'boss_raid' && combatantRoster.length >= 2);
+  const bossHpPct = activeBoss
+    ? Math.max(0, Math.min(100, Math.round((activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100)))
+    : 0;
+  const bossShieldHp = activeBoss?.bossShieldHp ?? 0;
+  const bossShieldMax = Math.max(1, activeBoss?.bossShieldMaxHp ?? bossShieldHp);
+  const bossShieldPct = bossShieldHp > 0 ? Math.max(4, Math.min(100, Math.round((bossShieldHp / bossShieldMax) * 100))) : 0;
+  const bossRageThreshold = Math.max(1, activeBoss?.bossRageThreshold ?? 750);
+  const bossRageTaken = Math.max(0, activeBoss?.rageDamageTaken ?? 0);
+  const bossRagePct = Math.max(0, Math.min(100, Math.round((bossRageTaken / bossRageThreshold) * 100)));
+  const activeMutators = state.activeMutators ?? [];
+  const pveModeName = state.pveMode ? strings.pveModeNames[state.pveMode] : null;
+  const showStandings = combatantRoster.length > 2;
+  const sortedStandings = showStandings
+    ? [...combatantRoster].sort((a, b) => {
+        const aWin = state.winnerTeam !== null && a.team === state.winnerTeam ? 1 : 0;
+        const bWin = state.winnerTeam !== null && b.team === state.winnerTeam ? 1 : 0;
+        if (bWin !== aWin) return bWin - aWin;
+        if (a.alive !== b.alive) return a.alive ? -1 : 1;
+        return b.damageDealt - a.damageDealt;
+      })
+    : [];
 
   return (
     <>
@@ -170,18 +196,121 @@ export function GunnyHud({
         </div>
       </div>
 
-      {/* Boss Telegraph / Status Alert Banner */}
-      {state.telegraphBanner && (
-        <div className="gunny-telegraph-banner" data-testid="gunny-boss-telegraph">
-          ⚠ {state.telegraphBanner}
-        </div>
-      )}
-      {myActor && myActor.status.sealTurns > 0 && isMyTurn && (
-        <div className="gunny-telegraph-banner">{strings.sealedNotice}</div>
-      )}
+      {/* Top Alert Stack: Boss Status Bar + Telegraph Banners (zero overlap) */}
+      <div className="gunny-top-stack">
+        {activeBoss && (
+          <div
+            className={`gunny-boss-bar${activeBoss.bossEnraged ? ' gunny-boss-bar--enraged' : ''}`}
+            data-testid="gunny-boss-status-bar"
+          >
+            <div className="gunny-boss-bar-head">
+              <div className="gunny-boss-bar-title">
+                <strong className="gunny-boss-name">{activeBoss.name}</strong>
+                <span
+                  className={
+                    activeBoss.bossEnraged
+                      ? 'gunny-boss-phase-chip gunny-boss-phase-chip--enraged'
+                      : 'gunny-boss-phase-chip'
+                  }
+                >
+                  {activeBoss.bossEnraged
+                    ? strings.bossEnragedBadge
+                    : `P${activeBoss.bossPhase ?? 1}/${activeBoss.bossMaxPhases ?? 2}`}
+                </span>
+              </div>
+              <div className="gunny-boss-meta-chips">
+                {state.bossWaveTotal && state.bossWaveTotal > 1 && (
+                  <span className="gunny-meta-chip">
+                    {strings.bossWaveLabel} {state.bossWaveIndex ?? 1}/{state.bossWaveTotal}
+                  </span>
+                )}
+                {state.raidTurnLimit && state.raidTurnLimit > 0 && (
+                  <span className="gunny-meta-chip gunny-meta-chip--warn">
+                    {state.raidTurnsUsed ?? 0}/{state.raidTurnLimit}T
+                  </span>
+                )}
+                {pveModeName && state.pveMode && state.pveMode !== 'campaign' && (
+                  <span className="gunny-meta-chip">{pveModeName}</span>
+                )}
+                {activeMutators.map((m) => (
+                  <span key={m} className="gunny-meta-chip gunny-meta-chip--mutator">
+                    {strings.mutatorNames[m]}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="gunny-boss-hp-track">
+              <div className="gunny-boss-hp-fill" style={{ width: `${bossHpPct}%` }} />
+              {bossShieldPct > 0 && (
+                <div className="gunny-boss-shield-fill" style={{ width: `${bossShieldPct}%` }} />
+              )}
+              {(activeBoss.bossPhaseThresholds ?? []).map((pct) => (
+                <div
+                  key={pct}
+                  className="gunny-boss-phase-notch"
+                  style={{ left: `${Math.max(4, Math.min(96, pct))}%` }}
+                />
+              ))}
+              <span className="gunny-boss-hp-text">
+                {activeBoss.hp.toLocaleString('en-US')} / {activeBoss.maxHp.toLocaleString('en-US')}
+                {bossShieldHp > 0 ? ` | ${strings.bossShieldLabel} ${bossShieldHp}` : ''}
+              </span>
+            </div>
+
+            {activeBoss.rageState === 'charging' && (
+              <div className="gunny-boss-rage-row" data-testid="gunny-boss-rage-bar">
+                <div className="gunny-boss-rage-fill" style={{ width: `${bossRagePct}%` }} />
+                <span className="gunny-boss-rage-text">
+                  {strings.bossRageBreakLabel}: {bossRageTaken}/{bossRageThreshold}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {state.telegraphBanner && (
+          <div className="gunny-telegraph-banner" data-testid="gunny-boss-telegraph">
+            ⚠ {state.telegraphBanner}
+          </div>
+        )}
+        {myActor && myActor.status.sealTurns > 0 && isMyTurn && (
+          <div className="gunny-telegraph-banner">{strings.sealedNotice}</div>
+        )}
+      </div>
 
       {/* Bottom Thumb-Friendly Mobile Artillery Cockpit */}
       <div className="gunny-cockpit">
+        {/* Compact 4-Player Squad / Multi-Team Strip */}
+        {showSquadStrip && (
+          <div className="gunny-squad-strip" data-testid="gunny-squad-strip">
+            {combatantRoster.slice(0, 4).map((member) => {
+              const memberHpPct = Math.max(
+                0,
+                Math.min(100, Math.round((member.hp / Math.max(1, member.maxHp)) * 100)),
+              );
+              const teamColor = getGunnyTeamColor(member.team);
+              const isActiveMember = member.id === state.activeActorId && member.alive;
+              return (
+                <div
+                  key={member.id}
+                  className={`gunny-squad-pill${isActiveMember ? ' gunny-squad-pill--active' : ''}${
+                    !member.alive ? ' gunny-squad-pill--ko' : ''
+                  }`}
+                >
+                  <span className="gunny-squad-dot" style={{ backgroundColor: teamColor }} />
+                  <span className="gunny-squad-name">{member.name}</span>
+                  <div className="gunny-squad-hp-track">
+                    <div
+                      className="gunny-squad-hp-fill"
+                      style={{ width: `${memberHpPct}%`, backgroundColor: teamColor }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {/* Compact Status & Power Gauge Bar */}
         <div className="gunny-meter-row">
           <div className="gunny-actor-mini">
@@ -457,6 +586,36 @@ export function GunnyHud({
                   <strong>{scoreReport.score.toLocaleString('en-US')}</strong>
                 </div>
               </div>
+              {showStandings && (
+                <div className="gunny-standings-list" data-testid="gunny-standings-list">
+                  <div className="gunny-standings-heading">{strings.standingsTitle}</div>
+                  {sortedStandings.map((entry, idx) => (
+                    <div
+                      key={entry.id}
+                      className={`gunny-standings-row${
+                        entry.id === myActor?.id ? ' gunny-standings-row--me' : ''
+                      }`}
+                    >
+                      <span className="gunny-standings-rank">#{idx + 1}</span>
+                      <span
+                        className="gunny-squad-dot"
+                        style={{ backgroundColor: getGunnyTeamColor(entry.team) }}
+                      />
+                      <span className="gunny-standings-name">{entry.name}</span>
+                      <span className="gunny-standings-dmg">
+                        {entry.damageDealt.toLocaleString('en-US')} DMG
+                      </span>
+                      <span
+                        className={`gunny-standings-state${
+                          entry.alive ? ' gunny-standings-state--alive' : ''
+                        }`}
+                      >
+                        {entry.alive ? strings.aliveBadge : strings.koBadge}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="gunny-modal-actions">
                 <button
                   type="button"

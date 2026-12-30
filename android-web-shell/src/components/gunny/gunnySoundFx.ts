@@ -12,6 +12,13 @@ export type GunnySfxKind =
   | 'crit'
   | 'pit_ko'
   | 'boss_warn'
+  | 'boss_phase_roar'
+  | 'boss_laser'
+  | 'boss_meteor'
+  | 'boss_shield_break'
+  | 'boss_quake_heavy'
+  | 'boss_wave_fanfare'
+  | 'boss_telegraph'
   | 'move_tick'
   | 'victory'
   | 'defeat'
@@ -112,6 +119,40 @@ export function playGunnySound(kind: GunnySfxKind, muted: boolean): void {
       case 'boss_warn':
         tone(180, now, 0.18, 'sawtooth', 0.13, 145);
         tone(180, now + 0.22, 0.24, 'sawtooth', 0.14, 120);
+        break;
+      case 'boss_phase_roar':
+        tone(160, now, 0.45, 'sawtooth', 0.17, 52);
+        tone(310, now + 0.06, 0.38, 'triangle', 0.14, 92);
+        noiseBurst(now, 0.48, 0.18, 480);
+        break;
+      case 'boss_laser':
+        tone(880, now, 0.26, 'sawtooth', 0.13, 210);
+        tone(1320, now + 0.04, 0.24, 'sine', 0.1, 440);
+        noiseBurst(now + 0.05, 0.22, 0.12, 1800);
+        break;
+      case 'boss_meteor':
+        tone(760, now, 0.18, 'sine', 0.11, 140);
+        tone(110, now + 0.16, 0.32, 'triangle', 0.19, 36);
+        noiseBurst(now + 0.16, 0.36, 0.19, 580);
+        break;
+      case 'boss_shield_break':
+        tone(1180, now, 0.1, 'triangle', 0.12, 1560);
+        tone(940, now + 0.06, 0.14, 'sine', 0.11, 620);
+        noiseBurst(now + 0.04, 0.18, 0.12, 2200);
+        break;
+      case 'boss_quake_heavy':
+        tone(96, now, 0.42, 'triangle', 0.2, 30);
+        noiseBurst(now, 0.46, 0.2, 420);
+        break;
+      case 'boss_wave_fanfare':
+        tone(392, now, 0.12, 'triangle', 0.12);
+        tone(523, now + 0.1, 0.12, 'triangle', 0.12);
+        tone(659, now + 0.2, 0.14, 'triangle', 0.13);
+        tone(784, now + 0.32, 0.26, 'sine', 0.14);
+        break;
+      case 'boss_telegraph':
+        tone(520, now, 0.09, 'square', 0.09, 680);
+        tone(520, now + 0.13, 0.11, 'square', 0.1, 740);
         break;
       case 'move_tick':
         tone(220, now, 0.03, 'triangle', 0.05, 160);

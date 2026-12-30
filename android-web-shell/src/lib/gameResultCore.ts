@@ -237,7 +237,7 @@ export function normalizeServerVerifiedResult(
   opts: {
     expectedGameSlug: MinigameSlug;
     localActorId: string | null;
-    localActorTeam?: 1 | 2 | null;
+    localActorTeam?: number | null;
     dedupeKey: string;
   },
 ): GameResultEnvelope | null {

@@ -4,12 +4,17 @@ import {
   GUNNY_AVATAR_OPTIONS,
   GUNNY_BOSS_OPTIONS,
   GUNNY_MAP_OPTIONS,
+  GUNNY_PVE_MODE_OPTIONS,
+  GUNNY_PVP_FORMAT_OPTIONS,
   GUNNY_WEAPON_OPTIONS,
   type GunnyAvatarId,
   type GunnyBossId,
   type GunnyBotDifficulty,
   type GunnyGameMode,
   type GunnyMapId,
+  type GunnyPveMode,
+  type GunnyPvpFormat,
+  type GunnyPvpFormatOption,
   type GunnyWeaponId,
 } from '../../api/gunnyMinigame';
 import { NavIcon } from '../../components/NavIcons';
@@ -31,6 +36,15 @@ export interface GunnyHubCardProps {
   onSelectBoss: (id: GunnyBossId) => void;
   teamSize: 1 | 2;
   onSelectTeamSize: (size: 1 | 2) => void;
+  pvpFormat?: GunnyPvpFormat;
+  pvpMaxPlayers?: 2 | 3 | 4;
+  onSelectPvpPreset?: (preset: GunnyPvpFormatOption['id']) => void;
+  pveSquadSize?: 1 | 2 | 3 | 4;
+  onSelectPveSquadSize?: (size: 1 | 2 | 3 | 4) => void;
+  pveMode?: GunnyPveMode;
+  onSelectPveMode?: (pveMode: GunnyPveMode) => void;
+  bossRushCount?: 3 | 5;
+  onSelectBossRushCount?: (count: 3 | 5) => void;
   botDifficulty: GunnyBotDifficulty;
   onSelectDifficulty: (diff: GunnyBotDifficulty) => void;
   launching: boolean;
@@ -70,6 +84,15 @@ export const GunnyHubCard = memo(function GunnyHubCard({
   onSelectBoss,
   teamSize,
   onSelectTeamSize,
+  pvpFormat = 'teams',
+  pvpMaxPlayers = teamSize === 2 ? 4 : 2,
+  onSelectPvpPreset,
+  pveSquadSize = 2,
+  onSelectPveSquadSize,
+  pveMode = 'campaign',
+  onSelectPveMode,
+  bossRushCount = 3,
+  onSelectBossRushCount,
   botDifficulty,
   onSelectDifficulty,
   launching,
@@ -86,6 +109,16 @@ export const GunnyHubCard = memo(function GunnyHubCard({
     GUNNY_WEAPON_OPTIONS.find((w) => w.id === weaponId) ?? GUNNY_WEAPON_OPTIONS[0];
   const selectedBoss =
     GUNNY_BOSS_OPTIONS.find((b) => b.id === bossId) ?? GUNNY_BOSS_OPTIONS[0];
+  const selectedPveMode =
+    GUNNY_PVE_MODE_OPTIONS.find((m) => m.id === pveMode) ?? GUNNY_PVE_MODE_OPTIONS[0];
+  const activePvpPresetId: GunnyPvpFormatOption['id'] =
+    pvpFormat === 'ffa'
+      ? pvpMaxPlayers === 3
+        ? '3ffa'
+        : '4ffa'
+      : pvpMaxPlayers === 4
+        ? '2v2'
+        : '1v1';
 
   const markImgFailed = (key: string) => {
     setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -157,31 +190,31 @@ export const GunnyHubCard = memo(function GunnyHubCard({
           </view>
         </view>
 
-        {/* Format & AI Difficulty */}
-        <view className="minigame-config-row-grid">
-          <view className="minigame-config-block">
-            <text className="minigame-config-label">{t('minigame.gunny.teamSizeLabel')}</text>
+        {/* Format / Squad Size & AI Difficulty */}
+        <view className="minigame-config-block">
+          <text className="minigame-config-label">
+            {mode === 'boss_raid'
+              ? t('minigame.gunny.pveSquadLabel')
+              : t('minigame.gunny.pvpFormatLabel')}
+          </text>
+          {mode === 'boss_raid' ? (
             <view className="minigame-seg-row">
-              {([1, 2] as const).map((sz) => {
-                const active = teamSize === sz;
-                const label =
-                  mode === 'boss_raid'
-                    ? sz === 1
-                      ? t('minigame.gunny.allySolo')
-                      : t('minigame.gunny.allyCoop')
-                    : sz === 1
-                      ? t('minigame.gunny.team1v1')
-                      : t('minigame.gunny.team2v2');
+              {([1, 2, 3, 4] as const).map((sz) => {
+                const active = pveSquadSize === sz;
+                const label = t('minigame.gunny.pveSquadVal', { count: sz });
                 return (
                   <view
-                    key={`ts-${sz}`}
+                    key={`pve-sq-${sz}`}
                     className={
                       active ? 'minigame-seg-btn gunny-seg-btn--active' : 'minigame-seg-btn'
                     }
                     accessibility-element={true}
                     accessibility-label={label}
                     accessibility-traits={active ? 'selected' : 'button'}
-                    bindtap={() => onSelectTeamSize(sz)}
+                    bindtap={() => {
+                      if (onSelectPveSquadSize) onSelectPveSquadSize(sz);
+                      else onSelectTeamSize(sz >= 2 ? 2 : 1);
+                    }}
                   >
                     <text
                       className={
@@ -195,31 +228,137 @@ export const GunnyHubCard = memo(function GunnyHubCard({
                 );
               })}
             </view>
-          </view>
+          ) : (
+            <view className="minigame-seg-row">
+              {GUNNY_PVP_FORMAT_OPTIONS.map((opt) => {
+                const active = activePvpPresetId === opt.id;
+                return (
+                  <view
+                    key={`pvp-${opt.id}`}
+                    className={
+                      active ? 'minigame-seg-btn gunny-seg-btn--active' : 'minigame-seg-btn'
+                    }
+                    accessibility-element={true}
+                    accessibility-label={opt.labelVi}
+                    accessibility-traits={active ? 'selected' : 'button'}
+                    bindtap={() => {
+                      if (onSelectPvpPreset) onSelectPvpPreset(opt.id);
+                      else onSelectTeamSize(opt.teamSize);
+                    }}
+                  >
+                    <text
+                      className={
+                        active ? 'minigame-seg-text gunny-seg-text--active' : 'minigame-seg-text'
+                      }
+                      text-maxline="1"
+                    >
+                      {opt.labelVi}
+                    </text>
+                  </view>
+                );
+              })}
+            </view>
+          )}
+        </view>
 
-          {mode !== 'online_pvp' && (
-            <view className="minigame-config-block">
-              <text className="minigame-config-label">{t('minigame.difficultyLabel')}</text>
-              <view className="minigame-seg-row">
-                {DIFFICULTIES.map((diff) => {
-                  const active = botDifficulty === diff.id;
-                  const label = t(diff.labelKey);
+        {mode !== 'online_pvp' && (
+          <view className="minigame-config-block">
+            <text className="minigame-config-label">{t('minigame.difficultyLabel')}</text>
+            <view className="minigame-seg-row">
+              {DIFFICULTIES.map((diff) => {
+                const active = botDifficulty === diff.id;
+                const label = t(diff.labelKey);
+                return (
+                  <view
+                    key={diff.id}
+                    className={
+                      active ? 'minigame-seg-btn gunny-seg-btn--active' : 'minigame-seg-btn'
+                    }
+                    accessibility-element={true}
+                    accessibility-label={label}
+                    accessibility-traits={active ? 'selected' : 'button'}
+                    bindtap={() => onSelectDifficulty(diff.id)}
+                  >
+                    <text
+                      className={
+                        active
+                          ? 'minigame-seg-text gunny-seg-text--active'
+                          : 'minigame-seg-text'
+                      }
+                    >
+                      {label}
+                    </text>
+                  </view>
+                );
+              })}
+            </view>
+          </view>
+        )}
+
+        {/* PvE Boss Mode Picker (5 Modes + Boss Rush 3/5 Wave Selector) */}
+        {mode === 'boss_raid' && (
+          <view className="minigame-config-block">
+            <text className="minigame-config-label">{t('minigame.gunny.pveModeLabel')}</text>
+            <scroll-view className="gunny-pvemode-scroll" scroll-orientation="horizontal">
+              <view className="gunny-pvemode-strip">
+                {GUNNY_PVE_MODE_OPTIONS.map((opt) => {
+                  const active = pveMode === opt.id;
                   return (
                     <view
-                      key={diff.id}
+                      key={opt.id}
+                      className={
+                        active
+                          ? 'gunny-pvemode-chip gunny-pvemode-chip--active'
+                          : 'gunny-pvemode-chip'
+                      }
+                      accessibility-element={true}
+                      accessibility-label={opt.nameVi}
+                      accessibility-traits={active ? 'selected' : 'button'}
+                      bindtap={() => onSelectPveMode?.(opt.id)}
+                    >
+                      <text
+                        className={
+                          active
+                            ? 'gunny-pvemode-name gunny-pvemode-name--active'
+                            : 'gunny-pvemode-name'
+                        }
+                        text-maxline="1"
+                      >
+                        {opt.nameVi}
+                      </text>
+                      <text className="gunny-pvemode-badge" text-maxline="1">
+                        {opt.badgeVi}
+                      </text>
+                    </view>
+                  );
+                })}
+              </view>
+            </scroll-view>
+            <view className="gunny-pvemode-desc-box">
+              <text className="gunny-pvemode-desc-text">{selectedPveMode.descVi}</text>
+            </view>
+            {pveMode === 'boss_rush' && (
+              <view className="minigame-seg-row gunny-rush-row">
+                {([3, 5] as const).map((cnt) => {
+                  const active = bossRushCount === cnt;
+                  const label =
+                    cnt === 3
+                      ? t('minigame.gunny.bossRush3')
+                      : t('minigame.gunny.bossRush5');
+                  return (
+                    <view
+                      key={`rush-${cnt}`}
                       className={
                         active ? 'minigame-seg-btn gunny-seg-btn--active' : 'minigame-seg-btn'
                       }
                       accessibility-element={true}
                       accessibility-label={label}
                       accessibility-traits={active ? 'selected' : 'button'}
-                      bindtap={() => onSelectDifficulty(diff.id)}
+                      bindtap={() => onSelectBossRushCount?.(cnt)}
                     >
                       <text
                         className={
-                          active
-                            ? 'minigame-seg-text gunny-seg-text--active'
-                            : 'minigame-seg-text'
+                          active ? 'minigame-seg-text gunny-seg-text--active' : 'minigame-seg-text'
                         }
                       >
                         {label}
@@ -228,11 +367,11 @@ export const GunnyHubCard = memo(function GunnyHubCard({
                   );
                 })}
               </view>
-            </view>
-          )}
-        </view>
+            )}
+          </view>
+        )}
 
-        {/* Boss Raid Picker */}
+        {/* Boss Raid Stage Picker (5 Stages) */}
         {mode === 'boss_raid' && (
           <view className="minigame-config-block">
             <text className="minigame-config-label">{t('minigame.gunny.bossLabel')}</text>
@@ -276,10 +415,17 @@ export const GunnyHubCard = memo(function GunnyHubCard({
                         <text className="gunny-boss-name" text-maxline="1">
                           {bName}
                         </text>
-                        <view className="gunny-boss-hp-pill">
-                          <text className="gunny-boss-hp-text">
-                            {t('minigame.gunny.bossHp', { hp: boss.maxHp })}
-                          </text>
+                        <view className="gunny-boss-badges-row">
+                          <view className="gunny-boss-phase-pill">
+                            <text className="gunny-boss-phase-text">
+                              {t('minigame.gunny.bossPhasesBadge', { phases: boss.maxPhases })}
+                            </text>
+                          </view>
+                          <view className="gunny-boss-hp-pill">
+                            <text className="gunny-boss-hp-text">
+                              {t('minigame.gunny.bossHp', { hp: boss.maxHp })}
+                            </text>
+                          </view>
                         </view>
                       </view>
                       <text className="gunny-boss-sub" text-maxline="1">

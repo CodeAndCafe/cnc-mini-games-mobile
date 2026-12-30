@@ -415,6 +415,15 @@ export function MiniGameScreen() {
                 onSelectBoss={gunny.setBossId}
                 teamSize={gunny.teamSize}
                 onSelectTeamSize={gunny.setTeamSize}
+                pvpFormat={gunny.pvpFormat}
+                pvpMaxPlayers={gunny.pvpMaxPlayers}
+                onSelectPvpPreset={gunny.selectPvpPreset}
+                pveSquadSize={gunny.pveSquadSize}
+                onSelectPveSquadSize={gunny.setPveSquadSize}
+                pveMode={gunny.pveMode}
+                onSelectPveMode={gunny.setPveMode}
+                bossRushCount={gunny.bossRushCount}
+                onSelectBossRushCount={gunny.setBossRushCount}
                 botDifficulty={gunny.botDifficulty}
                 onSelectDifficulty={gunny.setBotDifficulty}
                 launching={gunny.launching}
@@ -675,6 +684,11 @@ export function MiniGameScreen() {
         weaponId={gunny.weaponId}
         avatarId={gunny.avatarId}
         teamSize={gunny.teamSize}
+        pvpFormat={gunny.pvpFormat}
+        pvpMaxPlayers={gunny.pvpMaxPlayers}
+        pveSquadSize={gunny.pveSquadSize}
+        pveMode={gunny.pveMode}
+        bossRushCount={gunny.bossRushCount}
         botDifficulty={gunny.botDifficulty}
         onLaunchOnlineRoom={(room) => {
           void gunny.handleLaunchOnlineRoom(room);
