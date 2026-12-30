@@ -60,6 +60,7 @@ import type {
 } from './kittensTypes';
 import './kittens.css';
 import './kittensCardsModals.css';
+import './kittensResponsive.css';
 
 export interface KittensGameOverlayProps {
   config: KittensOverlayConfig;

@@ -9,6 +9,7 @@ import {
   LUDO_MODE_OPTIONS,
   LUDO_THEME_OPTIONS,
   MINIGAME_LUDO_LOCAL_STATS_KEY,
+  normalizeLudoSeatColor,
   readLocalLudoStats,
   recordLocalLudoResult,
   setApiBaseUrl,
@@ -325,9 +326,15 @@ describe('Ludo (Co Ca Ngua HD) Mobile Hub, 6-Game 3x2 Switcher & Bridge Launch',
     expect(startPayload).toEqual({ fillWithBots: true });
   });
 
-  it('verifies Ludo catalogs, .ludo-overlay snowfall suppression, LudoHub.scss, and line limits', () => {
+  it('verifies Ludo catalogs, canonical CCW seat fallback, .ludo-overlay snowfall suppression, LudoHub.scss, and line limits', () => {
     expect(LUDO_MODE_OPTIONS).toHaveLength(2);
     expect(LUDO_THEME_OPTIONS).toHaveLength(4);
+    expect([0, 1, 2, 3].map((i) => normalizeLudoSeatColor('', i))).toEqual([
+      'red',
+      'blue',
+      'yellow',
+      'green',
+    ]);
 
     const root = document.createElement('div');
     const ov = document.createElement('div');

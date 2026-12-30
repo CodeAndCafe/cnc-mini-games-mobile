@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   resolveVerifiedBadgeMeta,
   type GameResultEnvelope,
@@ -178,8 +178,20 @@ export const TradeModal = memo(function TradeModal({
   const [offerGoojf, setOfferGoojf] = useState<number>(0);
   const [requestGoojf, setRequestGoojf] = useState<number>(0);
 
-  // Incoming trade takes precedence
-  if (state.phase === 'trade_pending' && state.activeTrade) {
+  // Reset draft trade inputs cleanly whenever the modal closes
+  useEffect(() => {
+    if (!open) {
+      setOfferCash(0);
+      setRequestCash(0);
+      setOfferTiles([]);
+      setRequestTiles([]);
+      setOfferGoojf(0);
+      setRequestGoojf(0);
+    }
+  }, [open]);
+
+  // Incoming trade view (dismissible via backdrop / X so players can inspect the board first!)
+  if (state.phase === 'trade_pending' && state.activeTrade?.status === 'pending') {
     const tr = state.activeTrade;
     const fromP = getPlayerById(state, tr.fromPlayerId);
     const toP = getPlayerById(state, tr.toPlayerId);
@@ -188,10 +200,13 @@ export const TradeModal = memo(function TradeModal({
     if (!isRecipient && !isSender) return null;
 
     return (
-      <div className="mp-modal-backdrop">
-        <div className="mp-modal-card">
+      <div className="mp-modal-backdrop" onClick={onClose}>
+        <div className="mp-modal-card" onClick={(e) => e.stopPropagation()}>
           <div className="mp-modal-header">
             <h3 className="mp-modal-title">Đề nghị giao dịch</h3>
+            <button type="button" className="mp-modal-close" onClick={onClose} aria-label="Close">
+              ×
+            </button>
           </div>
           <div className="mp-modal-body">
             <div className="mp-deed-meta-row">
@@ -221,14 +236,20 @@ export const TradeModal = memo(function TradeModal({
                 <button
                   type="button"
                   className="mp-btn mp-btn--primary"
-                  onClick={() => onAction({ type: 'accept_trade', tradeId: tr.id })}
+                  onClick={() => {
+                    onAction({ type: 'accept_trade', tradeId: tr.id });
+                    onClose();
+                  }}
                 >
                   Đồng ý
                 </button>
                 <button
                   type="button"
                   className="mp-btn mp-btn--danger"
-                  onClick={() => onAction({ type: 'reject_trade', tradeId: tr.id })}
+                  onClick={() => {
+                    onAction({ type: 'reject_trade', tradeId: tr.id });
+                    onClose();
+                  }}
                 >
                   Từ chối
                 </button>
@@ -237,7 +258,10 @@ export const TradeModal = memo(function TradeModal({
               <button
                 type="button"
                 className="mp-btn mp-btn--secondary"
-                onClick={() => onAction({ type: 'cancel_trade', tradeId: tr.id })}
+                onClick={() => {
+                  onAction({ type: 'cancel_trade', tradeId: tr.id });
+                  onClose();
+                }}
               >
                 Hủy đề nghị
               </button>

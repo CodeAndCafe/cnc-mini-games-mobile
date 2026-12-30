@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Deterministic Android adaptive launcher icon generator for Code & Cafe.
+"""Deterministic Android adaptive launcher icon generator for Code & Cafe Mini-Games.
 
-Reads the canonical Code & Cafe brand artwork from cnc-blog-frontend/public/brand/
-and generates all Android adaptive icon assets inside android/app/src/main/res/:
+Reads the canonical Code & Cafe Mini-Games brand artwork from
+cnc-mini-games-web/public/brand/ and generates all Android adaptive icon assets
+inside android/app/src/main/res/:
   - values/ic_launcher_background.xml (#090D1F)
   - drawable/ic_launcher_monochrome.xml (Android 13+ themed icon VectorDrawable)
   - mipmap-anydpi-v26/ic_launcher.xml & ic_launcher_round.xml
@@ -196,7 +197,7 @@ def write_text(path: pathlib.Path, content: str) -> None:
 def main() -> int:
     script_dir = pathlib.Path(__file__).resolve().parent
     mobile_root = script_dir.parent
-    brand_dir = mobile_root.parent / "cnc-blog-frontend" / "public" / "brand"
+    brand_dir = mobile_root.parent / "cnc-mini-games-web" / "public" / "brand"
     logo_dark_png = brand_dir / "logo-mark-dark-1024.png"
     logo_png = logo_dark_png if logo_dark_png.is_file() else (brand_dir / "logo-mark-1024.png")
     logo_mono_svg = brand_dir / "logo-monochrome.svg"
@@ -246,7 +247,7 @@ def main() -> int:
         save_deterministic_png(render_legacy_round(logo, legacy_px), mip_dir / "ic_launcher_round.png")
         generated_count += 3
 
-    print(f"Generated {generated_count} Code & Cafe Android icon resources in {res_dir}")
+    print(f"Generated {generated_count} Code & Cafe Mini-Games Android icon resources in {res_dir}")
     return 0
 
 

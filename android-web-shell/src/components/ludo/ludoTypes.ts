@@ -8,6 +8,7 @@ import {
 
 export type LudoGameMode = 'classic_vn' | 'turbo_arcade';
 export type LudoBoardTheme = 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
+export type LudoCameraMode = '3d' | '2.5d' | '2d';
 export type LudoSeatColor = 'red' | 'yellow' | 'green' | 'blue';
 export type LudoAiDifficulty = 'easy' | 'medium' | 'hard';
 export type LudoPlayerCount = 2 | 3 | 4;
@@ -74,6 +75,13 @@ export interface LudoPlayerState {
   connected: boolean;
 }
 
+export interface LudoCaptureTarget {
+  trackPos: number;
+  seatColor: LudoSeatColor;
+  horseIndex: number;
+  playerId?: string;
+}
+
 export interface LudoLegalMove {
   id: string;
   actionType: LudoMoveActionType;
@@ -85,6 +93,7 @@ export interface LudoLegalMove {
   willCapture: boolean;
   capturedPlayerId?: string | null;
   capturedHorseIndex?: number;
+  captureTargets?: LudoCaptureTarget[];
   willCrown: boolean;
   targetTrack: number | null;
   targetHomeRank: number | null;
@@ -163,6 +172,7 @@ export interface LudoGameState {
 export interface LudoOverlayConfig {
   mode: LudoGameMode;
   boardTheme: LudoBoardTheme;
+  cameraMode?: LudoCameraMode;
   maxPlayers: LudoPlayerCount;
   aiDifficulty: LudoAiDifficulty;
   isSoloAi: boolean;
@@ -234,13 +244,20 @@ export const LUDO_HOME_ENTRY_STEPS = 55;
 export const LUDO_HOME_MAX_RANK = 6;
 export const LUDO_HORSES_PER_PLAYER = 4;
 
-export const LUDO_SEAT_ORDER: readonly LudoSeatColor[] = ['red', 'yellow', 'green', 'blue'];
+export const LUDO_SEAT_ORDER: readonly LudoSeatColor[] = ['red', 'blue', 'yellow', 'green'];
 
 export const LUDO_SEAT_START: Record<LudoSeatColor, number> = {
   red: 0,
-  yellow: 14,
-  green: 28,
-  blue: 42,
+  blue: 14,
+  yellow: 28,
+  green: 42,
+};
+
+export const LUDO_HOME_ENTRY: Record<LudoSeatColor, number> = {
+  red: 55,
+  blue: 13,
+  yellow: 27,
+  green: 41,
 };
 
 export const LUDO_SAFE_STARS: readonly number[] = [6, 20, 34, 48];
@@ -253,6 +270,7 @@ export const LUDO_LUCKY_TILE_SET = new Set<number>(LUDO_LUCKY_TILES);
 
 export const LUDO_MUTED_STORAGE_KEY = 'cnc_minigame_ludo_muted';
 export const LUDO_SPEED_STORAGE_KEY = 'cnc_minigame_ludo_speed';
+export const LUDO_CAMERA_MODE_STORAGE_KEY = 'cnc_ludo_camera_mode';
 
 export const LUDO_EMOTE_LIST: ReadonlyArray<{ id: LudoEmoteId; icon: string; labelVi: string }> = [
   { id: 'nice', icon: '👏', labelVi: 'Hay quá!' },
@@ -264,9 +282,36 @@ export const LUDO_EMOTE_LIST: ReadonlyArray<{ id: LudoEmoteId; icon: string; lab
 ];
 
 export function getSeatColorsForCount(count: LudoPlayerCount): LudoSeatColor[] {
-  if (count === 2) return ['red', 'green'];
-  if (count === 3) return ['red', 'yellow', 'green'];
-  return ['red', 'yellow', 'green', 'blue'];
+  if (count === 2) return ['red', 'yellow'];
+  if (count === 3) return ['red', 'blue', 'yellow'];
+  return ['red', 'blue', 'yellow', 'green'];
+}
+
+export function isValidLudoCameraMode(v: unknown): v is LudoCameraMode {
+  return v === '3d' || v === '2.5d' || v === '2d';
+}
+
+export function readPersistedLudoCameraMode(): LudoCameraMode {
+  try {
+    const raw =
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem(LUDO_CAMERA_MODE_STORAGE_KEY)
+        : null;
+    if (isValidLudoCameraMode(raw)) return raw;
+  } catch {
+    // Ignore storage access restrictions
+  }
+  return '3d';
+}
+
+export function writePersistedLudoCameraMode(mode: LudoCameraMode): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LUDO_CAMERA_MODE_STORAGE_KEY, mode);
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
 }
 
 export function isValidLudoMode(v: unknown): v is LudoGameMode {
@@ -299,6 +344,9 @@ export function parseLudoOverlayConfig(
   const boardTheme: LudoBoardTheme = isValidLudoTheme(rec.boardTheme)
     ? rec.boardTheme
     : 'royal_wood';
+  const cameraMode: LudoCameraMode | undefined = isValidLudoCameraMode(rec.cameraMode)
+    ? rec.cameraMode
+    : undefined;
   const rawMax = typeof rec.maxPlayers === 'number' ? Math.round(rec.maxPlayers) : 4;
   const maxPlayers: LudoPlayerCount = rawMax <= 2 ? 2 : rawMax === 3 ? 3 : 4;
   const aiDifficulty: LudoAiDifficulty = isValidLudoDifficulty(rec.aiDifficulty)
@@ -330,6 +378,7 @@ export function parseLudoOverlayConfig(
   return {
     mode,
     boardTheme,
+    ...(cameraMode ? { cameraMode } : {}),
     maxPlayers,
     aiDifficulty,
     isSoloAi: typeof rec.isSoloAi === 'boolean' ? rec.isSoloAi : !roomId,

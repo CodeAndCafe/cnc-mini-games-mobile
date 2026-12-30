@@ -28,6 +28,7 @@ import {
 import type { GunnySfxKind } from './gunnySoundFx';
 import { GunnyTerrain } from './gunnyTerrain';
 import { getCachedGunnyImage as getCachedImage, paintTerrainToOffscreen } from './gunnyTerrainPainter';
+import { GUNNY_TERRAIN_THEMES } from './gunnyTerrainTextures';
 import {
   GUNNY_WORLD,
   getGunnyTeamColor,
@@ -710,13 +711,22 @@ export function GunnyCanvas({
         ctx.fillRect(0, 0, cw, ch);
 
         const bgImg = getCachedImage(mapSpec.backdropFile);
-        if (bgImg) {
+        if (bgImg && bgImg.width > 0 && bgImg.height > 0) {
           const parallaxX = ((cam.x - 800) / 800) * -28;
           const scale = Math.max((cw + 70) / bgImg.width, (ch + 30) / bgImg.height);
           const drawW = bgImg.width * scale;
           const drawH = bgImg.height * scale;
+          ctx.imageSmoothingEnabled = true;
           ctx.drawImage(bgImg, (cw - drawW) / 2 + parallaxX, (ch - drawH) / 2, drawW, drawH);
         }
+
+        // Subtle atmospheric depth haze behind terrain so foreground islands pop cleanly
+        const terrainTheme = GUNNY_TERRAIN_THEMES[st.mapId] ?? GUNNY_TERRAIN_THEMES.bridge;
+        const hazeGrad = ctx.createLinearGradient(0, ch * 0.25, 0, ch);
+        hazeGrad.addColorStop(0, terrainTheme.atmosphereMistTop);
+        hazeGrad.addColorStop(1, terrainTheme.atmosphereMistBottom);
+        ctx.fillStyle = hazeGrad;
+        ctx.fillRect(0, 0, cw, ch);
 
         // 2. World Transform
         ctx.save();
@@ -725,19 +735,20 @@ export function GunnyCanvas({
         ctx.translate(-cam.x, -cam.y);
 
         // Seamless Abyss Depth Fog extending smoothly far past bottom of tall portrait viewports
-        const abyssFadeStart = GUNNY_WORLD.ABYSS_Y - 70;
+        const abyssFadeStart = GUNNY_WORLD.ABYSS_Y - 120;
         const abyssSolidY = GUNNY_WORLD.ABYSS_Y + 35;
         const abyssGrad = ctx.createLinearGradient(0, abyssFadeStart, 0, abyssSolidY);
         abyssGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        abyssGrad.addColorStop(0.55, terrainTheme.atmosphereMistBottom);
         abyssGrad.addColorStop(1, mapSpec.abyssHex);
         ctx.fillStyle = abyssGrad;
         ctx.fillRect(-400, abyssFadeStart, GUNNY_WORLD.WIDTH + 800, abyssSolidY - abyssFadeStart + 2);
         ctx.fillStyle = mapSpec.abyssHex;
         ctx.fillRect(-400, abyssSolidY, GUNNY_WORLD.WIDTH + 800, 1600);
 
-        // 3. Cached Destructible Terrain + Bedrock
+        // 3. Cached High-Res (1600x900) Hand-Painted Destructible Terrain + Fortress Bedrock
         if (terrainRef.current?.canvas) {
-          ctx.imageSmoothingEnabled = false;
+          ctx.imageSmoothingEnabled = true;
           ctx.drawImage(
             terrainRef.current.canvas,
             0,
@@ -745,7 +756,6 @@ export function GunnyCanvas({
             GUNNY_WORLD.WIDTH,
             GUNNY_WORLD.HEIGHT,
           );
-          ctx.imageSmoothingEnabled = true;
         }
 
         // 4. Crystal Ice Walls & Telegraphed Boss Hazard Zones

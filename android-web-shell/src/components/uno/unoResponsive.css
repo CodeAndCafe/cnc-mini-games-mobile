@@ -1,0 +1,240 @@
+/* UNO Dai Chien - Centered Split Card Table for Landscape, Tablet & Desktop */
+
+/* Standard & Large Portrait Phones (>= 390px): Crisp Legible Cards */
+@media (min-width: 390px) and (orientation: portrait) {
+  .uno-card--md {
+    width: 76px;
+    height: 112px;
+  }
+
+  .uno-hand-card {
+    margin-left: -20px;
+  }
+
+  .uno-hand-fan--dense .uno-hand-card {
+    margin-left: -26px;
+  }
+}
+
+/* Landscape Mobile Phones (640x360, 844x390, 915x412): Split Upper Table + Spacious Hand */
+@media (orientation: landscape) and (max-height: 560px) {
+  .uno-stage {
+    display: grid;
+    grid-template-columns: minmax(154px, 24vw) minmax(0, 1fr) minmax(150px, 23vw);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+
+  .uno-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 3px 8px 2px;
+  }
+
+  .uno-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .uno-opponents-layer {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 4px;
+    padding: 2px 0 2px 6px;
+  }
+
+  .uno-seat,
+  .uno-seat--top {
+    max-width: none;
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 4px 7px;
+    border-radius: 12px;
+  }
+
+  .uno-seat-avatar-wrap,
+  .uno-seat-avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .uno-seat-name {
+    font-size: 11px;
+  }
+
+  .uno-center-arena {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    justify-content: safe center;
+    padding: 0;
+  }
+
+  .uno-direction-ring {
+    width: 220px;
+    height: 128px;
+  }
+
+  .uno-draw-pile-btn {
+    width: 76px;
+    height: 110px;
+  }
+
+  .uno-discard-zone,
+  .uno-card--lg {
+    width: 80px;
+    height: 116px;
+  }
+
+  .uno-player-dock {
+    display: contents;
+  }
+
+  .uno-dock-strip {
+    grid-column: 3;
+    grid-row: 2;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 6px;
+    padding: 2px 8px 2px 0;
+    z-index: 10;
+  }
+
+  .uno-me-pill {
+    flex: 0 0 auto;
+  }
+
+  .uno-dock-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .uno-chip-btn,
+  .uno-panic-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .uno-hand-scroller {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding: 18px 14px 5px;
+    z-index: 10;
+  }
+
+  .uno-card--md {
+    width: 74px;
+    height: 108px;
+  }
+
+  .uno-hand-card {
+    margin-left: -14px;
+  }
+
+  .uno-hand-card.uno-card--playable {
+    transform: translateY(calc(var(--uno-fan-y, 0px) - 10px)) rotate(var(--uno-fan-rot, 0deg));
+  }
+
+  .uno-hand-card.uno-card--selected {
+    transform: translateY(calc(var(--uno-fan-y, 0px) - 14px)) scale(1.05) rotate(0deg);
+  }
+
+  .uno-hand-fan--dense .uno-hand-card {
+    margin-left: -20px;
+  }
+}
+
+/* Ultra-Short Landscape Phones (e.g. 640x360, 844x390): Keep Center Piles Uncrowded */
+@media (orientation: landscape) and (max-height: 400px) {
+  .uno-hand-scroller {
+    padding-top: 16px;
+    padding-bottom: 4px;
+  }
+
+  .uno-card--md {
+    width: 68px;
+    height: 98px;
+  }
+
+  .uno-draw-pile-btn {
+    width: 70px;
+    height: 100px;
+  }
+
+  .uno-discard-zone,
+  .uno-card--lg {
+    width: 72px;
+    height: 104px;
+  }
+}
+
+/* Tablets & Desktop WebView (>= 768px): Spacious High-Clarity Card Table */
+@media (min-width: 768px) and (min-height: 561px) {
+  .uno-topbar {
+    padding: 8px 16px 4px;
+  }
+
+  .uno-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .uno-opponents-layer {
+    gap: 12px;
+    padding: 6px 18px 0;
+  }
+
+  .uno-seat,
+  .uno-seat--top {
+    max-width: 224px;
+    padding: 8px 12px;
+  }
+
+  .uno-direction-ring {
+    width: 310px;
+    height: 184px;
+  }
+
+  .uno-draw-pile-btn {
+    width: 98px;
+    height: 144px;
+  }
+
+  .uno-discard-zone,
+  .uno-card--lg {
+    width: 104px;
+    height: 152px;
+  }
+
+  .uno-card--md {
+    width: 90px;
+    height: 132px;
+  }
+
+  .uno-hand-scroller {
+    padding: 20px 24px 12px;
+  }
+
+  .uno-hand-card {
+    margin-left: -16px;
+  }
+
+  .uno-hand-fan--dense .uno-hand-card {
+    margin-left: -22px;
+  }
+}

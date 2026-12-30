@@ -7,7 +7,9 @@
   width: 100%;
   height: 100%;
   padding-top: var(--mp-safe-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   padding-bottom: var(--mp-safe-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
   background: var(--mp-canvas-bg, #0b1411);
   color: var(--mp-ink, #f5f5f7);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
@@ -265,21 +267,38 @@
   text-overflow: ellipsis;
 }
 
-.mp-board-stage {
-  position: relative;
+.mp-overlay-body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.mp-hud-column {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.mp-board-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 4px;
+  padding: 2px 8px 4px;
   overflow: hidden;
 }
 
 .mp-board-toolbar {
-  width: min(100%, 520px);
+  width: 100%;
+  max-width: 680px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -306,32 +325,32 @@
   flex-shrink: 0;
 }
 
+.mp-board-square-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  overflow: hidden;
+}
+
 .mp-board-viewport {
   position: relative;
-  width: min(100%, 520px);
-  max-height: calc(100% - 52px);
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 1 / 1;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: center;
   touch-action: none;
   overflow: hidden;
   border-radius: 16px;
-}
-
-.mp-board-viewport--loading {
-  background: radial-gradient(circle at 50% 42%, rgba(28, 62, 46, 0.45), rgba(8, 16, 13, 0.92));
-  border: 1px solid rgba(223, 168, 68, 0.35);
-}
-
-.mp-3d-loading-pill {
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(15, 28, 22, 0.88);
-  border: 1px solid rgba(223, 168, 68, 0.5);
-  color: #f8e4b0;
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .mp-board-frame {
@@ -469,9 +488,9 @@
 }
 
 .mp-tile-name {
-  font-size: clamp(5.5px, 1.55vw, 8px);
-  font-weight: 700;
-  line-height: 1.04;
+  font-size: clamp(6.5px, 2.05cqi, 11.5px);
+  font-weight: 800;
+  line-height: 1.06;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -479,10 +498,10 @@
 }
 
 .mp-tile-price {
-  font-size: clamp(5px, 1.38vw, 7.2px);
+  font-size: clamp(5.8px, 1.75cqi, 9.8px);
   font-weight: 800;
   color: var(--mp-gold);
-  line-height: 1;
+  line-height: 1.02;
 }
 
 .mp-tile-price--tax {
@@ -527,7 +546,7 @@
 .mp-jail-cell-txt {
   position: relative;
   z-index: 1;
-  font-size: clamp(5.5px, 1.45vw, 7.5px);
+  font-size: clamp(5.5px, 1.8cqi, 10px);
   font-weight: 900;
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
@@ -537,7 +556,7 @@
   position: absolute;
   bottom: 4px;
   left: 5px;
-  font-size: clamp(5px, 1.25vw, 6.6px);
+  font-size: clamp(5px, 1.45cqi, 8.5px);
   font-weight: 800;
   color: var(--mp-tile-ink);
   opacity: 0.9;
@@ -674,8 +693,8 @@
 }
 
 .mp-deck-card {
-  width: 44px;
-  height: 58px;
+  width: clamp(32px, 10.5cqi, 58px);
+  height: clamp(42px, 13.8cqi, 76px);
   border-radius: 7px;
   overflow: hidden;
   border: 1px solid rgba(248, 228, 176, 0.55);
@@ -683,7 +702,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
+  font-size: clamp(7px, 2cqi, 10px);
   font-weight: 800;
   color: #f8e4b0;
   background: #233b2f;
@@ -723,7 +742,7 @@
 }
 
 .mp-crest-title {
-  font-size: clamp(11px, 3.3vw, 16px);
+  font-size: clamp(10px, 3.6cqi, 20px);
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 0.3px;
@@ -753,13 +772,13 @@
 }
 
 .mp-dice-canvas {
-  width: 120px;
-  height: 60px;
+  width: clamp(86px, 28cqi, 144px);
+  height: clamp(43px, 14cqi, 72px);
   display: block;
 }
 
 .mp-dice-sum-pill {
-  font-size: 10px;
+  font-size: clamp(8.5px, 2.5cqi, 12px);
   font-weight: 800;
   color: #f8e4b0;
 }
@@ -772,8 +791,8 @@
 }
 
 .mp-monument-thumb {
-  width: 30px;
-  height: 30px;
+  width: clamp(20px, 6.8cqi, 36px);
+  height: clamp(20px, 6.8cqi, 36px);
   border-radius: 8px;
   object-fit: cover;
   border: 1px solid rgba(248, 228, 176, 0.42);
@@ -791,8 +810,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 26px;
-  height: 26px;
+  width: clamp(20px, 6.2cqi, 32px);
+  height: clamp(20px, 6.2cqi, 32px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -800,8 +819,8 @@
 }
 
 .mp-token-pin--turn {
-  width: 30px;
-  height: 30px;
+  width: clamp(24px, 7.2cqi, 36px);
+  height: clamp(24px, 7.2cqi, 36px);
   z-index: 8;
 }
 
@@ -823,7 +842,7 @@
 }
 
 .mp-token-pin--upright .mp-token-pedestal {
-  transform: rotateX(-18deg);
+  transform: rotateX(-12deg);
   transform-origin: center bottom;
 }
 
@@ -954,14 +973,4 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mp-token-turn-ring,
-  .mp-bldg-pop,
-  .mp-cash-delta,
-  .mp-board-frame {
-    animation: none;
-    transition: none;
-  }
 }

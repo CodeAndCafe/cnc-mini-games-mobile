@@ -787,6 +787,7 @@ export function applyMonopolyAction(
     if (state.phase !== 'jail_decision' || !actor.inJail) {
       return { state: prevState, ok: false, error: 'not_in_jail' };
     }
+    state.activeTrade = null;
     const d1 = rng.rollDie();
     const d2 = rng.rollDie();
     const isDoubles = d1 === d2;
@@ -846,6 +847,7 @@ export function applyMonopolyAction(
 
   if (action.type === 'roll_dice') {
     if (state.phase !== 'pre_roll') return { state: prevState, ok: false, error: 'wrong_phase' };
+    state.activeTrade = null;
     const d1 = rng.rollDie();
     const d2 = rng.rollDie();
     const isDoubles = d1 === d2;

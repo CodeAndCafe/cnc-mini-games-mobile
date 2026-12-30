@@ -46,6 +46,7 @@ import type {
 } from './unoTypes';
 import './uno.css';
 import './unoCardsModals.css';
+import './unoResponsive.css';
 
 export interface UnoGameOverlayProps {
   config: UnoOverlayConfig;

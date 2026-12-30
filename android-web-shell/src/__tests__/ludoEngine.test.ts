@@ -124,7 +124,7 @@ describe('Co Ca Ngua HD (Ludo) Engine, Geometry, AI, Animations, SSE & Overlay',
     expect(LUDO_SAFE_STARS).toEqual([6, 20, 34, 48]);
     expect(LUDO_BOOST_TILES).toEqual([4, 18, 32, 46]);
     expect(LUDO_LUCKY_TILES).toEqual([10, 24, 38, 52]);
-    expect(LUDO_SEAT_START).toEqual({ red: 0, yellow: 14, green: 28, blue: 42 });
+    expect(LUDO_SEAT_START).toEqual({ red: 0, blue: 14, yellow: 28, green: 42 });
 
     // Every adjacent pair on the 56-tile loop has Manhattan distance === 1 and unique coordinates
     const seen = new Set<string>();
@@ -145,21 +145,21 @@ describe('Co Ca Ngua HD (Ludo) Engine, Geometry, AI, Animations, SSE & Overlay',
       }
     }
 
-    // Seat allocation: 2P = red + green (opposite corners), 3P = red/yellow/green, 4P = all 4
+    // Seat allocation (Canonical Vietnamese CCW): 2P = red + yellow (opposite corners), 3P = red/blue/yellow, 4P = all 4
     expect(createLocalLudoMatch(makeConfig({ maxPlayers: 2 }), 1).players.map((p) => p.seatColor)).toEqual([
       'red',
-      'green',
+      'yellow',
     ]);
     expect(createLocalLudoMatch(makeConfig({ maxPlayers: 3 }), 1).players.map((p) => p.seatColor)).toEqual([
       'red',
+      'blue',
       'yellow',
-      'green',
     ]);
     expect(createLocalLudoMatch(makeConfig({ maxPlayers: 4 }), 1).players.map((p) => p.seatColor)).toEqual([
       'red',
+      'blue',
       'yellow',
       'green',
-      'blue',
     ]);
 
     // parseLudoOverlayConfig accepts 3-key defaults cleanly
@@ -241,12 +241,13 @@ describe('Co Ca Ngua HD (Ludo) Engine, Geometry, AI, Animations, SSE & Overlay',
     red.horses[0] = { index: 0, zone: 'track', steps: 3, trackPos: 3, homeRank: 0, locked: false, shielded: false };
     green.horses[0] = { index: 0, zone: 'track', steps: 33, trackPos: 5, homeRank: 0, locked: false, shielded: false };
 
-    // Roll 2-4: die 2 lands ON green at track 5 (CAPTURE!), die 4 tries to JUMP over track 5 (BLOCKED!)
+    // Roll 2-4: die 2 lands ON opponent at track 5 (CAPTURE!), die 4 SWEEPS PAST track 5 (Pass-Through Sweep Kick!)
     rollLudoDice(st, [2, 4]);
     const capMove = st.legalMoves.find((m) => m.dieValue === 2);
-    const jumpMove = st.legalMoves.find((m) => m.dieValue === 4);
+    const sweepMove = st.legalMoves.find((m) => m.dieValue === 4);
     expect(capMove?.willCapture).toBe(true);
-    expect(jumpMove).toBeUndefined();
+    expect(sweepMove?.willCapture).toBe(true);
+    expect(sweepMove?.captureTargets?.some((ct) => ct.trackPos === 5)).toBe(true);
 
     // Execute capture -> green horse returns to stable, red earns capture + bonus turn + horse_capture event
     applyLudoMove(st, { moveId: capMove!.id });
@@ -370,7 +371,7 @@ describe('Co Ca Ngua HD (Ludo) Engine, Geometry, AI, Animations, SSE & Overlay',
     expect(st.currentPlayerIndex).toBe(1);
     expect(st.lastEvents.some((e) => e.isBust)).toBe(true);
 
-    // Turbo Boost +3 stops on an opponent sitting on Safe Star (6) instead of jumping over to 7
+    // Turbo Boost +3 passes safely past opponent on Safe Star (6) to land on 7 without kicking them
     red.horses[0] = { index: 0, zone: 'track', steps: 3, trackPos: 3, homeRank: 0, locked: false, shielded: false };
     green.horses[0] = { index: 0, zone: 'track', steps: 34, trackPos: 6, homeRank: 0, locked: false, shielded: false };
     st.currentPlayerIndex = 0;
@@ -381,7 +382,7 @@ describe('Co Ca Ngua HD (Ludo) Engine, Geometry, AI, Animations, SSE & Overlay',
     const boostMove = st.legalMoves.find((m) => m.actionType === 'move_die' && m.horseIndex === 0);
     expect(boostMove).toBeDefined();
     applyLudoMove(st, { moveId: boostMove!.id });
-    expect(red.horses[0].trackPos).toBe(6);
+    expect(red.horses[0].trackPos).toBe(7);
     expect(green.horses[0].zone).toBe('track');
   });
 

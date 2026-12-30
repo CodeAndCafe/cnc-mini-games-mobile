@@ -90,13 +90,13 @@
 }
 
 @keyframes mp-spotlight-pulse-chance {
-  0% { filter: brightness(1.08); }
-  100% { filter: brightness(1.36); }
+  0% { opacity: 0.88; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.03); }
 }
 
 @keyframes mp-spotlight-pulse-chest {
-  0% { filter: brightness(1.08); }
-  100% { filter: brightness(1.36); }
+  0% { opacity: 0.88; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.03); }
 }
 
 /* Stage 2: Random Card Roulette & 2-Sided 3D Flip Override */

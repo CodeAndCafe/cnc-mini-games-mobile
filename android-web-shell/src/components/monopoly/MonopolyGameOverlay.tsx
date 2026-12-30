@@ -14,20 +14,8 @@ import { verifyMonopolyResult, type GameResultEnvelope } from '../../lib/gameRes
 import { PRESET_CANVAS } from '../../shell/themeSurface';
 import { OWNABLE_TILE_INDICES, PLAYER_COLORS } from './boardData';
 import { MobileBoardCanvas } from './MobileBoardCanvas';
+import { extractRoomSnapshotFromJson, postOnlineLeaveRoom } from './MonopolyAiAndOnline';
 import {
-  OnlineHttpError,
-  computeBotAction,
-  extractRoomSnapshotFromJson,
-  fetchOnlineRoomSnapshot,
-  getNeededActorIdForBotStep,
-  postOnlineLeaveRoom,
-  postOnlineRematch,
-  postOnlineRoomActionSnapshot,
-  postOnlineStepAiSnapshot,
-  subscribeOnlineRoomStream,
-} from './MonopolyAiAndOnline';
-import {
-  applyMonopolyAction,
   buildSoloBotRoster,
   createLocalMonopolyGame,
   getCurrentPlayer,
@@ -43,6 +31,7 @@ import {
   MonopolyActionDock,
   MonopolyBoardToolbar,
   MonopolyOverlayHeader,
+  MonopolyStatusBanners,
 } from './MonopolyOverlayChrome';
 import { MonopolyOverlayModals } from './MonopolyOverlayModals';
 import {
@@ -59,8 +48,10 @@ import type {
   MonopolyLaunchConfig,
   MonopolyScoreReport,
 } from './monopolyTypes';
+import { useMonopolyOnlineSync } from './useMonopolyOnlineSync';
 import { useMonopolySequenceLock } from './useMonopolySequenceLock';
 import './MonopolyOverlay.css';
+import './MonopolyResponsive.css';
 import './MonopolyEnhancements.css';
 
 const MobileBoardWebGL3D = lazy(
@@ -79,19 +70,7 @@ export interface MonopolyGameOverlayProps {
   onClose: () => void;
 }
 
-function createInitialGame(config: MonopolyLaunchConfig): {
-  state: MonopolyGameState;
-  isOnline: boolean;
-  verifiedResult: unknown;
-} {
-  const snap = extractRoomSnapshotFromJson(config.initialGameState);
-  if (snap?.gameState) {
-    return {
-      state: snap.gameState,
-      isOnline: Boolean(config.roomId),
-      verifiedResult: snap.verifiedResult ?? null,
-    };
-  }
+function buildOfflineLocalState(config: MonopolyLaunchConfig): MonopolyGameState {
   const roster = buildSoloBotRoster({
     playerId: config.playerId,
     playerType: config.playerType,
@@ -102,16 +81,38 @@ function createInitialGame(config: MonopolyLaunchConfig): {
     avatarUrl: config.avatarUrl,
     avatarSeed: config.avatarSeed,
   });
+  return createLocalMonopolyGame({
+    mode: config.mode,
+    roomCode: config.roomCode ?? 'LOCAL',
+    botDifficulty: config.botDifficulty,
+    rules: config.rules,
+    players: roster,
+  });
+}
+
+function createInitialGame(config: MonopolyLaunchConfig): {
+  state: MonopolyGameState;
+  isOnline: boolean;
+  verifiedResult: unknown;
+  myActorId: string | null;
+  hostPlayerId: string | null;
+} {
+  const snap = extractRoomSnapshotFromJson(config.initialGameState);
+  if (snap?.gameState) {
+    return {
+      state: snap.gameState,
+      isOnline: Boolean(config.roomId),
+      verifiedResult: snap.verifiedResult ?? null,
+      myActorId: snap.myActorId ?? null,
+      hostPlayerId: snap.hostPlayerId ?? null,
+    };
+  }
   return {
-    state: createLocalMonopolyGame({
-      mode: config.mode,
-      roomCode: config.roomCode ?? 'LOCAL',
-      botDifficulty: config.botDifficulty,
-      rules: config.rules,
-      players: roster,
-    }),
+    state: buildOfflineLocalState(config),
     isOnline: false,
     verifiedResult: null,
+    myActorId: null,
+    hostPlayerId: null,
   };
 }
 
@@ -130,7 +131,6 @@ export function MonopolyGameOverlay({
   const [activeRoomId, setActiveRoomId] = useState<string | undefined>(config.roomId);
   const [activeRoomCode, setActiveRoomCode] = useState<string | undefined>(config.roomCode);
   const [rematchKey, setRematchKey] = useState<number>(0);
-  const [rematchPending, setRematchPending] = useState<boolean>(false);
   const [waitingRematch, setWaitingRematch] = useState<{
     roomId: string;
     roomCode?: string;
@@ -147,7 +147,6 @@ export function MonopolyGameOverlay({
   const [cameraMode, setCameraMode] = useState<BoardCameraMode>(readPersistedCameraMode);
   const [zoomed, setZoomed] = useState(false);
   const [reset3dSignal, setReset3dSignal] = useState(0);
-  const [busyAction, setBusyAction] = useState(false);
 
   const activeConfig = useMemo<MonopolyLaunchConfig>(
     () => ({
@@ -162,10 +161,8 @@ export function MonopolyGameOverlay({
   useEffect(() => acquireArcadeAudio(), []);
 
   const scoreReportedRef = useRef<string | null>(null);
-  const gameIdRef = useRef<string>(initial.state.gameId);
-  gameIdRef.current = gameState.gameId;
-  const str = getMonopolyStrings(config.locale);
-  const timings = getPacingTimings(gameSpeed);
+  const str = useMemo(() => getMonopolyStrings(config.locale), [config.locale]);
+  const timings = useMemo(() => getPacingTimings(gameSpeed), [gameSpeed]);
 
   const {
     isRollingDice,
@@ -182,7 +179,6 @@ export function MonopolyGameOverlay({
 
   const resetOverlayUiForMatch = useCallback(
     (nextState: MonopolyGameState, nextVerifiedResult: unknown = null) => {
-      setBusyAction(false);
       setSelectedTile(null);
       setPortfolioOpen(false);
       setTradeOpen(false);
@@ -196,13 +192,51 @@ export function MonopolyGameOverlay({
     [resetSequenceState],
   );
 
+  const createOfflineFallbackGame = useCallback(
+    () => buildOfflineLocalState({ ...config, initialGameState: null, roomId: undefined }),
+    [config],
+  );
+
+  const {
+    localPlayerId,
+    isLocalBotTakeover,
+    connectionState,
+    roomClosedReason,
+    busyAction,
+    rematchPending,
+    dispatchAction,
+    handlePlayAgain,
+    triggerManualResync,
+  } = useMonopolyOnlineSync({
+    config,
+    activeConfig,
+    gameState,
+    setGameState,
+    isOnline,
+    setIsOnline,
+    setActiveRoomId,
+    setActiveRoomCode,
+    setWaitingRematch,
+    setRematchKey,
+    setServerVerifiedResult,
+    initialMyActorId: initial.myActorId,
+    initialHostPlayerId: initial.hostPlayerId,
+    timings,
+    isRollingDice,
+    isSequenceLocked,
+    isCardRouletting,
+    cardRevealEnteredAtMs,
+    triggerDiceSpin,
+    resetOverlayUiForMatch,
+    createOfflineFallbackGame,
+  });
+
   useEffect(() => {
     setGameState(initial.state);
     setIsOnline(initial.isOnline);
     setActiveRoomId(config.roomId);
     setActiveRoomCode(config.roomCode);
     setWaitingRematch(null);
-    setRematchPending(false);
     resetOverlayUiForMatch(initial.state, initial.verifiedResult);
   }, [initial, config.roomId, config.roomCode, resetOverlayUiForMatch]);
 
@@ -229,22 +263,9 @@ export function MonopolyGameOverlay({
     }
   }, []);
 
-  // Strict local player resolution (NEVER blindly fall back to players[0]!)
-  const localPlayerId = useMemo<string | null>(() => {
-    const byId = gameState.players.find(
-      (p) => p.id === config.playerId || (p.playerId && p.playerId === config.playerId),
-    );
-    if (byId) return byId.id;
-    const byTypeAndName = gameState.players.find(
-      (p) => p.playerType === config.playerType && p.displayName === config.playerName,
-    );
-    if (byTypeAndName) return byTypeAndName.id;
-    const nonBot = gameState.players.find((p) => p.playerType !== 'bot');
-    return nonBot?.id ?? null;
-  }, [gameState.players, config.playerId, config.playerType, config.playerName]);
   const modalLocalPlayerId = localPlayerId ?? '';
 
-  // Precompute owned property count per player ONCE per render instead of filtering 4x
+  // Precompute owned property count per player ONCE per render
   const ownedCountByPlayer = useMemo(() => {
     const counts = new Map<string, number>();
     for (let i = 0; i < OWNABLE_TILE_INDICES.length; i += 1) {
@@ -255,57 +276,6 @@ export function MonopolyGameOverlay({
     }
     return counts;
   }, [gameState.properties]);
-
-  // Online SSE stream subscription when connected to live backend room (including `event: rematch`)
-  useEffect(() => {
-    if (!isOnline || !activeConfig.roomId) return;
-    return subscribeOnlineRoomStream(activeConfig, {
-      onState: (next, meta) => {
-        if (meta?.roomCode) setActiveRoomCode(meta.roomCode);
-        setWaitingRematch(null);
-        if (next.gameId !== gameIdRef.current) {
-          resetOverlayUiForMatch(next, meta?.verifiedResult ?? null);
-          setRematchKey((k) => k + 1);
-          setGameState(next);
-          return;
-        }
-        if (meta?.verifiedResult !== undefined) {
-          setServerVerifiedResult(meta.verifiedResult);
-        }
-        setGameState((prev) => (next.version >= prev.version ? next : prev));
-      },
-      onWaitingRoom: (snap) => {
-        setWaitingRematch({
-          roomId: snap.roomId ?? activeConfig.roomId ?? '',
-          roomCode: snap.roomCode ?? activeConfig.roomCode,
-        });
-      },
-      onRematch: (payload) => {
-        if (!payload.rematchRoomId) return;
-        const nextSnap = payload.room;
-        if (
-          nextSnap.status === 'playing' &&
-          nextSnap.gameState &&
-          nextSnap.gameState.phase !== 'game_over' &&
-          nextSnap.gameState.gameId !== gameIdRef.current
-        ) {
-          setActiveRoomId(payload.rematchRoomId);
-          if (nextSnap.roomCode) setActiveRoomCode(nextSnap.roomCode);
-          setWaitingRematch(null);
-          resetOverlayUiForMatch(nextSnap.gameState, nextSnap.verifiedResult ?? null);
-          setRematchKey((k) => k + 1);
-          setGameState(nextSnap.gameState);
-        } else if (nextSnap.status === 'waiting') {
-          setActiveRoomId(payload.rematchRoomId);
-          if (nextSnap.roomCode) setActiveRoomCode(nextSnap.roomCode);
-          setWaitingRematch({
-            roomId: payload.rematchRoomId,
-            roomCode: nextSnap.roomCode,
-          });
-        }
-      },
-    });
-  }, [isOnline, activeConfig, resetOverlayUiForMatch]);
 
   // Deterministic result verification & deduplicated score emission (gated on !isSequenceLocked)
   const verifiedResult = useMemo<GameResultEnvelope | null>(() => {
@@ -348,136 +318,6 @@ export function MonopolyGameOverlay({
     });
   }, [gameState, isSequenceLocked, localPlayerId, isOnline, verifiedResult, onScoreUpdated]);
 
-  const dispatchAction = useCallback(
-    async (action: ActionPayload) => {
-      if (busyAction) return;
-      if (
-        action.type === 'roll_dice' ||
-        action.type === 'roll_jail_doubles' ||
-        action.type === 'roll_utility_dice'
-      ) {
-        triggerDiceSpin();
-      }
-
-      if (isOnline && activeConfig.roomId) {
-        setBusyAction(true);
-        try {
-          const snap = await postOnlineRoomActionSnapshot(activeConfig, action);
-          if (snap?.verifiedResult !== undefined) {
-            setServerVerifiedResult(snap.verifiedResult);
-          }
-          if (snap?.gameState) {
-            setGameState(snap.gameState);
-            return;
-          }
-        } catch (err) {
-          // NEVER detach online room on 4xx rejected actions; resync authoritative server state instead
-          if (err instanceof OnlineHttpError && err.status >= 400 && err.status < 500) {
-            void fetchOnlineRoomSnapshot(activeConfig)
-              .then((fresh) => {
-                if (fresh?.verifiedResult !== undefined) {
-                  setServerVerifiedResult(fresh.verifiedResult);
-                }
-                if (fresh?.gameState) setGameState(fresh.gameState);
-              })
-              .catch(() => {});
-            return;
-          }
-          setIsOnline(false);
-        } finally {
-          setBusyAction(false);
-        }
-      }
-
-      if (!localPlayerId) return;
-      setGameState((prev) => {
-        const res = applyMonopolyAction(prev, localPlayerId, action);
-        return res.ok ? res.state : prev;
-      });
-    },
-    [busyAction, isOnline, activeConfig, localPlayerId, triggerDiceSpin],
-  );
-
-  // Automated relaxed Bot AI turn execution (NEVER fires while dice/hop/glow/roulette is animating!)
-  const pendingBotId = getNeededActorIdForBotStep(gameState);
-  useEffect(() => {
-    if (
-      !pendingBotId ||
-      gameState.phase === 'game_over' ||
-      isRollingDice ||
-      isSequenceLocked ||
-      isCardRouletting
-    ) {
-      return;
-    }
-    let delayMs = timings.botNormalDelayMs;
-    if (gameState.phase === 'card_reveal') {
-      const elapsed = Math.max(0, performance.now() - cardRevealEnteredAtMs);
-      delayMs = Math.max(timings.botCardPostRevealMs, timings.botCardRevealMinMs - elapsed);
-    } else if (
-      gameState.phase === 'auction' ||
-      gameState.phase === 'jail_entry_confirm' ||
-      gameState.phase === 'jail_decision' ||
-      gameState.phase === 'tax_choice' ||
-      gameState.phase === 'utility_card_roll'
-    ) {
-      delayMs = timings.botConfirmDelayMs;
-    }
-
-    const timer = window.setTimeout(() => {
-      if (isOnline && activeConfig.roomId) {
-        void postOnlineStepAiSnapshot(activeConfig)
-          .then((snap) => {
-            if (snap?.verifiedResult !== undefined) {
-              setServerVerifiedResult(snap.verifiedResult);
-            }
-            if (snap?.gameState) setGameState(snap.gameState);
-          })
-          .catch((err) => {
-            if (err instanceof OnlineHttpError && err.status >= 400 && err.status < 500) {
-              void fetchOnlineRoomSnapshot(activeConfig)
-                .then((fresh) => {
-                  if (fresh?.verifiedResult !== undefined) {
-                    setServerVerifiedResult(fresh.verifiedResult);
-                  }
-                  if (fresh?.gameState) setGameState(fresh.gameState);
-                })
-                .catch(() => {});
-              return;
-            }
-            setIsOnline(false);
-          });
-        return;
-      }
-
-      const botAction = computeBotAction(gameState, pendingBotId);
-      if (!botAction) return;
-      if (
-        botAction.type === 'roll_dice' ||
-        botAction.type === 'roll_jail_doubles' ||
-        botAction.type === 'roll_utility_dice'
-      ) {
-        triggerDiceSpin();
-      }
-      setGameState((prev) => {
-        const res = applyMonopolyAction(prev, pendingBotId, botAction);
-        return res.ok ? res.state : prev;
-      });
-    }, delayMs);
-    return () => window.clearTimeout(timer);
-  }, [
-    pendingBotId,
-    gameState,
-    isOnline,
-    activeConfig,
-    isRollingDice,
-    isSequenceLocked,
-    isCardRouletting,
-    cardRevealEnteredAtMs,
-    timings,
-    triggerDiceSpin,
-  ]);
-
   // Auto-open Sổ Đỏ buy sheet AFTER Sequence Lock finishes (dice settle + token hop!)
   useEffect(() => {
     if (isSequenceLocked) return;
@@ -499,11 +339,11 @@ export function MonopolyGameOverlay({
   ]);
 
   const handleExitOverlay = useCallback(() => {
-    if (isOnline && activeConfig.roomId) {
+    if (isOnline && activeConfig.roomId && !roomClosedReason) {
       void postOnlineLeaveRoom(activeConfig);
     }
     onClose();
-  }, [isOnline, activeConfig, onClose]);
+  }, [isOnline, activeConfig, roomClosedReason, onClose]);
 
   // Register Android hardware Back button handler
   useEffect(() => {
@@ -529,11 +369,15 @@ export function MonopolyGameOverlay({
         setLogOpen(false);
         return true;
       }
-      if (gameState.phase === 'jail_decision' && !jailModalDismissed && getCurrentPlayer(gameState)?.id === localPlayerId) {
+      if (
+        gameState.phase === 'jail_decision' &&
+        !jailModalDismissed &&
+        getCurrentPlayer(gameState)?.id === localPlayerId
+      ) {
         setJailModalDismissed(true);
         return true;
       }
-      if (gameState.phase === 'game_over' || waitingRematch) {
+      if (gameState.phase === 'game_over' || waitingRematch || roomClosedReason) {
         handleExitOverlay();
         return true;
       }
@@ -554,60 +398,9 @@ export function MonopolyGameOverlay({
     localPlayerId,
     gameState,
     waitingRematch,
+    roomClosedReason,
     handleExitOverlay,
   ]);
-
-  const handlePlayAgain = useCallback(async () => {
-    if (rematchPending) return;
-    if (isOnline && activeConfig.roomId) {
-      setRematchPending(true);
-      try {
-        const res = await postOnlineRematch(activeConfig);
-        if (res?.rematchRoomId) {
-          setActiveRoomId(res.rematchRoomId);
-          if (res.room.roomCode) setActiveRoomCode(res.room.roomCode);
-          if (res.room.status === 'waiting' || !res.room.gameState) {
-            setWaitingRematch({
-              roomId: res.rematchRoomId,
-              roomCode: res.room.roomCode,
-            });
-            resetOverlayUiForMatch(gameState, null);
-            setRematchKey((k) => k + 1);
-            return;
-          }
-          setWaitingRematch(null);
-          resetOverlayUiForMatch(res.room.gameState, res.room.verifiedResult ?? null);
-          setRematchKey((k) => k + 1);
-          setGameState(res.room.gameState);
-          return;
-        }
-      } catch (err) {
-        if (err instanceof OnlineHttpError && err.status >= 400 && err.status < 500) {
-          void fetchOnlineRoomSnapshot(activeConfig)
-            .then((fresh) => {
-              if (fresh?.verifiedResult !== undefined) {
-                setServerVerifiedResult(fresh.verifiedResult);
-              }
-              if (fresh?.gameState) setGameState(fresh.gameState);
-            })
-            .catch(() => {});
-          return;
-        }
-        setIsOnline(false);
-      } finally {
-        setRematchPending(false);
-      }
-    }
-
-    const fresh = createInitialGame({ ...config, initialGameState: null, roomId: undefined });
-    setIsOnline(false);
-    setActiveRoomId(undefined);
-    setActiveRoomCode(undefined);
-    setWaitingRematch(null);
-    resetOverlayUiForMatch(fresh.state, null);
-    setRematchKey((k) => k + 1);
-    setGameState(fresh.state);
-  }, [rematchPending, isOnline, activeConfig, config, gameState, resetOverlayUiForMatch]);
 
   const handleQuickRoll = useCallback(() => {
     void dispatchAction({ type: 'roll_dice' });
@@ -624,15 +417,24 @@ export function MonopolyGameOverlay({
   const handleClosePortfolio = useCallback(() => setPortfolioOpen(false), []);
   const handleCloseTrade = useCallback(() => setTradeOpen(false), []);
   const handleOpenPortfolio = useCallback(() => setPortfolioOpen(true), []);
+  const handleOpenTrade = useCallback(() => setTradeOpen(true), []);
   const handleCancelLeave = useCallback(() => setLeaveConfirmOpen(false), []);
   const handleDismissJail = useCallback(() => setJailModalDismissed(true), []);
   const handleAckCard = useCallback(() => {
     void dispatchAction({ type: 'acknowledge_card' });
   }, [dispatchAction]);
+  const handleManualResyncClick = useCallback(() => {
+    void triggerManualResync();
+  }, [triggerManualResync]);
 
   const curPlayer = getCurrentPlayer(gameState);
   const isMyTurn = Boolean(localPlayerId) && curPlayer?.id === localPlayerId;
-  const canRollNow = isMyTurn && gameState.phase === 'pre_roll' && !busyAction && !isSequenceLocked;
+  const canRollNow =
+    isMyTurn &&
+    gameState.phase === 'pre_roll' &&
+    !busyAction &&
+    !isSequenceLocked &&
+    !roomClosedReason;
   const canBuyCurrent =
     !isSequenceLocked &&
     isMyTurn &&
@@ -641,12 +443,16 @@ export function MonopolyGameOverlay({
     selectedTile === gameState.pendingBuyTileIndex;
 
   const palette = PRESET_CANVAS[config.themePreset] ?? PRESET_CANVAS['apple-glass'];
-  const rootStyle = {
-    '--mp-safe-top': `${Math.max(0, safeAreaTop)}px`,
-    '--mp-safe-bottom': `${Math.max(0, safeAreaBottom)}px`,
-    '--mp-canvas-bg': config.theme === 'light' ? palette.light : palette.dark,
-    '--mp-ink': config.theme === 'light' ? palette.fgLight : palette.fgDark,
-  } as CSSProperties;
+  const rootStyle = useMemo(
+    () =>
+      ({
+        '--mp-safe-top': `${Math.max(0, safeAreaTop)}px`,
+        '--mp-safe-bottom': `${Math.max(0, safeAreaBottom)}px`,
+        '--mp-canvas-bg': config.theme === 'light' ? palette.light : palette.dark,
+        '--mp-ink': config.theme === 'light' ? palette.fgLight : palette.fgDark,
+      }) as CSSProperties,
+    [safeAreaTop, safeAreaBottom, config.theme, palette],
+  );
 
   const hideCardSpoiler =
     gameState.phase === 'card_reveal' && (isSequenceLocked || isCardRouletting);
@@ -700,13 +506,19 @@ export function MonopolyGameOverlay({
       gameState.pendingDebt?.debtorId === localPlayerId) ||
       (gameState.phase === 'mortgage_transfer' &&
         gameState.pendingMortgageTransfers[0]?.playerId === localPlayerId));
-  const showIncomingTrade =
+
+  // Non-blocking incoming trade banner (NEVER force-ambushes the screen with an unclosable modal!)
+  const activePendingTrade =
+    !isSequenceLocked &&
     Boolean(localPlayerId) &&
     gameState.phase === 'trade_pending' &&
-    Boolean(gameState.activeTrade) &&
-    (gameState.activeTrade!.toPlayerId === localPlayerId ||
-      gameState.activeTrade!.fromPlayerId === localPlayerId);
-  const showTradeModal = tradeOpen || showIncomingTrade;
+    gameState.activeTrade?.status === 'pending' &&
+    (gameState.activeTrade.toPlayerId === localPlayerId ||
+      gameState.activeTrade.fromPlayerId === localPlayerId)
+      ? gameState.activeTrade
+      : null;
+
+  const showTradeModal = tradeOpen;
   const showVictoryModal =
     gameState.phase === 'game_over' && !isSequenceLocked && !waitingRematch;
   const boardPaused = showVictoryModal || Boolean(waitingRematch);
@@ -717,12 +529,18 @@ export function MonopolyGameOverlay({
       : gameSpeed === 'fast'
         ? str.speedFast
         : str.speedNormal;
+
   const tradeDisabled =
+    Boolean(roomClosedReason) ||
     gameState.phase === 'auction' ||
     gameState.phase === 'card_reveal' ||
     gameState.phase === 'utility_card_roll' ||
     gameState.phase === 'jail_entry_confirm' ||
-    gameState.phase === 'tax_choice';
+    gameState.phase === 'tax_choice' ||
+    gameState.phase === 'trade_pending' ||
+    gameState.phase === 'debt_resolution' ||
+    gameState.phase === 'mortgage_transfer' ||
+    gameState.phase === 'game_over';
 
   return (
     <div
@@ -748,9 +566,11 @@ export function MonopolyGameOverlay({
         gameSpeed={gameSpeed}
         speedLabel={speedLabel}
         muted={muted}
-        isGameOverOrWaiting={gameState.phase === 'game_over' || Boolean(waitingRematch)}
+        isGameOverOrWaiting={
+          gameState.phase === 'game_over' || Boolean(waitingRematch) || Boolean(roomClosedReason)
+        }
         onExitClick={() =>
-          gameState.phase === 'game_over' || waitingRematch
+          gameState.phase === 'game_over' || waitingRematch || roomClosedReason
             ? handleExitOverlay()
             : setLeaveConfirmOpen(true)
         }
@@ -759,109 +579,131 @@ export function MonopolyGameOverlay({
         onToggleLog={() => setLogOpen((prev) => !prev)}
       />
 
-      {/* Player Wealth Strip with Rolling Cash Counters, GOOJF Badges & Delta Pills */}
-      <div className="mp-players-strip">
-        {gameState.players.map((p, idx) => (
-          <PlayerWealthChip
-            key={p.id}
-            player={p}
-            color={PLAYER_COLORS[idx % PLAYER_COLORS.length]}
-            isTurn={idx === gameState.currentPlayerIndex && gameState.phase !== 'game_over'}
-            propCount={ownedCountByPlayer.get(p.id) ?? 0}
-            inJailSuffix={str.inJailSuffix}
-            bankruptLabel={str.bankruptLabel}
-            tilesUnit={str.tilesUnit}
-            goojfLabel={str.goojfShortBadge}
-          />
-        ))}
-      </div>
+      <div className="mp-overlay-body">
+        <div className="mp-hud-column">
+          {/* Player Wealth Strip with Rolling Cash Counters, GOOJF Badges & Delta Pills */}
+          <div className="mp-players-strip">
+            {gameState.players.map((p, idx) => (
+              <PlayerWealthChip
+                key={p.id}
+                player={p}
+                color={PLAYER_COLORS[idx % PLAYER_COLORS.length]}
+                isTurn={idx === gameState.currentPlayerIndex && gameState.phase !== 'game_over'}
+                propCount={ownedCountByPlayer.get(p.id) ?? 0}
+                inJailSuffix={str.inJailSuffix}
+                bankruptLabel={str.bankruptLabel}
+                tilesUnit={str.tilesUnit}
+                goojfLabel={str.goojfShortBadge}
+              />
+            ))}
+          </div>
 
-      {/* Live Event Ticker */}
-      {latestTicker && (
-        <div className="mp-ticker">
-          <span className="mp-ticker-text">{latestTicker}</span>
+          {/* Non-blocking status banners (Reconnect / Bot Takeover / Incoming Trade / Room Closed) */}
+          <MonopolyStatusBanners
+            str={str}
+            connectionState={connectionState}
+            isOnline={isOnline}
+            isLocalBotTakeover={isLocalBotTakeover}
+            roomClosedReason={roomClosedReason}
+            pendingTrade={activePendingTrade}
+            localPlayerId={localPlayerId}
+            players={gameState.players}
+            onManualResync={handleManualResyncClick}
+            onOpenTradeModal={handleOpenTrade}
+            onRejectOrCancelTrade={handleModalAction}
+            onExitClosedRoom={handleExitOverlay}
+          />
+
+          {/* Live Event Ticker */}
+          {latestTicker && (
+            <div className="mp-ticker">
+              <span className="mp-ticker-text">{latestTicker}</span>
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Main Interactive 40-Tile Tabletop Stage (3D | 2.5D | 2D) */}
-      <main className="mp-board-stage">
-        <MonopolyBoardToolbar
-          toolbarHint={toolbarHint}
-          cameraMode={cameraMode}
-          zoomed={zoomed}
-          str={str}
-          onSelectCameraMode={handleSelectCameraMode}
-          onReset3d={() => setReset3dSignal((s) => s + 1)}
-          onToggleZoom={() => setZoomed((prev) => !prev)}
-        />
-
-        {cameraMode === '3d' ? (
-          <Suspense
-            fallback={
-              <div className="mp-board-viewport mp-board-viewport--loading">
-                <span className="mp-3d-loading-pill">{str.loading3d}</span>
-              </div>
-            }
-          >
-            <MobileBoardWebGL3D
-              state={gameState}
-              locale={config.locale}
-              theme={config.theme}
-              selectedTileIndex={selectedTile}
-              onSelectTile={setSelectedTile}
-              isRollingDice={isRollingDice}
-              diceRollNonce={diceRollNonce}
-              gameSpeed={gameSpeed}
-              cardSpotlight={cardSpotlight}
-              cardMoodBurst={cardMoodBurst}
-              canQuickRoll={canRollNow}
-              onQuickRoll={handleQuickRoll}
-              resetSignal={reset3dSignal}
-              rematchKey={rematchKey}
-              paused={boardPaused}
-            />
-          </Suspense>
-        ) : (
-          <MobileBoardCanvas
-            state={gameState}
-            locale={config.locale}
-            selectedTileIndex={selectedTile}
-            onSelectTile={setSelectedTile}
-            isRollingDice={isRollingDice}
-            diceRollNonce={diceRollNonce}
-            gameSpeed={gameSpeed}
-            cardSpotlight={cardSpotlight}
-            cardMoodBurst={cardMoodBurst}
-            canQuickRoll={canRollNow}
-            onQuickRoll={handleQuickRoll}
-            perspective25d={cameraMode === '2.5d'}
+        {/* Main Interactive 40-Tile Tabletop Stage (3D | 2.5D | 2D) */}
+        <main className="mp-board-stage">
+          <MonopolyBoardToolbar
+            toolbarHint={toolbarHint}
+            cameraMode={cameraMode}
             zoomed={zoomed}
-            rematchKey={rematchKey}
-            paused={boardPaused}
-            onZoomedChange={setZoomed}
+            str={str}
+            onSelectCameraMode={handleSelectCameraMode}
+            onReset3d={() => setReset3dSignal((s) => s + 1)}
+            onToggleZoom={() => setZoomed((prev) => !prev)}
           />
-        )}
-      </main>
 
-      <MonopolyActionDock
-        str={str}
-        locale={config.locale}
-        gameState={gameState}
-        curPlayer={curPlayer}
-        me={me}
-        isMyTurn={isMyTurn}
-        canRollNow={canRollNow}
-        isSequenceLocked={isSequenceLocked}
-        jailModalDismissed={jailModalDismissed}
-        tradeDisabled={tradeDisabled}
-        onQuickRoll={handleQuickRoll}
-        onReopenJailModal={() => setJailModalDismissed(false)}
-        onDispatchAction={handleModalAction}
-        onClearSelectedTile={handleCloseDeed}
-        onOpenPortfolio={handleOpenPortfolio}
-        onOpenTrade={() => setTradeOpen(true)}
-        onSelectCurrentTile={() => setSelectedTile(me?.position ?? 0)}
-      />
+          <div className="mp-board-square-wrap">
+            {cameraMode === '3d' ? (
+              <Suspense
+                fallback={
+                  <div className="mp-board-viewport mp-board-viewport--loading">
+                    <span className="mp-3d-loading-pill">{str.loading3d}</span>
+                  </div>
+                }
+              >
+                <MobileBoardWebGL3D
+                  state={gameState}
+                  locale={config.locale}
+                  theme={config.theme}
+                  selectedTileIndex={selectedTile}
+                  onSelectTile={setSelectedTile}
+                  isRollingDice={isRollingDice}
+                  diceRollNonce={diceRollNonce}
+                  gameSpeed={gameSpeed}
+                  cardSpotlight={cardSpotlight}
+                  cardMoodBurst={cardMoodBurst}
+                  canQuickRoll={canRollNow}
+                  onQuickRoll={handleQuickRoll}
+                  resetSignal={reset3dSignal}
+                  rematchKey={rematchKey}
+                  paused={boardPaused}
+                />
+              </Suspense>
+            ) : (
+              <MobileBoardCanvas
+                state={gameState}
+                locale={config.locale}
+                selectedTileIndex={selectedTile}
+                onSelectTile={setSelectedTile}
+                isRollingDice={isRollingDice}
+                diceRollNonce={diceRollNonce}
+                gameSpeed={gameSpeed}
+                cardSpotlight={cardSpotlight}
+                cardMoodBurst={cardMoodBurst}
+                canQuickRoll={canRollNow}
+                onQuickRoll={handleQuickRoll}
+                perspective25d={cameraMode === '2.5d'}
+                zoomed={zoomed}
+                rematchKey={rematchKey}
+                paused={boardPaused}
+                onZoomedChange={setZoomed}
+              />
+            )}
+          </div>
+        </main>
+
+        <MonopolyActionDock
+          str={str}
+          locale={config.locale}
+          gameState={gameState}
+          curPlayer={curPlayer}
+          me={me}
+          isMyTurn={isMyTurn}
+          canRollNow={canRollNow}
+          isSequenceLocked={isSequenceLocked}
+          jailModalDismissed={jailModalDismissed}
+          tradeDisabled={tradeDisabled}
+          onQuickRoll={handleQuickRoll}
+          onReopenJailModal={() => setJailModalDismissed(false)}
+          onDispatchAction={handleModalAction}
+          onClearSelectedTile={handleCloseDeed}
+          onOpenPortfolio={handleOpenPortfolio}
+          onOpenTrade={handleOpenTrade}
+          onSelectCurrentTile={() => setSelectedTile(me?.position ?? 0)}
+        />
+      </div>
 
       <MonopolyOverlayModals
         gameState={gameState}

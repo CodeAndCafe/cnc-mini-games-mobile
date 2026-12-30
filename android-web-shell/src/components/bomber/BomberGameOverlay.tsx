@@ -72,6 +72,7 @@ import {
   type BomberInputState,
 } from './bomberTypes';
 import './BomberGameOverlay.css';
+import './bomberResponsive.css';
 
 export interface BomberGameOverlayProps {
   config: BomberOverlayConfig;

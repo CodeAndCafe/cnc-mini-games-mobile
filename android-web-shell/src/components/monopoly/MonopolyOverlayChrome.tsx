@@ -2,7 +2,13 @@ import type { LocaleCode } from '../../shell/shellTypes';
 import { formatVndK, getTileShortName, getTileSpec } from './boardData';
 import type { BoardCameraMode } from './MonopolyHudComponents';
 import type { MonopolyUiStrings } from './monopolyStrings';
-import type { ActionPayload, GameSpeed, MonopolyGameState, PlayerState } from './monopolyTypes';
+import type {
+  ActionPayload,
+  GameSpeed,
+  MonopolyGameState,
+  PlayerState,
+  TradeOffer,
+} from './monopolyTypes';
 
 export interface MonopolyOverlayHeaderProps {
   str: MonopolyUiStrings;
@@ -253,6 +259,113 @@ export function MonopolyBoardToolbar({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+export interface MonopolyStatusBannersProps {
+  str: MonopolyUiStrings;
+  connectionState: 'connected' | 'reconnecting';
+  isOnline: boolean;
+  isLocalBotTakeover: boolean;
+  roomClosedReason: string | null;
+  pendingTrade: TradeOffer | null;
+  localPlayerId: string | null;
+  players: PlayerState[];
+  onManualResync: () => void;
+  onOpenTradeModal: () => void;
+  onRejectOrCancelTrade: (action: ActionPayload) => void;
+  onExitClosedRoom: () => void;
+}
+
+export function MonopolyStatusBanners({
+  str,
+  connectionState,
+  isOnline,
+  isLocalBotTakeover,
+  roomClosedReason,
+  pendingTrade,
+  localPlayerId,
+  players,
+  onManualResync,
+  onOpenTradeModal,
+  onRejectOrCancelTrade,
+  onExitClosedRoom,
+}: MonopolyStatusBannersProps) {
+  const showReconnect = isOnline && !roomClosedReason && connectionState === 'reconnecting';
+  const showTakeover = isOnline && !roomClosedReason && isLocalBotTakeover;
+  const showTrade = Boolean(pendingTrade && localPlayerId && !roomClosedReason);
+  if (!roomClosedReason && !showReconnect && !showTakeover && !showTrade) return null;
+
+  const isRecipient = Boolean(pendingTrade && pendingTrade.toPlayerId === localPlayerId);
+  const counterpartyId = pendingTrade
+    ? isRecipient
+      ? pendingTrade.fromPlayerId
+      : pendingTrade.toPlayerId
+    : '';
+  const counterpartyName =
+    players.find((p) => p.id === counterpartyId)?.displayName ?? '...';
+
+  return (
+    <div className="mp-status-banners">
+      {roomClosedReason && (
+        <div className="mp-status-banner mp-status-banner--danger" data-testid="mp-room-closed-banner">
+          <span className="mp-status-banner-text">{str.roomClosedBanner}</span>
+          <button type="button" className="mp-status-banner-btn" onClick={onExitClosedRoom}>
+            {str.roomClosedExitBtn}
+          </button>
+        </div>
+      )}
+
+      {showReconnect && (
+        <div className="mp-status-banner mp-status-banner--warn" data-testid="mp-reconnecting-banner">
+          <span className="mp-status-banner-text">{str.reconnectingBanner}</span>
+          <button type="button" className="mp-status-banner-btn" onClick={onManualResync}>
+            {str.resyncNowBtn}
+          </button>
+        </div>
+      )}
+
+      {showTakeover && (
+        <div className="mp-status-banner mp-status-banner--warn" data-testid="mp-bot-takeover-banner">
+          <span className="mp-status-banner-text">{str.botTakeoverBanner}</span>
+          <button type="button" className="mp-status-banner-btn" onClick={onManualResync}>
+            {str.reclaimControlBtn}
+          </button>
+        </div>
+      )}
+
+      {showTrade && pendingTrade && (
+        <div className="mp-status-banner mp-status-banner--trade" data-testid="mp-incoming-trade-banner">
+          <span className="mp-status-banner-text">
+            {isRecipient ? str.incomingTradeBannerPrefix : str.outgoingTradeWaitingPrefix}{' '}
+            <strong>{counterpartyName}</strong>
+          </span>
+          <div className="mp-status-banner-actions">
+            <button
+              type="button"
+              className="mp-status-banner-btn mp-status-banner-btn--primary"
+              data-testid="mp-open-incoming-trade-btn"
+              onClick={onOpenTradeModal}
+            >
+              {str.incomingTradeViewBtn}
+            </button>
+            <button
+              type="button"
+              className="mp-status-banner-btn"
+              onClick={() =>
+                onRejectOrCancelTrade(
+                  isRecipient
+                    ? { type: 'reject_trade', tradeId: pendingTrade.id }
+                    : { type: 'cancel_trade', tradeId: pendingTrade.id },
+                )
+              }
+            >
+              {str.incomingTradeRejectBtn}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

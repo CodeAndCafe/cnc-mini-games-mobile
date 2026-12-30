@@ -48,6 +48,7 @@ import {
   type BauCuaOverlayScoreReport,
 } from './baucuaTypes';
 import './baucua.css';
+import './baucuaResponsive.css';
 
 export interface BauCuaGameOverlayProps {
   config: BauCuaOverlayConfig;

@@ -1,6 +1,6 @@
 import type { LocaleCode, ThemeMode } from '../../../shell/shellTypes';
 import { BOARD_TILES } from '../boardData';
-import { getTileBuildingAnchorNorm } from '../monopolyBoardMath';
+import { getTileBuildingAnchorNorm, getTileRectNorm } from '../monopolyBoardMath';
 import type { MonopolyGameState, TokenId } from '../monopolyTypes';
 import {
   computeAtlasSignature,
@@ -27,6 +27,7 @@ import {
   mat4Identity,
   unprojectRayToBoardPlane,
   type MeshData,
+  type OrbitViewProjScratch,
 } from './mobileWebglGeometry';
 
 interface GpuMesh {
@@ -183,6 +184,14 @@ export class MobileWebglScene {
   private tokenTexLoaded = new Set<TokenId>();
 
   private instScratch = new Float32Array(MAX_INSTANCES * INSTANCE_STRIDE_FLOATS);
+  private tmpModel = new Float32Array(16);
+  private vpScratch: OrbitViewProjScratch = {
+    view: new Float32Array(16),
+    proj: new Float32Array(16),
+    viewProj: mat4Identity(),
+    eye: [0, 1, 1],
+  };
+  private rgbaCache = new Map<string, [number, number, number, number]>();
   private lastAtlasSig = '';
   private imageLoadGen = 0;
   private lastViewProj: Float32Array = mat4Identity();
@@ -285,14 +294,22 @@ export class MobileWebglScene {
     );
   }
 
+  private getCachedRgba(hex: string): [number, number, number, number] {
+    let hit = this.rgbaCache.get(hex);
+    if (!hit) {
+      hit = hexToRgba(hex, 1);
+      this.rgbaCache.set(hex, hit);
+    }
+    return hit;
+  }
+
   private ensureAtlas(
     state: MonopolyGameState,
     locale: LocaleCode,
     theme: ThemeMode,
-    selectedTileIndex: number | null,
     onAsyncDirty: () => void,
   ): void {
-    const sig = computeAtlasSignature(state, locale, theme, selectedTileIndex, this.imageLoadGen);
+    const sig = computeAtlasSignature(state, locale, theme, null, this.imageLoadGen);
     if (sig === this.lastAtlasSig) return;
     this.lastAtlasSig = sig;
     const ok = renderMonopolyBoardAtlas(
@@ -300,7 +317,7 @@ export class MobileWebglScene {
       state,
       locale,
       theme,
-      selectedTileIndex,
+      null,
       () => {
         this.imageLoadGen += 1;
         onAsyncDirty();
@@ -398,7 +415,7 @@ export class MobileWebglScene {
     onAsyncDirty: () => void,
   ): void {
     const gl = this.gl;
-    this.ensureAtlas(state, locale, theme, selectedTileIndex, onAsyncDirty);
+    this.ensureAtlas(state, locale, theme, onAsyncDirty);
 
     gl.viewport(0, 0, pixelW, pixelH);
     if (theme === 'light') {
@@ -419,6 +436,7 @@ export class MobileWebglScene {
       sim.camera.targetX,
       sim.camera.targetZ,
       aspect,
+      this.vpScratch,
     );
     this.lastViewProj = viewProj;
 
@@ -433,7 +451,11 @@ export class MobileWebglScene {
     gl.uniform1i(this.uTexSampler, 0);
     gl.activeTexture(gl.TEXTURE0);
 
-    gl.uniformMatrix4fv(this.uTexModel, false, mat4EulerTRS(0, 0.002, 0, 0, 0, 0, 1, 1, 1));
+    gl.uniformMatrix4fv(
+      this.uTexModel,
+      false,
+      mat4EulerTRS(0, 0.002, 0, 0, 0, 0, 1, 1, 1, this.tmpModel),
+    );
     gl.uniform4f(this.uTexTint, 1, 1, 1, 1);
     gl.uniform1f(this.uTexCircle, 0);
     gl.bindTexture(gl.TEXTURE_2D, this.boardTex);
@@ -442,15 +464,36 @@ export class MobileWebglScene {
 
     // Physics-Tumbled 3D Ivory Dice (opaque)
     const d = sim.dice;
-    const diceTint: [number, number, number] =
-      d.isDoubles && d.hasRolled ? [1.0, 0.96, 0.78] : [1, 1, 1];
-    gl.uniform4f(this.uTexTint, diceTint[0], diceTint[1], diceTint[2], 1);
+    const isGoldDice = d.isDoubles && d.hasRolled;
+    gl.uniform4f(this.uTexTint, 1, isGoldDice ? 0.96 : 1, isGoldDice ? 0.78 : 1, 1);
     gl.bindTexture(gl.TEXTURE_2D, this.diceTex);
     gl.bindVertexArray(this.diceMesh.vao);
-    const m1 = mat4EulerTRS(d.x1, d.y1 + 0.002, d.z1, d.rx1, d.ry1, d.rz1, 0.056, 0.056, 0.056);
+    const m1 = mat4EulerTRS(
+      d.x1,
+      d.y1 + 0.002,
+      d.z1,
+      d.rx1,
+      d.ry1,
+      d.rz1,
+      0.056,
+      0.056,
+      0.056,
+      this.tmpModel,
+    );
     gl.uniformMatrix4fv(this.uTexModel, false, m1);
     gl.drawElements(gl.TRIANGLES, this.diceMesh.indexCount, gl.UNSIGNED_SHORT, 0);
-    const m2 = mat4EulerTRS(d.x2, d.y2 + 0.002, d.z2, d.rx2, d.ry2, d.rz2, 0.056, 0.056, 0.056);
+    const m2 = mat4EulerTRS(
+      d.x2,
+      d.y2 + 0.002,
+      d.z2,
+      d.rx2,
+      d.ry2,
+      d.rz2,
+      0.056,
+      0.056,
+      0.056,
+      this.tmpModel,
+    );
     gl.uniformMatrix4fv(this.uTexModel, false, m2);
     gl.drawElements(gl.TRIANGLES, this.diceMesh.indexCount, gl.UNSIGNED_SHORT, 0);
 
@@ -555,7 +598,7 @@ export class MobileWebglScene {
     // -----------------------------------------------------------------
     let cylCount = 0;
     for (const tok of sim.tokens.values()) {
-      const rgba = hexToRgba(tok.color, 1);
+      const rgba = this.getCachedRgba(tok.color);
       cylCount = this.pushInst(
         cylCount,
         tok.x,
@@ -597,7 +640,7 @@ export class MobileWebglScene {
     for (const tok of sim.tokens.values()) {
       const tex = this.ensureTokenTexture(tok.tokenId, onAsyncDirty);
       if (!tex) continue;
-      const rgba = hexToRgba(tok.color, 1);
+      const rgba = this.getCachedRgba(tok.color);
       const size = (tok.isTurn ? 0.082 : 0.068) * tok.scaleX;
       const mTok = mat4EulerTRS(
         tok.x,
@@ -609,6 +652,7 @@ export class MobileWebglScene {
         size,
         size * tok.scaleY,
         1,
+        this.tmpModel,
       );
       gl.uniformMatrix4fv(this.uTexModel, false, mTok);
       gl.uniform4f(this.uTexTint, rgba[0], rgba[1], rgba[2], 1);
@@ -698,6 +742,45 @@ export class MobileWebglScene {
     this.drawInstancedBatch(this.cylInstMesh, shadowCoinCount);
 
     let fxBoxCount = 0;
+    // GPU-instanced active-turn tile & selected-tile highlight quads (zero 1024px atlas redraw!)
+    const boardSpanWorld = 1 - (24 * 2) / 1024;
+    const activePlayer = state.players[state.currentPlayerIndex];
+    if (activePlayer && !activePlayer.bankrupt) {
+      const r = getTileRectNorm(activePlayer.position);
+      const cw = normToWorldXZ(r.cx, r.cy);
+      fxBoxCount = this.pushInst(
+        fxBoxCount,
+        cw.x,
+        0.0045,
+        cw.z,
+        0,
+        r.w * boardSpanWorld * 0.94,
+        0.0014,
+        r.h * boardSpanWorld * 0.94,
+        0.87,
+        0.66,
+        0.27,
+        0.28,
+      );
+    }
+    if (selectedTileIndex !== null && selectedTileIndex >= 0 && selectedTileIndex < 40) {
+      const r = getTileRectNorm(selectedTileIndex);
+      const cw = normToWorldXZ(r.cx, r.cy);
+      fxBoxCount = this.pushInst(
+        fxBoxCount,
+        cw.x,
+        0.0052,
+        cw.z,
+        0,
+        r.w * boardSpanWorld * 0.96,
+        0.0018,
+        r.h * boardSpanWorld * 0.96,
+        0.98,
+        0.8,
+        0.08,
+        0.36,
+      );
+    }
     if (sim.cardSpotlight) {
       const sp = sim.cardSpotlight;
       const isCh = sp.deck === 'chance';

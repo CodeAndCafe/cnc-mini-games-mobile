@@ -131,6 +131,8 @@ export class Board3DSimulation {
 
   private lastEventSeq = 0;
   private lastGameId = '';
+  private lastTurnNumber = 0;
+  private lastVersion = 0;
   private prevMonopolies = new Set<ColorGroup>();
   private initialized = false;
 
@@ -176,6 +178,8 @@ export class Board3DSimulation {
     this.lastEventSeq =
       state && state.events.length > 0 ? state.events[state.events.length - 1].seq : 0;
     this.lastGameId = state?.gameId ?? '';
+    this.lastTurnNumber = state?.turnNumber ?? 0;
+    this.lastVersion = state?.version ?? 0;
     this.prevMonopolies = state ? computeCompletedMonopolies(state) : new Set<ColorGroup>();
     this.initialized = false;
   }
@@ -350,6 +354,14 @@ export class Board3DSimulation {
     if (this.initialized && this.lastGameId && state.gameId && state.gameId !== this.lastGameId) {
       this.resetForNewMatch(state);
     }
+    const turnJump =
+      this.initialized &&
+      this.lastTurnNumber > 0 &&
+      state.turnNumber - this.lastTurnNumber > 1 &&
+      state.version - this.lastVersion > 1;
+    this.lastTurnNumber = state.turnNumber;
+    this.lastVersion = state.version;
+    const snapFast = reducedMotion || turnJump;
     const activePlayer = state.players[state.currentPlayerIndex];
 
     // 1. Sync buildings & trigger elastic drop-in whenever houses/hotels increase
@@ -357,7 +369,7 @@ export class Board3DSimulation {
       const p = state.properties[idx];
       const lvl = p ? (p.hotel ? 5 : p.houses) : 0;
       const prev = this.prevBuildingLevels.get(idx);
-      if (this.initialized && prev !== undefined && lvl > prev && !reducedMotion) {
+      if (this.initialized && prev !== undefined && lvl > prev && !snapFast) {
         this.buildingDropTimers.set(idx, 0);
       }
       this.prevBuildingLevels.set(idx, lvl);
@@ -420,7 +432,7 @@ export class Board3DSimulation {
           existing.lastTile = p.position;
           existing.lastInJail = p.inJail;
 
-          if (reducedMotion || steps.length === 0) {
+          if (snapFast || steps.length === 0) {
             existing.x = world.x;
             existing.z = world.z;
             existing.y = 0;
@@ -490,14 +502,14 @@ export class Board3DSimulation {
 
     if (newEvents.length > 0) {
       this.lastEventSeq = newEvents[0].seq;
-      if (!reducedMotion) {
+      if (!snapFast && newEvents.length <= 6) {
         newEvents.reverse();
         for (const ev of newEvents) {
           this.spawnEventFx(ev, state);
         }
       }
     }
-    if (hasNewMono && !reducedMotion) {
+    if (hasNewMono && !snapFast) {
       this.spawnRipple(0, 0, [0.98, 0.8, 0.12, 0.95], 0.45);
       this.spawnCoinFountain(0, 0, 14);
     }

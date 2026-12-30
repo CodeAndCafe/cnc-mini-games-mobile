@@ -11,6 +11,7 @@ import {
   type LudoAnimEvent,
   type LudoAnimEventType,
   type LudoBoardTheme,
+  type LudoCaptureTarget,
   type LudoEmoteId,
   type LudoGameMode,
   type LudoGameState,
@@ -131,14 +132,34 @@ function normLegalMoves(raw: unknown): LudoLegalMove[] {
       typeof m.targetHomeRank === 'number' && m.targetHomeRank >= 1
         ? Math.floor(m.targetHomeRank)
         : null;
+    const rawCaptureTargets = Array.isArray(m.captureTargets) ? m.captureTargets : [];
+    const captureTargets: LudoCaptureTarget[] = [];
+    for (const ct of rawCaptureTargets) {
+      const rec = asRec(ct);
+      if (!rec) continue;
+      const seatRaw = asStr(rec.seatColor);
+      if (!isValidLudoSeatColor(seatRaw)) continue;
+      captureTargets.push({
+        trackPos: Math.max(0, Math.floor(asNum(rec.trackPos, 0))),
+        seatColor: seatRaw,
+        horseIndex: Math.max(0, Math.min(3, Math.floor(asNum(rec.horseIndex, 0)))),
+        ...(typeof rec.playerId === 'string' ? { playerId: rec.playerId } : {}),
+      });
+    }
     const defaultLabel =
       actionType === 'deploy'
-        ? `Ra Chuồng Ngựa #${horseIndex + 1}`
-        : willCrown
-          ? `Ngựa #${horseIndex + 1} Về Đích (+${dieValue})`
+        ? captureTargets.length >= 2
+          ? `Ra Chuồng Ngựa #${horseIndex + 1} & ĐÁ x${captureTargets.length}!`
           : willCapture
-            ? `Ngựa #${horseIndex + 1} ĐÁ NGỰA (+${dieValue})`
-            : `Ngựa #${horseIndex + 1} Đi ${dieValue} bước`;
+            ? `Ra Chuồng Ngựa #${horseIndex + 1} & ĐÁ!`
+            : `Ra Chuồng Ngựa #${horseIndex + 1}`
+        : captureTargets.length >= 2
+          ? `Ngựa #${horseIndex + 1} ĐÁ x${captureTargets.length}! (+${dieValue})`
+          : willCrown
+            ? `Ngựa #${horseIndex + 1} Về Đích (+${dieValue})`
+            : willCapture
+              ? `Ngựa #${horseIndex + 1} ĐÁ NGỰA (+${dieValue})`
+              : `Ngựa #${horseIndex + 1} Đi ${dieValue} bước`;
     out.push({
       id: asStr(m.id, `${actionType}_h${horseIndex}_d${dieIndex}_${i}`),
       actionType,
@@ -146,14 +167,15 @@ function normLegalMoves(raw: unknown): LudoLegalMove[] {
       dieIndex,
       dieValue,
       path: normPathPoints(m.path),
-      willCapture,
+      willCapture: willCapture || captureTargets.length > 0,
       capturedPlayerId: typeof m.capturedPlayerId === 'string' ? m.capturedPlayerId : null,
       capturedHorseIndex:
         typeof m.capturedHorseIndex === 'number'
           ? Math.floor(m.capturedHorseIndex)
           : typeof m.captureHorse === 'number' && willCapture
             ? Math.floor(m.captureHorse)
-            : undefined,
+            : captureTargets[0]?.horseIndex,
+      ...(captureTargets.length > 0 ? { captureTargets } : {}),
       willCrown,
       targetTrack,
       targetHomeRank,

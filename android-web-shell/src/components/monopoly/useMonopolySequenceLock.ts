@@ -55,6 +55,8 @@ export function useMonopolySequenceLock(
   const [processedSeq, setProcessedSeq] = useState<number>(initialLastSeq);
   const lastSeqRef = useRef<number>(initialLastSeq);
   const lastGameIdRef = useRef<string>(gameState.gameId);
+  const lastTurnRef = useRef<number>(gameState.turnNumber);
+  const lastVersionRef = useRef<number>(gameState.version);
   const prevPositionsRef = useRef<Map<string, { pos: number; inJail: boolean }>>(
     new Map(gameState.players.map((p) => [p.id, { pos: p.position, inJail: p.inJail }])),
   );
@@ -99,6 +101,8 @@ export function useMonopolySequenceLock(
         state.events.length > 0 ? state.events[state.events.length - 1].seq : 0;
       lastSeqRef.current = nextLastSeq;
       lastGameIdRef.current = state.gameId;
+      lastTurnRef.current = state.turnNumber;
+      lastVersionRef.current = state.version;
       prevPhaseRef.current = state.phase;
       setProcessedSeq(nextLastSeq);
       prevPositionsRef.current = new Map(
@@ -135,6 +139,33 @@ export function useMonopolySequenceLock(
       const ev = gameState.events[i];
       if (ev.seq <= lastSeqRef.current) break;
       newEvents.push(ev);
+    }
+
+    const turnDelta = gameState.turnNumber - lastTurnRef.current;
+    const versionDelta = gameState.version - lastVersionRef.current;
+    lastTurnRef.current = gameState.turnNumber;
+    lastVersionRef.current = gameState.version;
+
+    // Multi-turn resync fast-forward (> 1 turn & > 1 version skipped, or > 6 events jumped at once):
+    // snap state immediately without locking modals on stale multi-turn hop chains!
+    if ((turnDelta > 1 && versionDelta > 1) || newEvents.length > 6) {
+      clearSeqTimers();
+      if (rollTimerRef.current !== null) {
+        window.clearTimeout(rollTimerRef.current);
+        rollTimerRef.current = null;
+      }
+      setIsRollingDice(false);
+      setIsSequenceLocked(false);
+      setIsCardRouletting(false);
+      setCardSpotlight(null);
+      prevPositionsRef.current = new Map(
+        gameState.players.map((p) => [p.id, { pos: p.position, inJail: p.inJail }]),
+      );
+      if (newEvents.length > 0) {
+        lastSeqRef.current = newEvents[0].seq;
+        setProcessedSeq(newEvents[0].seq);
+      }
+      return;
     }
 
     // Measure max token movement distance since previous state BEFORE updating prevPositionsRef

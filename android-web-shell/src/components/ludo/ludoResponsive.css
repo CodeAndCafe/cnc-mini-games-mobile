@@ -1,0 +1,294 @@
+/* Co Ca Ngua HD (Ludo) - Centered 3-Column Landscape, Tablet & Desktop Responsive Layout */
+
+/* Compact Portrait Phones (360px width) */
+@media (max-width: 380px) and (orientation: portrait) {
+  .ld-topbar {
+    padding: 4px 6px 3px;
+    gap: 4px;
+  }
+
+  .ld-topbar-left,
+  .ld-topbar-right {
+    gap: 3px;
+  }
+
+  .ld-title-pill {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+
+  .ld-players-strip {
+    padding: 2px 6px 3px;
+    gap: 4px;
+  }
+}
+
+/* Tablet Portrait (640px-879px) */
+@media (min-width: 640px) and (max-width: 879px) and (orientation: portrait) {
+  .ld-player-pill {
+    padding: 5px 12px;
+    font-size: 12.5px;
+  }
+
+  .ld-board-stage {
+    padding: 8px 18px;
+  }
+}
+
+/* Landscape Mobile Phones (640x360, 844x390, 915x412): 3-Column CENTERED Board */
+@media (orientation: landscape) and (max-height: 560px) {
+  .ld-shell {
+    display: grid;
+    grid-template-columns: minmax(156px, 24vw) minmax(0, 1fr) minmax(176px, 26vw);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 3px;
+  }
+
+  .ld-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 3px 6px 2px;
+  }
+
+  .ld-topbar-left,
+  .ld-topbar-right {
+    gap: 3px;
+  }
+
+  .ld-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    gap: 5px;
+  }
+
+  .ld-cam-bar {
+    width: auto;
+    flex-basis: auto;
+    flex-shrink: 0;
+    gap: 4px;
+    order: 2;
+  }
+
+  .ld-cam-pill {
+    min-width: 36px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  .ld-cam-reset-btn {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .ld-topbar-right {
+    order: 3;
+  }
+
+  .ld-banner {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0 8px;
+    padding: 3px 10px;
+  }
+
+  .ld-players-strip {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: stretch;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 6px;
+    padding: 4px 0 6px 8px;
+  }
+
+  .ld-player-pill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 11.5px;
+  }
+
+  .ld-player-name {
+    max-width: none;
+    flex: 1;
+  }
+
+  .ld-board-stage {
+    grid-column: 2;
+    grid-row: 3;
+    padding: 2px 0 6px;
+  }
+
+  .ld-dock {
+    grid-column: 3;
+    grid-row: 3;
+    justify-content: center;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 7px;
+    padding: 6px 8px 6px 6px;
+    border-top: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px 0 0 14px;
+  }
+
+  .ld-dock-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ld-roll-btn {
+    max-width: none;
+    min-height: 52px;
+    font-size: 13.5px;
+  }
+
+  .ld-moves-strip {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+    padding: 0;
+  }
+
+  .ld-move-chip {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .ld-emote-strip {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}
+
+/* Narrow Landscape Phones (e.g. 640x360..820x412): Hide Secondary HUD Chips to Keep Topbar Clip-Free */
+@media (orientation: landscape) and (max-width: 820px) and (max-height: 560px) {
+  .ld-hud-strip {
+    display: none;
+  }
+}
+
+/* Wide Tablets & Desktop WebView (>= 880px): 3-Column CENTERED Board */
+@media (min-width: 880px) and (min-height: 561px) {
+  .ld-shell {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 6px;
+  }
+
+  .ld-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    padding: 8px 16px 4px;
+  }
+
+  .ld-cam-bar {
+    width: auto;
+    flex-basis: auto;
+    order: 2;
+  }
+
+  .ld-topbar-right {
+    order: 3;
+  }
+
+  .ld-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .ld-banner {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0 16px;
+  }
+
+  .ld-players-strip {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: stretch;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 8px;
+    padding: 8px 0 12px 16px;
+  }
+
+  .ld-player-pill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 13px;
+  }
+
+  .ld-player-name {
+    max-width: none;
+    flex: 1;
+  }
+
+  .ld-board-stage {
+    grid-column: 2;
+    grid-row: 3;
+    padding: 4px 0 12px;
+  }
+
+  .ld-dock {
+    grid-column: 3;
+    grid-row: 3;
+    justify-content: center;
+    overflow-y: auto;
+    min-height: 0;
+    gap: 10px;
+    padding: 12px 16px 12px 12px;
+    border-top: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px 0 0 18px;
+  }
+
+  .ld-dock-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ld-roll-btn {
+    max-width: none;
+    min-height: 54px;
+    font-size: 15px;
+  }
+
+  .ld-moves-strip {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+    padding: 0;
+  }
+
+  .ld-move-chip {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .ld-emote-strip {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

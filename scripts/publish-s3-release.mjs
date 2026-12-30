@@ -43,9 +43,11 @@ const DEFAULT_S3_ENV_FILES = [
 ];
 
 const DEFAULT_CHANGELOG_VI = [
-  'Ra mắt tựa game thứ 7: Bầu Cua Tôm Cá 3D Studio-HD với 3 xúc xắc 3D, chạm kéo Nặn Bát chân thực, 3 chế độ chơi Tết (Tết Truyền Thống, Lễ Hội Nổ Hũ, Làm Cái Tranh Tài), Hũ Nổ Lì Xì Tam Bảo, 3 Thẻ Phép Tết, hỗ trợ 2-8 người chơi cùng 12 tài nguyên đồ họa .webp offline.',
-  'Nâng cấp toàn diện Bảng Xếp Hạng & Bậc Hạng v2: ra mắt Bảng Vàng Tổng Arcade hợp nhất 7 tựa game theo Điểm Sức Mạnh, hệ thống 7 bậc hạng ELO từ Đồng đến Thách Đấu, lọc chế độ/tìm kiếm người chơi và hiển thị thứ hạng trực tiếp trong màn Tài khoản.',
-  'Mở rộng Mèo Nổ Đại Chiến HD lên Party Pack 2-10 người chơi với bộ bài tự co giãn mượt mà trên điện thoại, đồng thời cân bằng lại 3 Boss cuối Gunny II (Vua Bom Mathias, Nữ Hoàng Băng Giá, Hắc Long Hủy Diệt) và hiển thị rõ ràng cơ chế Boss, hiệu ứng chiến trường, thanh trạng thái bất lợi cùng lý do mất máu/hạ gục chính xác (đóng gói offline trọn bộ 143 ảnh .webp).',
+  'Cờ Cá Ngựa chuẩn hướng ngược chiều kim đồng hồ Việt Nam, cơ chế đá ngựa trên đường đi và nâng cấp đồ hoạ 3D WebGL2 / 2.5D / 2D cùng quân cá ngựa điêu khắc.',
+  'Nâng cấp địa hình Gunny II vẽ tay phân tầng HD 1600x900 trên cả 5 bản đồ.',
+  'Tối ưu hiệu năng 3D/2D và sửa lỗi đồng bộ, bỏ tự kích hoạt giao dịch và hỗ trợ tự động giành lại quyền điều khiển trong Cờ Tỷ Phú.',
+  'Điều chỉnh tỷ lệ hiển thị rõ nét hơn và tối ưu giao diện xoay ngang căn giữa bàn chơi cho cả 7 mini-game.',
+  'Đồng bộ nhận diện logo Code & Cafe Mini-Games kèm biểu tượng tay cầm game trên toàn ứng dụng và biểu tượng launcher Android.',
 ];
 
 export function parseEnvFileContent(text) {

@@ -147,6 +147,7 @@ export interface PlayerState {
   bankruptciesInflicted: number;
   connected: boolean;
   ready: boolean;
+  isBotTakeover?: boolean;
   rollOffScore?: number;
 }
 

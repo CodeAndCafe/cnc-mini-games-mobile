@@ -133,6 +133,16 @@ export interface MonopolyUiStrings {
   exitLeaderboardBtn: string;
   waitingRematchTitle: string;
   waitingRematchRoom: string;
+  incomingTradeBannerPrefix: string;
+  incomingTradeViewBtn: string;
+  incomingTradeRejectBtn: string;
+  outgoingTradeWaitingPrefix: string;
+  reconnectingBanner: string;
+  resyncNowBtn: string;
+  botTakeoverBanner: string;
+  reclaimControlBtn: string;
+  roomClosedBanner: string;
+  roomClosedExitBtn: string;
 }
 
 const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
@@ -267,6 +277,16 @@ const MONOPOLY_STRINGS_VI: MonopolyUiStrings = {
   exitLeaderboardBtn: 'Về Bảng Xếp Hạng',
   waitingRematchTitle: 'Đang chờ người chơi khác vào phòng tái đấu...',
   waitingRematchRoom: 'Phòng',
+  incomingTradeBannerPrefix: 'Đề nghị giao dịch từ',
+  incomingTradeViewBtn: 'Xem Giao Dịch',
+  incomingTradeRejectBtn: 'Từ chối',
+  outgoingTradeWaitingPrefix: 'Đang chờ phản hồi giao dịch từ',
+  reconnectingBanner: 'Mất kết nối tạm thời, đang đồng bộ lại bàn cờ...',
+  resyncNowBtn: 'Đồng bộ ngay',
+  botTakeoverBanner: 'Bot đang tạm điều khiển do mất kết nối.',
+  reclaimControlBtn: 'Tiếp quản lại',
+  roomClosedBanner: 'Phòng chơi trực tuyến đã đóng hoặc hết hạn.',
+  roomClosedExitBtn: 'Về sảnh',
 };
 
 export function getMonopolyStrings(_locale: LocaleCode = 'vi'): MonopolyUiStrings {

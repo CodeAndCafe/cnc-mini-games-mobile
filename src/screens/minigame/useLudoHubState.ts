@@ -11,6 +11,7 @@ import {
   type LocalLudoStats,
   type LudoAiDifficulty,
   type LudoBoardTheme,
+  type LudoCameraMode,
   type LudoGameMode,
   type LudoLeaderboardEntry,
   type LudoLeaderboardModeFilter,
@@ -66,6 +67,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
 
   const [mode, setMode] = useState<LudoGameMode>('classic_vn');
   const [boardTheme, setBoardTheme] = useState<LudoBoardTheme>('royal_wood');
+  const [cameraMode, setCameraMode] = useState<LudoCameraMode>('3d');
   const [maxPlayers, setMaxPlayers] = useState<LudoPlayerCount>(4);
   const [aiDifficulty, setAiDifficulty] = useState<LudoAiDifficulty>('medium');
   const [launching, setLaunching] = useState<boolean>(false);
@@ -240,6 +242,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
       const launchRes = await openLudoOverlay({
         mode,
         boardTheme,
+        cameraMode,
         maxPlayers,
         aiDifficulty,
         isSoloAi: true,
@@ -271,6 +274,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     isLoggedIn,
     mode,
     boardTheme,
+    cameraMode,
     maxPlayers,
     aiDifficulty,
     authToken,
@@ -292,6 +296,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
       const launchRes = await openLudoOverlay({
         mode: room.mode,
         boardTheme: room.boardTheme,
+        cameraMode,
         maxPlayers: room.maxPlayers,
         aiDifficulty: room.aiDifficulty,
         isSoloAi: false,
@@ -319,6 +324,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
       selfDisplayName,
       authToken,
       effectiveGuestToken,
+      cameraMode,
       locale,
       theme,
       themePreset,
@@ -333,6 +339,8 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     setMode,
     boardTheme,
     setBoardTheme,
+    cameraMode,
+    setCameraMode,
     maxPlayers,
     setMaxPlayers,
     aiDifficulty,

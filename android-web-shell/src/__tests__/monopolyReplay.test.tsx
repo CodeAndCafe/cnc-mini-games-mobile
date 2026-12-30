@@ -607,7 +607,7 @@ describe('Monopoly replay reset, Sequence Lock gating, 3D sim reset, and online 
     });
     expect(rafQueue.size).toBe(0);
 
-    // Increment rematchKey -> disposes previous WebGL2 scene & creates fresh one!
+    // Increment rematchKey -> REUSES existing WebGL2 context (zero shader/buffer teardown stall!)
     act(() => {
       root!.render(
         <MobileBoardWebGL3D
@@ -624,14 +624,14 @@ describe('Monopoly replay reset, Sequence Lock gating, 3D sim reset, and online 
         />,
       );
     });
-    expect(disposeSpy).toHaveBeenCalledTimes(1);
-    expect(tryCreateSpy).toHaveBeenCalledTimes(2);
+    expect(disposeSpy).toHaveBeenCalledTimes(0);
+    expect(tryCreateSpy).toHaveBeenCalledTimes(1);
 
     // Unmount disposes WebGL2 scene cleanly
     act(() => {
       root!.unmount();
     });
-    expect(disposeSpy).toHaveBeenCalledTimes(2);
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
 
     // Mount & unmount MonopolyGameOverlay with audio triggered -> closes shared AudioContext cleanly
     root = createRoot(container);

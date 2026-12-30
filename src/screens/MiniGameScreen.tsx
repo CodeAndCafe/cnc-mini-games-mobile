@@ -674,6 +674,8 @@ export function MiniGameScreen() {
                 onSelectMode={ludo.setMode}
                 boardTheme={ludo.boardTheme}
                 onSelectBoardTheme={ludo.setBoardTheme}
+                cameraMode={ludo.cameraMode}
+                onSelectCameraMode={ludo.setCameraMode}
                 maxPlayers={ludo.maxPlayers}
                 onSelectMaxPlayers={ludo.setMaxPlayers}
                 aiDifficulty={ludo.aiDifficulty}

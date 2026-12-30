@@ -266,7 +266,7 @@
 }
 
 .mp-verified-badge--warning {
-  border-color: rgba(245, 158, 11, 0.72);
+  border-color: rgba(223, 168, 68, 0.72);
   background: rgba(120, 53, 15, 0.34);
   color: #fbbf24;
 }

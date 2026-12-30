@@ -7,7 +7,6 @@ import {
   canDeployWithDice,
   computeLudoLegalMoves,
   findCapturableOpponent,
-  getHorsesOnTrackTile,
   getNextCrownRank,
   hasOwnHorseOnTrack,
   hasShieldedOpponentBlocker,
@@ -47,7 +46,12 @@ export {
   rollDie,
 };
 
-const BOT_NAMES_VI = ['Kỳ Thủ Gió', 'Kỵ Sĩ Phin', 'Ngựa Ô Turbo', 'Bạch Mã Vương'];
+const BOT_NAMES_BY_SEAT: Record<'red' | 'blue' | 'yellow' | 'green', string> = {
+  red: 'Kỵ Sĩ Đỏ',
+  blue: 'Kỵ Sĩ Lam',
+  yellow: 'Kỵ Sĩ Vàng',
+  green: 'Kỵ Sĩ Ngọc',
+};
 const LUCKY_OUTCOMES: readonly LudoLuckyOutcome[] = ['bonus_turn', 'shield', 'boost2', 'jackpot'];
 
 function makeInitialHorses(): LudoHorseState[] {
@@ -77,7 +81,7 @@ export function createLocalLudoMatch(config: LudoOverlayConfig, seed?: number): 
       seatColor,
       playerType: isHuman ? config.playerType : 'bot',
       playerId: isHuman ? humanId : null,
-      displayName: isHuman ? humanName : BOT_NAMES_VI[idx % BOT_NAMES_VI.length],
+      displayName: isHuman ? humanName : BOT_NAMES_BY_SEAT[seatColor],
       isBot: !isHuman,
       horses: makeInitialHorses(),
       horsesFinished: 0,
@@ -230,6 +234,7 @@ function executeCaptureIfAny(
       horseIndex: moverHorse.index,
       fromTrack: targetTrack,
       toTrack: targetTrack,
+      path: [{ zone: 'track', trackPos: targetTrack }],
       capturedPlayerId: victim.player.id,
       capturedSeatColor: victim.player.seatColor,
       capturedHorseIndex: victim.horse.index,
@@ -255,22 +260,28 @@ function tryApplyTrackBoost(
   if (horse.zone !== 'track') return false;
   const startCell = LUDO_SEAT_START[player.seatColor];
   const fromTrack = horse.trackPos;
-  const path: LudoPathPoint[] = [{ zone: 'track', trackPos: fromTrack }];
-  let movedSteps = 0;
 
-  for (let step = 1; step <= boostSteps; step += 1) {
-    const nextSteps = horse.steps + step;
-    if (nextSteps > LUDO_HOME_ENTRY_STEPS) break;
-    const nextTrack = (startCell + nextSteps) % LUDO_TRACK_LENGTH;
-    if (hasOwnHorseOnTrack(player, nextTrack, horse.index)) break;
-    if (hasShieldedOpponentBlocker(state, player, nextTrack)) break;
-    path.push({ zone: 'track', trackPos: nextTrack });
-    movedSteps = step;
-    if (getHorsesOnTrackTile(state, nextTrack).some((occ) => occ.player.id !== player.id)) break;
+  // Find furthest valid final landing distance d in 1..boostSteps (Pass-Through Sweep Kick)
+  let movedSteps = 0;
+  for (let d = boostSteps; d >= 1; d -= 1) {
+    const nextSteps = horse.steps + d;
+    if (nextSteps > LUDO_HOME_ENTRY_STEPS) continue;
+    const finalTrack = (startCell + nextSteps) % LUDO_TRACK_LENGTH;
+    if (hasOwnHorseOnTrack(player, finalTrack, horse.index)) continue;
+    if (hasShieldedOpponentBlocker(state, player, finalTrack)) continue;
+    movedSteps = d;
+    break;
   }
 
   if (movedSteps <= 0) return false;
-  const destTrack = (startCell + horse.steps + movedSteps) % LUDO_TRACK_LENGTH;
+  const path: LudoPathPoint[] = [{ zone: 'track', trackPos: fromTrack }];
+  const traversedTracks: number[] = [];
+  for (let s = 1; s <= movedSteps; s += 1) {
+    const tile = (startCell + horse.steps + s) % LUDO_TRACK_LENGTH;
+    path.push({ zone: 'track', trackPos: tile });
+    traversedTracks.push(tile);
+  }
+  const destTrack = traversedTracks[traversedTracks.length - 1];
   horse.steps += movedSteps;
   horse.trackPos = destTrack;
   player.score += boostSteps >= 3 ? 25 : 35;
@@ -287,8 +298,11 @@ function tryApplyTrackBoost(
     callout: boostSteps >= 3 ? 'TĂNG TỐC +3!' : 'MAY MẮN +2!',
   });
 
-  if (executeCaptureIfAny(state, player, horse, destTrack)) {
-    state.bonusTurnPending = true;
+  // Sweep & kick EVERY unshielded opponent along traversed boost tiles
+  for (const tile of traversedTracks) {
+    if (executeCaptureIfAny(state, player, horse, tile)) {
+      state.bonusTurnPending = true;
+    }
   }
   return true;
 }
@@ -528,7 +542,16 @@ export function applyLudoMove(
       path: [fromPoint, ...move.path],
     });
 
-    if (move.targetTrack !== null && executeCaptureIfAny(state, actor, horse, move.targetTrack)) {
+    // Pass-Through Sweep Kick: sweep & kick EVERY unshielded opponent along traversed outer-track tiles
+    let sweptAny = false;
+    for (const node of move.path) {
+      if (node.zone === 'track' && typeof node.trackPos === 'number') {
+        if (executeCaptureIfAny(state, actor, horse, node.trackPos)) {
+          sweptAny = true;
+        }
+      }
+    }
+    if (sweptAny) {
       state.bonusTurnPending = true;
       earnedBonusReason = 'capture';
     }

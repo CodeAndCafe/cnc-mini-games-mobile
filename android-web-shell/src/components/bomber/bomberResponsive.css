@@ -1,0 +1,190 @@
+/* Dat Boom Dai Chien HD - Handheld 3-Column Landscape, Tablet & Desktop Responsive Layout */
+
+/* Compact Portrait Phones (360px width) */
+@media (max-width: 380px) and (orientation: portrait) {
+  .bm-topbar {
+    padding: 4px 6px 3px;
+    gap: 4px;
+  }
+
+  .bm-controls {
+    padding: 6px 8px 8px;
+    gap: 6px;
+  }
+
+  .bm-dpad {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+  }
+}
+
+/* Landscape Mobile Phones (640x360, 844x390, 915x412): Handheld 3-Column Centered Arena */
+@media (orientation: landscape) and (max-height: 560px) {
+  .bm-shell {
+    display: grid;
+    grid-template-columns: minmax(146px, 22vw) minmax(0, 1fr) minmax(146px, 22vw);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 3px;
+  }
+
+  .bm-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 3px 8px 2px;
+  }
+
+  .bm-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bm-boss-bar {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+
+  .bm-alert-banner {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+    padding: 3px 8px;
+  }
+
+  .bm-arena-wrap {
+    grid-column: 2;
+    grid-row: 4;
+    padding: 2px 0 6px;
+  }
+
+  .bm-controls {
+    display: contents;
+  }
+
+  .bm-perk-strip {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: center;
+    padding: 2px 4px;
+  }
+
+  .bm-dpad {
+    grid-column: 1;
+    grid-row: 3 / 5;
+    align-self: center;
+    justify-self: center;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    gap: 3px;
+    padding-left: 6px;
+  }
+
+  .bm-action-pad {
+    grid-column: 3;
+    grid-row: 2 / 5;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 144px;
+    padding-right: 6px;
+    gap: 7px;
+  }
+
+  .bm-act-btn {
+    min-height: 44px;
+  }
+
+  .bm-act-btn--bomb {
+    min-height: 60px;
+    font-size: 13.5px;
+  }
+}
+
+/* Wide Tablets & Desktop WebView (>= 880px): Centered 3-Column Handheld Arena */
+@media (min-width: 880px) and (min-height: 561px) {
+  .bm-shell {
+    display: grid;
+    grid-template-columns: minmax(168px, 210px) minmax(0, 1fr) minmax(168px, 210px);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 6px;
+  }
+
+  .bm-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 8px 16px 4px;
+  }
+
+  .bm-topbar-center {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .bm-boss-bar {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .bm-alert-banner {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+  }
+
+  .bm-arena-wrap {
+    grid-column: 2;
+    grid-row: 4;
+    padding: 4px 0 12px;
+  }
+
+  .bm-controls {
+    display: contents;
+  }
+
+  .bm-perk-strip {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: center;
+    padding: 4px 8px;
+  }
+
+  .bm-dpad {
+    grid-column: 1;
+    grid-row: 3 / 5;
+    align-self: center;
+    justify-self: center;
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(3, 50px);
+    gap: 4px;
+  }
+
+  .bm-action-pad {
+    grid-column: 3;
+    grid-row: 2 / 5;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 172px;
+    gap: 8px;
+  }
+
+  .bm-act-btn {
+    min-height: 48px;
+    font-size: 12px;
+  }
+
+  .bm-act-btn--bomb {
+    min-height: 66px;
+    font-size: 14px;
+  }
+}

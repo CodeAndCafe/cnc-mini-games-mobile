@@ -674,6 +674,7 @@ export function advanceTurnToNextPlayer(state: MonopolyGameState): void {
   state.pendingTaxChoice = null;
   state.pendingUtilityRoll = false;
   state.pendingUtilityTileIndex = null;
+  state.activeTrade = null;
   const nextPlayer = state.players[nextIdx];
   nextPlayer.doublesCount = 0;
   if (finalizeGameIfOver(state)) return;

@@ -240,7 +240,7 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
   onZoomedChange,
 }: MobileBoardCanvasProps) {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const timings = getPacingTimings(gameSpeed);
+  const timings = useMemo(() => getPacingTimings(gameSpeed), [gameSpeed]);
   const timingsRef = useRef(timings);
   timingsRef.current = timings;
   const isRollingDiceRef = useRef(isRollingDice);
@@ -248,6 +248,14 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
   const pausedRef = useRef<boolean>(paused);
   pausedRef.current = paused;
   const lastMatchKeyRef = useRef<string>(`${state.gameId}:${rematchKey}`);
+  const lastTurnRef = useRef<number>(state.turnNumber);
+  const lastVersionRef = useRef<number>(state.version);
+  const gridSizeRef = useRef<{ w: number; h: number }>({ w: 360, h: 360 });
+  const reducedMotionRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -280,7 +288,7 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
   const perspectiveRef = useRef<boolean>(perspective25d);
   perspectiveRef.current = perspective25d;
 
-  const str = getMonopolyStrings(locale);
+  const str = useMemo(() => getMonopolyStrings(locale), [locale]);
 
   const playerColorById = useMemo(() => {
     const map = new Map<string, string>();
@@ -324,7 +332,8 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
     if (!el) return;
     const { x, y, scale, dragging } = camRef.current;
     el.classList.toggle('mp-board-frame--dragging', dragging);
-    const tilt = perspectiveRef.current ? 'perspective(1050px) rotateX(20deg)' : '';
+    // Gentle 12deg tilt + 0.95 scale prevents bottom GO/Jail corner clipping inside overflow:hidden!
+    const tilt = perspectiveRef.current ? 'perspective(1100px) rotateX(12deg) scale(0.95)' : '';
     if (scale > 1.005 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5) {
       el.style.transform = `${tilt ? `${tilt} ` : ''}translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
     } else if (tilt) {
@@ -369,11 +378,10 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
     };
   }, []);
 
-  // GPU-only translate3d tile-by-tile token animation (ZERO left/top layout thrashing!)
+  // GPU-only translate3d tile-by-tile token animation (ZERO clientWidth/left/top layout thrashing!)
   const paintTokensDom = useCallback((nowMs: number) => {
-    const grid = gridRef.current;
-    const gridW = grid?.clientWidth || 360;
-    const gridH = grid?.clientHeight || 360;
+    const gridW = gridSizeRef.current.w;
+    const gridH = gridSizeRef.current.h;
     const dtMs = tokenLastTsRef.current > 0 ? Math.min(50, nowMs - tokenLastTsRef.current) : 16;
     tokenLastTsRef.current = nowMs;
 
@@ -493,6 +501,8 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
     const matchKey = `${state.gameId}:${rematchKey}`;
     if (matchKey !== lastMatchKeyRef.current) {
       lastMatchKeyRef.current = matchKey;
+      lastTurnRef.current = state.turnNumber;
+      lastVersionRef.current = state.version;
       tokenAnimMapRef.current.clear();
       if (tokenRafRef.current !== null) {
         window.cancelAnimationFrame(tokenRafRef.current);
@@ -501,9 +511,11 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
       }
     }
 
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const turnJump =
+      state.turnNumber - lastTurnRef.current > 1 && state.version - lastVersionRef.current > 1;
+    lastTurnRef.current = state.turnNumber;
+    lastVersionRef.current = state.version;
+    const snapFast = reducedMotionRef.current || turnJump;
     const map = tokenAnimMapRef.current;
     const activeIds = new Set<string>();
     let needsAnim = false;
@@ -536,7 +548,7 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
         prev.lastTile = player.position;
         prev.lastInJail = player.inJail;
 
-        if (reducedMotion || stepTiles.length === 0) {
+        if (snapFast || stepTiles.length === 0) {
           prev.curX = nx;
           prev.curY = ny;
           prev.queue = [];
@@ -580,13 +592,22 @@ export const MobileBoardCanvas = memo(function MobileBoardCanvas({
       tokenLastTsRef.current = 0;
       tokenRafRef.current = window.requestAnimationFrame(paintTokensDom);
     }
-  }, [tokenTargets, paintTokensDom, state.gameId, rematchKey]);
+  }, [tokenTargets, paintTokensDom, state.gameId, state.turnNumber, rematchKey]);
 
-  // Reposition pixel-based translate3d tokens on resize
+  // Cache grid pixel dimensions on mount & ResizeObserver (zero reflow inside paintTokensDom!)
   useEffect(() => {
     const grid = gridRef.current;
-    if (!grid || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
+    if (!grid) return;
+    const w = grid.clientWidth || 360;
+    const h = grid.clientHeight || 360;
+    gridSizeRef.current = { w, h };
+    paintTokensDom(performance.now());
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      const nextW = Math.max(1, Math.round((box && box.width > 0 ? box.width : grid.clientWidth) || 360));
+      const nextH = Math.max(1, Math.round((box && box.height > 0 ? box.height : grid.clientHeight) || 360));
+      gridSizeRef.current = { w: nextW, h: nextH };
       paintTokensDom(performance.now());
     });
     ro.observe(grid);

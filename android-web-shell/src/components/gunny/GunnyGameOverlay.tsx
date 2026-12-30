@@ -40,6 +40,7 @@ import {
 } from './gunnyTypes';
 import './gunny.css';
 import './gunnyBossHud.css';
+import './gunnyResponsive.css';
 
 export interface GunnyGameOverlayProps {
   config: GunnyLaunchConfig;

@@ -368,6 +368,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
   const lastGameKeyRef = useRef<string>(`${state.gameId}:${rematchKey}`);
   const prevMonopoliesRef = useRef<Set<ColorGroup>>(computeCompletedMonopolies(state));
   const dimsRef = useRef<{ cssW: number; cssH: number; dpr: number }>({ cssW: 0, cssH: 0, dpr: 1 });
+  const reducedMotionRef = useRef<boolean>(getPreferredReducedMotion());
   const pausedRef = useRef<boolean>(paused);
   pausedRef.current = paused;
   const wakeLoopRef = useRef<(() => void) | null>(null);
@@ -379,10 +380,9 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const syncSize = (): { w: number; h: number } => {
-      const rect = canvas.getBoundingClientRect();
-      const cssW = Math.max(1, Math.round(rect.width || canvas.clientWidth || 320));
-      const cssH = Math.max(1, Math.round(rect.height || canvas.clientHeight || 320));
+    const applySize = (rawW: number, rawH: number): { w: number; h: number } => {
+      const cssW = Math.max(1, Math.round(rawW || 320));
+      const cssH = Math.max(1, Math.round(rawH || 320));
       const dpr = getFxDpr();
       if (
         dimsRef.current.cssW !== cssW ||
@@ -397,6 +397,22 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
       return { w: cssW, h: cssH };
     };
 
+    const measureSize = (): { w: number; h: number } => {
+      const rect = canvas.getBoundingClientRect();
+      return applySize(rect.width || canvas.clientWidth || 320, rect.height || canvas.clientHeight || 320);
+    };
+
+    // Cached size read inside RAF tick -> ZERO getBoundingClientRect() layout thrash at 60fps!
+    const getCachedSize = (): { w: number; h: number } => {
+      if (dimsRef.current.cssW <= 0 || dimsRef.current.cssH <= 0) {
+        return measureSize();
+      }
+      ctx.setTransform(dimsRef.current.dpr, 0, 0, dimsRef.current.dpr, 0, 0);
+      return { w: dimsRef.current.cssW, h: dimsRef.current.cssH };
+    };
+
+    measureSize();
+
     const stopLoop = () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
@@ -410,7 +426,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
       const dt = lastTsRef.current > 0 ? Math.min(0.05, (now - lastTsRef.current) / 1000) : 0.016;
       lastTsRef.current = now;
 
-      const { w, h } = syncSize();
+      const { w, h } = getCachedSize();
       const remaining = drawFxFrame(ctx, w, h, entitiesRef.current, dt);
       if (remaining > 0 && !isDocumentHidden() && !pausedRef.current) {
         rafRef.current = window.requestAnimationFrame(tick);
@@ -437,6 +453,19 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
     wakeLoopRef.current = wakeLoop;
     stopLoopRef.current = stopLoop;
 
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver((entries) => {
+        const box = entries[0]?.contentRect;
+        if (box && box.width > 0 && box.height > 0) {
+          applySize(box.width, box.height);
+        } else {
+          measureSize();
+        }
+      });
+      ro.observe(canvas);
+    }
+
     const unsubVis = subscribeDocumentVisibility((hidden) => {
       if (hidden) {
         stopLoop();
@@ -448,6 +477,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
     return () => {
       wakeLoopRef.current = null;
       stopLoopRef.current = null;
+      ro?.disconnect();
       unsubVis();
       stopLoop();
     };
@@ -501,7 +531,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
       lastSeqRef.current = newEvents[0].seq;
     }
 
-    if (getPreferredReducedMotion()) return;
+    if (reducedMotionRef.current || newEvents.length > 6) return;
 
     const str = getMonopolyStrings(locale);
     const list = entitiesRef.current;
@@ -700,7 +730,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
   useEffect(() => {
     if (!cardSpotlight || cardSpotlight.nonce === lastSpotNonceRef.current) return;
     lastSpotNonceRef.current = cardSpotlight.nonce;
-    if (getPreferredReducedMotion()) return;
+    if (reducedMotionRef.current) return;
 
     const list = entitiesRef.current;
     const isChance = cardSpotlight.deck === 'chance';
@@ -747,7 +777,7 @@ export const MobileFxCanvas = memo(function MobileFxCanvas({
   useEffect(() => {
     if (!cardMoodBurst || cardMoodBurst.nonce === lastMoodNonceRef.current) return;
     lastMoodNonceRef.current = cardMoodBurst.nonce;
-    if (getPreferredReducedMotion()) return;
+    if (reducedMotionRef.current) return;
 
     const str = getMonopolyStrings(locale);
     const list = entitiesRef.current;

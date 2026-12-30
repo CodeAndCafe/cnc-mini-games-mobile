@@ -5,6 +5,13 @@ import {
   type CanvasPoint,
   type LudoBoardMetrics,
 } from './ludoBoardLayout';
+import {
+  pushCallout,
+  spawnConfettiBurst,
+  spawnDizzyStars,
+  spawnDustBurst,
+  spawnShockwave,
+} from './ludoFxHelpers';
 import type {
   LudoAnimEvent,
   LudoAnimSpeed,
@@ -78,6 +85,8 @@ export interface LudoVisualTimeline {
   queue: LudoAnimEvent[];
   activeDice: LudoDiceAnim | null;
   activeHorse: LudoHorseAnim | null;
+  activeKnockbacks: LudoHorseAnim[];
+  pendingStepCaptures: LudoAnimEvent[];
   hitstopTimer: number;
   shakeTimer: number;
   shakeMag: number;
@@ -106,6 +115,8 @@ export function createLudoVisualTimeline(initialSeq = 0): LudoVisualTimeline {
     queue: [],
     activeDice: null,
     activeHorse: null,
+    activeKnockbacks: [],
+    pendingStepCaptures: [],
     hitstopTimer: 0,
     shakeTimer: 0,
     shakeMag: 0,
@@ -119,7 +130,14 @@ export function createLudoVisualTimeline(initialSeq = 0): LudoVisualTimeline {
 }
 
 export function isLudoTimelineBusy(tl: LudoVisualTimeline): boolean {
-  return Boolean(tl.activeDice || tl.activeHorse || tl.queue.length > 0 || tl.hitstopTimer > 0);
+  return Boolean(
+    tl.activeDice ||
+      tl.activeHorse ||
+      tl.activeKnockbacks.length > 0 ||
+      tl.pendingStepCaptures.length > 0 ||
+      tl.queue.length > 0 ||
+      tl.hitstopTimer > 0,
+  );
 }
 
 export function ingestLudoEvents(
@@ -136,109 +154,67 @@ export function ingestLudoEvents(
   }
 }
 
-function spawnDustBurst(tl: LudoVisualTimeline, x: number, y: number, color: string, count = 7): void {
-  for (let i = 0; i < count; i += 1) {
-    const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const spd = 28 + Math.random() * 44;
-    tl.particles.push({
-      x,
-      y,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 12,
-      gravity: 65,
-      size: 3 + Math.random() * 3.5,
-      color,
-      alpha: 0.9,
-      life: 0,
-      maxLife: 0.34 + Math.random() * 0.16,
-      shape: 'circle',
-      rotation: 0,
-      spin: 0,
-    });
-  }
-}
-
-function spawnShockwave(tl: LudoVisualTimeline, x: number, y: number, color: string, size = 16): void {
-  tl.particles.push({
-    x,
-    y,
-    vx: 0,
-    vy: 0,
-    gravity: 0,
-    size,
-    color,
-    alpha: 0.95,
-    life: 0,
-    maxLife: 0.42,
-    shape: 'ring',
-    rotation: 0,
-    spin: 0,
-  });
-}
-
-function spawnConfettiBurst(tl: LudoVisualTimeline, x: number, y: number, count = 34): void {
-  const palette = ['#eab308', '#ef4444', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6', '#22d3ee'];
-  for (let i = 0; i < count; i += 1) {
-    const ang = Math.random() * Math.PI * 2;
-    const spd = 60 + Math.random() * 190;
-    tl.particles.push({
-      x,
-      y,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 90,
-      gravity: 280,
-      size: 4 + Math.random() * 5,
-      color: palette[i % palette.length],
-      alpha: 1,
-      life: 0,
-      maxLife: 0.85 + Math.random() * 0.6,
-      shape: i % 3 === 0 ? 'star' : 'rect',
-      rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 11,
-    });
-  }
-}
-
-function spawnDizzyStars(tl: LudoVisualTimeline, x: number, y: number, count = 2): void {
-  for (let i = 0; i < count; i += 1) {
-    tl.particles.push({
-      x: x + (Math.random() - 0.5) * 14,
-      y: y + (Math.random() - 0.5) * 14,
-      vx: (Math.random() - 0.5) * 38,
-      vy: -25 - Math.random() * 35,
-      gravity: 40,
-      size: 5 + Math.random() * 3,
-      color: i % 2 === 0 ? '#fef08a' : '#fb923c',
-      alpha: 1,
-      life: 0,
-      maxLife: 0.45,
-      shape: 'star',
-      rotation: Math.random() * Math.PI,
-      spin: 8,
-    });
-  }
-}
-
-function pushCallout(
+function triggerCaptureKnockback(
   tl: LudoVisualTimeline,
-  text: string,
-  x: number,
-  y: number,
-  color: string,
-  bg: string,
-  starburst = false,
+  evt: LudoAnimEvent,
+  metrics: LudoBoardMetrics,
+  muted: boolean,
+  reducedMotion: boolean,
 ): void {
-  tl.callouts.push({
-    text,
-    x,
-    y,
-    color,
-    bg,
+  const seat: LudoSeatColor = evt.seatColor ?? 'red';
+  const victimSeat: LudoSeatColor = evt.capturedSeatColor ?? 'yellow';
+  const victimIdx = evt.capturedHorseIndex ?? 0;
+  const captureTrack = evt.toTrack ?? evt.fromTrack ?? 0;
+  const capturePt = resolvePathPointCanvas({ zone: 'track', trackPos: captureTrack }, metrics, seat);
+
+  tl.shakeTimer = reducedMotion ? 0 : 0.3;
+  tl.shakeMag = metrics.cellSize * 0.22;
+  playLudoSound('capture', muted);
+  spawnShockwave(tl, capturePt.x, capturePt.y, '#ef4444', metrics.cellSize * 0.55);
+  spawnDustBurst(tl, capturePt.x, capturePt.y, '#fb923c', 12);
+  pushCallout(
+    tl,
+    evt.callout ?? 'ĐÁ BAY!',
+    capturePt.x,
+    capturePt.y - metrics.cellSize * 0.85,
+    '#fef08a',
+    '#dc2626',
+    true,
+  );
+
+  const dur = reducedMotion ? 0.14 : 0.68;
+  tl.activeKnockbacks.push({
+    kind: 'knockback',
+    playerId: evt.capturedPlayerId ?? '',
+    seatColor: victimSeat,
+    horseIndex: victimIdx,
+    path: [
+      { zone: 'track', trackPos: captureTrack },
+      { zone: 'stable', seatColor: victimSeat, slotIndex: victimIdx },
+    ],
     elapsed: 0,
-    duration: starburst ? 1.15 : 1.05,
-    scale: starburst ? 1.2 : 1,
-    starburst,
+    stepDuration: dur,
+    totalDuration: dur,
+    lastStepIndex: -1,
+    trail: [],
   });
+}
+
+function attachFollowingStepCaptures(tl: LudoVisualTimeline, hopPath: readonly LudoPathPoint[]): void {
+  const pathTracks = new Set<number>();
+  for (let i = 1; i < hopPath.length; i += 1) {
+    const node = hopPath[i];
+    if (node.zone === 'track' && typeof node.trackPos === 'number') pathTracks.add(node.trackPos);
+  }
+  while (tl.queue.length > 0 && tl.queue[0].type === 'horse_capture') {
+    const nextCap = tl.queue[0];
+    const capTrack = nextCap.toTrack ?? nextCap.fromTrack;
+    if (typeof capTrack === 'number' && pathTracks.has(capTrack)) {
+      tl.pendingStepCaptures.push(tl.queue.shift()!);
+    } else {
+      break;
+    }
+  }
 }
 
 function startNextQueuedEvent(
@@ -339,6 +315,7 @@ function startNextQueuedEvent(
           lastStepIndex: -1,
           trail: [],
         };
+        attachFollowingStepCaptures(tl, hopPath);
         if (evt.type === 'tile_boost') {
           playLudoSound('boost', muted);
           const startPt = resolvePathPointCanvas(hopPath[0], metrics, seat, evt.horseIndex ?? 0);
@@ -349,37 +326,8 @@ function startNextQueuedEvent(
     }
 
     if (evt.type === 'horse_capture') {
-      const victimSeat: LudoSeatColor = evt.capturedSeatColor ?? 'yellow';
-      const victimIdx = evt.capturedHorseIndex ?? 0;
-      const capturePt =
-        typeof evt.toTrack === 'number'
-          ? resolvePathPointCanvas({ zone: 'track', trackPos: evt.toTrack }, metrics, seat)
-          : { x: metrics.centerX, y: metrics.centerY };
-
-      tl.hitstopTimer = reducedMotion ? 0 : 0.08;
-      tl.shakeTimer = reducedMotion ? 0 : 0.32;
-      tl.shakeMag = metrics.cellSize * 0.22;
-      playLudoSound('capture', muted);
-      spawnShockwave(tl, capturePt.x, capturePt.y, '#ef4444', metrics.cellSize * 0.55);
-      spawnDustBurst(tl, capturePt.x, capturePt.y, '#fb923c', 12);
-      pushCallout(tl, evt.callout ?? 'ĐÁ BAY!', capturePt.x, capturePt.y - metrics.cellSize * 0.85, '#fef08a', '#dc2626', true);
-
-      const dur = reducedMotion ? 0.14 : 0.68;
-      tl.activeHorse = {
-        kind: 'knockback',
-        playerId: evt.capturedPlayerId ?? '',
-        seatColor: victimSeat,
-        horseIndex: victimIdx,
-        path: [
-          { zone: 'track', trackPos: evt.toTrack ?? 0 },
-          { zone: 'stable', seatColor: victimSeat, slotIndex: victimIdx },
-        ],
-        elapsed: 0,
-        stepDuration: dur,
-        totalDuration: dur,
-        lastStepIndex: -1,
-        trail: [],
-      };
+      tl.hitstopTimer = reducedMotion ? 0 : 0.06;
+      triggerCaptureKnockback(tl, evt, metrics, muted, reducedMotion);
       return;
     }
 
@@ -416,6 +364,7 @@ function startNextQueuedEvent(
           lastStepIndex: -1,
           trail: [],
         };
+        attachFollowingStepCaptures(tl, evt.path);
         return;
       }
       continue;
@@ -543,12 +492,30 @@ export function stepLudoVisualTimeline(
           }
         }
       }
+      // Pass-Through Sweep Kick: trigger victim knockback at the exact moment stallion LANDS on their tile!
+      if (tl.pendingStepCaptures.length > 0) {
+        const landedCount = Math.min(steps, Math.floor(h.elapsed / Math.max(0.01, h.stepDuration)));
+        for (let k = 1; k <= landedCount; k += 1) {
+          const landedNode = h.path[k];
+          if (landedNode?.zone !== 'track' || typeof landedNode.trackPos !== 'number') continue;
+          for (let ci = tl.pendingStepCaptures.length - 1; ci >= 0; ci -= 1) {
+            const cap = tl.pendingStepCaptures[ci];
+            if ((cap.toTrack ?? cap.fromTrack) === landedNode.trackPos) {
+              tl.pendingStepCaptures.splice(ci, 1);
+              triggerCaptureKnockback(tl, cap, metrics, muted, reducedMotion);
+            }
+          }
+        }
+      }
       const pose = computeHorseAnimPose(h, metrics);
       h.trail.push({ x: pose.x, y: pose.y - pose.liftZ * 0.7 });
       if (h.trail.length > 14) h.trail.shift();
     }
 
     if (totalProgress >= 1) {
+      while (tl.pendingStepCaptures.length > 0) {
+        triggerCaptureKnockback(tl, tl.pendingStepCaptures.shift()!, metrics, muted, reducedMotion);
+      }
       const endNode = h.path[h.path.length - 1];
       if (endNode && !reducedMotion) {
         const endPt = resolvePathPointCanvas(endNode, metrics, h.seatColor, h.horseIndex);
@@ -556,6 +523,24 @@ export function stepLudoVisualTimeline(
       }
       tl.activeHorse = null;
       startNextQueuedEvent(tl, metrics, muted, reducedMotion);
+    }
+  }
+
+  // 2b. Step concurrent sweep knockback flights back to stable
+  for (let i = tl.activeKnockbacks.length - 1; i >= 0; i -= 1) {
+    const kb = tl.activeKnockbacks[i];
+    kb.elapsed += scaledDt;
+    if (!reducedMotion && Math.random() < 0.45) {
+      const pose = computeHorseAnimPose(kb, metrics);
+      spawnDizzyStars(tl, pose.x, pose.y - pose.liftZ, 1);
+    }
+    if (kb.elapsed >= kb.totalDuration) {
+      const endNode = kb.path[kb.path.length - 1];
+      if (endNode && !reducedMotion) {
+        const endPt = resolvePathPointCanvas(endNode, metrics, kb.seatColor, kb.horseIndex);
+        spawnDustBurst(tl, endPt.x, endPt.y, LUDO_SEAT_VISUALS[kb.seatColor].light, 8);
+      }
+      tl.activeKnockbacks.splice(i, 1);
     }
   }
 
@@ -687,6 +672,28 @@ export function getActiveHorsePose(
   const h = tl.activeHorse;
   if (h && h.playerId === playerId && h.horseIndex === horseIndex) {
     return computeHorseAnimPose(h, metrics);
+  }
+  for (let i = 0; i < tl.activeKnockbacks.length; i += 1) {
+    const kb = tl.activeKnockbacks[i];
+    if (kb.playerId === playerId && kb.horseIndex === horseIndex) {
+      return computeHorseAnimPose(kb, metrics);
+    }
+  }
+  for (let i = 0; i < tl.pendingStepCaptures.length; i += 1) {
+    const cap = tl.pendingStepCaptures[i];
+    if (cap.capturedPlayerId === playerId && cap.capturedHorseIndex === horseIndex) {
+      const victimSeat: LudoSeatColor = cap.capturedSeatColor ?? 'yellow';
+      const capTrack = cap.toTrack ?? cap.fromTrack;
+      if (typeof capTrack === 'number') {
+        const pt = resolvePathPointCanvas(
+          { zone: 'track', trackPos: capTrack },
+          metrics,
+          victimSeat,
+          horseIndex,
+        );
+        return { x: pt.x, y: pt.y, liftZ: 0, scaleX: 1, scaleY: 1, rotation: 0, dizzy: false, trail: [] };
+      }
+    }
   }
   // Pin horses that have queued animations so neither moving horses nor capture victims
   // teleport to their post-move state before earlier dice/hop animations finish.

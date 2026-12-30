@@ -13,6 +13,7 @@ import {
   verifyLudoResult,
   type GameResultEnvelope,
 } from '../../lib/gameResultVerifier';
+import { LudoBoardWebGL3D } from './board3d/LudoBoardWebGL3D';
 import { chooseLudoBotMove } from './ludoAi';
 import {
   createLudoVisualTimeline,
@@ -32,6 +33,7 @@ import {
   computeBoardMetrics,
   getNextBoardTheme,
   hitTestLudoBoard,
+  unproject25dPoint,
   type LudoBoardMetrics,
 } from './ludoBoardLayout';
 import {
@@ -54,18 +56,26 @@ import {
   LudoRulesModal,
 } from './LudoModals';
 import {
-  normalizeServerLudoSnapshot,
   postLudoAction,
   postLudoLeaveRoom,
   postLudoRematch,
   postLudoStepAi,
   subscribeLudoRoomStream,
 } from './ludoOnlineClient';
+import {
+  detectReducedMotion,
+  initLudoMatchState,
+  nextLudoAnimSpeed,
+  resolveEmoteSpec,
+  resolveLocalLudoActorId,
+} from './ludoOverlayHelpers';
 import { renderLudoFrame } from './ludoRenderer';
 import {
-  LUDO_EMOTE_LIST,
+  readPersistedLudoCameraMode,
+  writePersistedLudoCameraMode,
   type LudoAnimSpeed,
   type LudoBoardTheme,
+  type LudoCameraMode,
   type LudoEmoteId,
   type LudoGameState,
   type LudoLegalMove,
@@ -73,6 +83,7 @@ import {
   type LudoOverlayScoreReport,
 } from './ludoTypes';
 import './LudoGameOverlay.css';
+import './ludoResponsive.css';
 
 export interface LudoGameOverlayProps {
   config: LudoOverlayConfig;
@@ -86,79 +97,6 @@ export interface LudoGameOverlayProps {
 
 const CANVAS_LOGICAL_SIZE = 720;
 
-const EXTRA_WEB_EMOTES: Partial<Record<LudoEmoteId, { icon: string; labelVi: string }>> = {
-  oops: { icon: '😅', labelVi: 'Ối trời!' },
-  crown: { icon: '👑', labelVi: 'Vương miện!' },
-};
-
-function resolveEmoteSpec(id: LudoEmoteId): { icon: string; labelVi: string } | undefined {
-  return LUDO_EMOTE_LIST.find((e) => e.id === id) ?? EXTRA_WEB_EMOTES[id];
-}
-
-function detectReducedMotion(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  } catch {
-    return false;
-  }
-}
-
-function initMatchState(config: LudoOverlayConfig): {
-  state: LudoGameState;
-  isOnline: boolean;
-  serverVerified: GameResultEnvelope | null;
-  myActorId: string | null;
-} {
-  const snap = normalizeServerLudoSnapshot(config.initialState);
-  if (snap?.gameState) {
-    return {
-      state: snap.gameState,
-      isOnline: Boolean(config.roomId),
-      serverVerified: snap.verifiedResult ?? null,
-      myActorId: snap.myActorId ?? null,
-    };
-  }
-  return {
-    state: createLocalLudoMatch(config),
-    isOnline: Boolean(config.roomId),
-    serverVerified: null,
-    myActorId: null,
-  };
-}
-
-function resolveLocalActorId(
-  state: LudoGameState,
-  config: LudoOverlayConfig,
-  serverMyActorId?: string | null,
-): string {
-  if (serverMyActorId && state.players.some((p) => p.id === serverMyActorId)) {
-    return serverMyActorId;
-  }
-  if (config.myPlayerId) {
-    const byMyId = state.players.find(
-      (p) => p.id === config.myPlayerId || p.playerId === config.myPlayerId,
-    );
-    if (byMyId) return byMyId.id;
-  }
-  if (config.playerId) {
-    const prefixed = `${config.playerType}:${config.playerId}`;
-    const byPlayer = state.players.find(
-      (p) => p.id === prefixed || p.id === config.playerId || p.playerId === config.playerId,
-    );
-    if (byPlayer) return byPlayer.id;
-  }
-  const human = state.players.find((p) => !p.isBot);
-  return human?.id ?? state.players[0]?.id ?? 'ludo-self';
-}
-
-function nextAnimSpeed(cur: LudoAnimSpeed): LudoAnimSpeed {
-  return cur === 1 ? 1.5 : cur === 1.5 ? 2 : 1;
-}
-
 export function LudoGameOverlay({
   config,
   containerMode = 'viewport',
@@ -168,13 +106,18 @@ export function LudoGameOverlay({
   onScoreUpdated,
   onClose,
 }: LudoGameOverlayProps) {
-  const initial = useMemo(() => initMatchState(config), [config]);
+  const initial = useMemo(() => initLudoMatchState(config), [config]);
 
   const [activeRoomId, setActiveRoomId] = useState<string | undefined>(config.roomId);
   const [activeRoomCode, setActiveRoomCode] = useState<string | undefined>(config.roomCode);
   const [isOnline, setIsOnline] = useState<boolean>(initial.isOnline);
   const [serverMyActorId, setServerMyActorId] = useState<string | null>(initial.myActorId);
   const [boardTheme, setBoardTheme] = useState<LudoBoardTheme>(initial.state.boardTheme);
+  const [cameraMode, setCameraMode] = useState<LudoCameraMode>(
+    () => config.cameraMode ?? readPersistedLudoCameraMode(),
+  );
+  const [webglFallbackNotice, setWebglFallbackNotice] = useState<boolean>(false);
+  const [reset3dSignal, setReset3dSignal] = useState<number>(0);
   const [speed, setSpeed] = useState<LudoAnimSpeed>(() => readLudoAnimSpeed());
   const [muted, setMuted] = useState<boolean>(() => readLudoMuted());
   const [pauseOpen, setPauseOpen] = useState<boolean>(false);
@@ -198,8 +141,8 @@ export function LudoGameOverlay({
   );
 
   const activeConfig = useMemo<LudoOverlayConfig>(
-    () => ({ ...streamConfig, boardTheme }),
-    [streamConfig, boardTheme],
+    () => ({ ...streamConfig, boardTheme, cameraMode }),
+    [streamConfig, boardTheme, cameraMode],
   );
 
   const stateRef = useRef<LudoGameState>(initial.state);
@@ -212,6 +155,8 @@ export function LudoGameOverlay({
   speedRef.current = speed;
   const mutedRef = useRef<boolean>(muted);
   mutedRef.current = muted;
+  const cameraModeRef = useRef<LudoCameraMode>(cameraMode);
+  cameraModeRef.current = cameraMode;
   const selectedMoveRef = useRef<string | null>(selectedMoveId);
   selectedMoveRef.current = selectedMoveId;
   const hoveredHorseRef = useRef<number | null>(hoveredHorseIndex);
@@ -225,7 +170,7 @@ export function LudoGameOverlay({
   serverMyActorIdRef.current = serverMyActorId;
 
   const gameState = stateRef.current;
-  const localActorId = resolveLocalActorId(gameState, activeConfig, serverMyActorId);
+  const localActorId = resolveLocalLudoActorId(gameState, activeConfig, serverMyActorId);
   const currentPlayer = gameState.players[gameState.currentPlayerIndex] ?? gameState.players[0];
   const isMyTurn = gameState.phase !== 'finished' && currentPlayer?.id === localActorId;
   const terminal = gameState.phase === 'finished';
@@ -278,6 +223,19 @@ export function LudoGameOverlay({
     setBoardTheme(nextTheme);
     stateRef.current.boardTheme = nextTheme;
     setHudTick((t) => t + 1);
+  }, []);
+
+  const handleSelectCameraMode = useCallback((nextMode: LudoCameraMode) => {
+    playLudoSound('click', mutedRef.current);
+    setWebglFallbackNotice(false);
+    setCameraMode(nextMode);
+    writePersistedLudoCameraMode(nextMode);
+    setHudTick((t) => t + 1);
+  }, []);
+
+  const handleWebglUnavailable = useCallback(() => {
+    setWebglFallbackNotice(true);
+    setCameraMode('2.5d');
   }, []);
 
   useEffect(() => {
@@ -376,8 +334,9 @@ export function LudoGameOverlay({
     return () => window.clearTimeout(timer);
   }, [currentPlayer, hudTick, isOnline, leaveOpen, pauseOpen, rulesOpen, speed, syncFromState, terminal]);
 
-  // 60fps Canvas Loop (zero per-frame React re-renders)
+  // 60fps Canvas Loop for 2.5D and 2D modes (3D WebGL2 drives its own on-demand RAF loop)
   useEffect(() => {
+    if (cameraMode === '3d') return;
     let rafId = 0;
     let lastTs = 0;
     const frame = (ts: number) => {
@@ -414,17 +373,18 @@ export function LudoGameOverlay({
           canvas.width,
           canvas.height,
           {
-            localActorId: resolveLocalActorId(st, streamConfig, serverMyActorIdRef.current),
+            localActorId: resolveLocalLudoActorId(st, streamConfig, serverMyActorIdRef.current),
             selectedMoveId: selectedMoveRef.current,
             hoveredHorseIndex: hoveredHorseRef.current,
             reducedMotion: reducedMotionRef.current,
+            perspective25d: cameraModeRef.current === '2.5d',
           },
         );
       }
     };
     rafId = window.requestAnimationFrame(frame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [streamConfig]);
+  }, [cameraMode, streamConfig]);
 
   const verifiedResult = useMemo<GameResultEnvelope | null>(() => {
     if (!terminal) return null;
@@ -549,52 +509,37 @@ export function LudoGameOverlay({
   const handleCycleSpeed = useCallback(() => {
     playLudoSound('click', muted);
     setSpeed((prev) => {
-      const next = nextAnimSpeed(prev);
+      const next = nextLudoAnimSpeed(prev);
       writeLudoAnimSpeed(next);
       return next;
     });
   }, [muted]);
 
-  const resolveCanvasCoords = (e: MouseEvent<HTMLCanvasElement>): { x: number; y: number } | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    };
-  };
-
-  const handleCanvasMove = useCallback(
-    (e: MouseEvent<HTMLCanvasElement>) => {
-      const pt = resolveCanvasCoords(e);
-      if (!pt) return;
+  const dispatchBoardHover = useCallback(
+    (boardX: number, boardY: number, metrics: LudoBoardMetrics) => {
       const hit = hitTestLudoBoard(
-        pt.x,
-        pt.y,
+        boardX,
+        boardY,
         stateRef.current,
         localActorId,
         selectedMoveRef.current,
-        metricsRef.current,
+        metrics,
       );
       setHoveredHorseIndex(hit?.kind === 'horse' ? hit.horseIndex : null);
     },
     [localActorId],
   );
 
-  const handleCanvasClick = useCallback(
-    (e: MouseEvent<HTMLCanvasElement>) => {
-      const pt = resolveCanvasCoords(e);
-      if (!pt) return;
+  const dispatchBoardTap = useCallback(
+    (boardX: number, boardY: number, metrics: LudoBoardMetrics) => {
       const st = stateRef.current;
       const hit = hitTestLudoBoard(
-        pt.x,
-        pt.y,
+        boardX,
+        boardY,
         st,
         localActorId,
         selectedMoveRef.current,
-        metricsRef.current,
+        metrics,
       );
       if (!hit) return;
       if (hit.kind === 'dice') {
@@ -610,13 +555,39 @@ export function LudoGameOverlay({
           const already = horseMoves.find((m) => m.id === selectedMoveRef.current);
           if (already) void handleExecuteMove(already);
           else {
-            playLudoSound('click', muted);
+            playLudoSound('click', mutedRef.current);
             setSelectedMoveId(horseMoves[0].id);
           }
         }
       }
     },
-    [handleExecuteMove, handleRollDice, localActorId, muted],
+    [handleExecuteMove, handleRollDice, localActorId],
+  );
+
+  const resolveCanvasBoardCoords = (e: MouseEvent<HTMLCanvasElement>): { x: number; y: number } | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    return cameraModeRef.current === '2.5d' ? unproject25dPoint(cx, cy, metricsRef.current) : { x: cx, y: cy };
+  };
+
+  const handleCanvasMove = useCallback(
+    (e: MouseEvent<HTMLCanvasElement>) => {
+      const pt = resolveCanvasBoardCoords(e);
+      if (pt) dispatchBoardHover(pt.x, pt.y, metricsRef.current);
+    },
+    [dispatchBoardHover],
+  );
+
+  const handleCanvasClick = useCallback(
+    (e: MouseEvent<HTMLCanvasElement>) => {
+      const pt = resolveCanvasBoardCoords(e);
+      if (pt) dispatchBoardTap(pt.x, pt.y, metricsRef.current);
+    },
+    [dispatchBoardTap],
   );
 
   useEffect(() => {
@@ -700,6 +671,8 @@ export function LudoGameOverlay({
     resetLocalMatch();
   }, [streamConfig, isOnline, resetLocalMatch]);
 
+  const handleTimelineSettled = useCallback(() => setHudTick((t) => t + 1), []);
+
   const rootStyle = {
     '--ludo-safe-top': `${Math.max(0, safeAreaTop)}px`,
     '--ludo-safe-bottom': `${Math.max(0, safeAreaBottom)}px`,
@@ -717,11 +690,14 @@ export function LudoGameOverlay({
           turnNumber={gameState.turnNumber}
           totalCaptures={gameState.totalCaptures}
           boardTheme={boardTheme}
+          cameraMode={cameraMode}
           roomCode={activeRoomCode}
           speed={speed}
           muted={muted}
           onPause={() => setPauseOpen(true)}
           onCycleTheme={() => handleSelectTheme(getNextBoardTheme(boardTheme))}
+          onSelectCameraMode={handleSelectCameraMode}
+          onReset3dCamera={() => setReset3dSignal((s) => s + 1)}
           onCycleSpeed={handleCycleSpeed}
           onToggleMute={handleToggleMute}
           onOpenRules={() => setRulesOpen(true)}
@@ -735,18 +711,45 @@ export function LudoGameOverlay({
 
         {roomClosedBanner && <div className="ld-banner ld-banner--danger">{roomClosedBanner}</div>}
         {emoteBanner && <div className="ld-banner ld-banner--emote">{emoteBanner}</div>}
+        {webglFallbackNotice && (
+          <div className="ld-banner ld-banner--emote" data-testid="ludo-webgl-fallback">
+            Thiết bị dùng chế độ 2.5D Studio mượt mà (WebGL2 không khả dụng).
+          </div>
+        )}
 
         <main className="ld-board-stage">
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_LOGICAL_SIZE}
-            height={CANVAS_LOGICAL_SIZE}
-            className="ld-canvas"
-            data-testid="ludo-canvas"
-            onMouseMove={handleCanvasMove}
-            onMouseLeave={() => setHoveredHorseIndex(null)}
-            onClick={handleCanvasClick}
-          />
+          {cameraMode === '3d' ? (
+            <LudoBoardWebGL3D
+              stateRef={stateRef}
+              timelineRef={timelineRef}
+              localActorId={localActorId}
+              selectedMoveId={selectedMoveId}
+              hoveredHorseIndex={hoveredHorseIndex}
+              speed={speed}
+              muted={muted}
+              reducedMotion={reducedMotionRef.current}
+              paused={terminal || pauseOpen || leaveOpen || rulesOpen}
+              resetSignal={reset3dSignal}
+              rematchKey={rematchKey}
+              syncTick={hudTick}
+              onTimelineSettled={handleTimelineSettled}
+              onBoardTap={dispatchBoardTap}
+              onBoardHover={dispatchBoardHover}
+              onWebglUnavailable={handleWebglUnavailable}
+            />
+          ) : (
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_LOGICAL_SIZE}
+              height={CANVAS_LOGICAL_SIZE}
+              className={`ld-canvas ${cameraMode === '2.5d' ? 'ld-canvas--25d' : ''}`}
+              data-testid="ludo-canvas"
+              data-camera-mode={cameraMode}
+              onMouseMove={handleCanvasMove}
+              onMouseLeave={() => setHoveredHorseIndex(null)}
+              onClick={handleCanvasClick}
+            />
+          )}
         </main>
 
         <LudoBottomDock

@@ -43,22 +43,25 @@ export function getLoadedTokenImage(tokenId: TokenId, onLoad: () => void): HTMLI
   return getCachedImage(spec.artworkFile, onLoad);
 }
 
-/** Builds a lightweight cache signature so the 1024x1024 atlas only redraws when visual board state changes. */
+/**
+ * Builds a lightweight cache signature so the 1024x1024 atlas only redraws when static visual
+ * board state changes (ownership, houses, theme, locale, images).
+ * Active turn tile & selected tile highlights are rendered on GPU overlays at zero atlas cost!
+ */
 export function computeAtlasSignature(
   state: MonopolyGameState,
   locale: LocaleCode,
   theme: ThemeMode,
-  selectedTileIndex: number | null,
+  _selectedTileIndex: number | null,
   imageLoadGen: number,
 ): string {
-  const activePos = state.players[state.currentPlayerIndex]?.position ?? -1;
   let propSig = '';
   for (let i = 0; i < 40; i += 1) {
     const p = state.properties[i];
     if (!p || !p.ownerId) continue;
     propSig += `${i}:${p.ownerId}:${p.mortgaged ? 1 : 0}:${p.hotel ? 5 : p.houses};`;
   }
-  return `${locale}|${theme}|${selectedTileIndex ?? -1}|${activePos}|${state.bankHousesRemaining}|${state.bankHotelsRemaining}|${state.freeParkingPot}|${state.rules.freeParkingPot ? 1 : 0}|${imageLoadGen}|${propSig}`;
+  return `${locale}|${theme}|${state.bankHousesRemaining}|${state.bankHotelsRemaining}|${state.freeParkingPot}|${state.rules.freeParkingPot ? 1 : 0}|${imageLoadGen}|${propSig}`;
 }
 
 function drawRoundedRect(
@@ -126,7 +129,6 @@ export function renderMonopolyBoardAtlas(
     playerColorById.set(p.id, PLAYER_COLORS[idx % PLAYER_COLORS.length]);
   });
   const monopolies = computeCompletedMonopolies(state);
-  const activePlayer = state.players[state.currentPlayerIndex];
 
   // 2. Center Vietnamese Medallion Arena
   const centerX = BOARD_PAD + (1.5 / 12) * BOARD_SPAN;
@@ -284,18 +286,11 @@ export function renderMonopolyBoardAtlas(
     const prop = state.properties[tile.index];
     const ownerColor = prop?.ownerId ? playerColorById.get(prop.ownerId) : undefined;
     const palette = tile.colorGroup ? COLOR_GROUP_PALETTES[tile.colorGroup] : undefined;
-    const isSelected = selectedTileIndex === tile.index;
-    const isActive = Boolean(activePlayer && !activePlayer.bankrupt && activePlayer.position === tile.index);
     const isMonopoly = Boolean(tile.colorGroup && monopolies.has(tile.colorGroup));
 
-    // Base tile fill
+    // Base tile fill (active/selected highlights are rendered dynamically on GPU overlays!)
     ctx.fillStyle = tileBg;
     ctx.fillRect(tx + 1, ty + 1, tw - 2, th - 2);
-
-    if (isActive) {
-      ctx.fillStyle = 'rgba(223, 168, 68, 0.24)';
-      ctx.fillRect(tx + 1, ty + 1, tw - 2, th - 2);
-    }
 
     // Inward-facing color band
     let innerX = tx + 2;
@@ -431,13 +426,6 @@ export function renderMonopolyBoardAtlas(
       ctx.textBaseline = 'middle';
       ctx.fillText(str.mortgagedStamp, 0, 1, tw * 0.82);
       ctx.restore();
-    }
-
-    // Selected tile crisp gold frame
-    if (isSelected) {
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 4.5;
-      ctx.strokeRect(tx + 2, ty + 2, tw - 4, th - 4);
     }
   }
 

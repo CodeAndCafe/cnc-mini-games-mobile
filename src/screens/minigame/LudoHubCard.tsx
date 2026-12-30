@@ -5,6 +5,7 @@ import {
   LUDO_THEME_OPTIONS,
   type LudoAiDifficulty,
   type LudoBoardTheme,
+  type LudoCameraMode,
   type LudoGameMode,
   type LudoPlayerCount,
 } from '../../api/ludoMinigame';
@@ -19,6 +20,8 @@ export interface LudoHubCardProps {
   onSelectMode: (mode: LudoGameMode) => void;
   boardTheme: LudoBoardTheme;
   onSelectBoardTheme: (theme: LudoBoardTheme) => void;
+  cameraMode?: LudoCameraMode;
+  onSelectCameraMode?: (cam: LudoCameraMode) => void;
   maxPlayers: LudoPlayerCount;
   onSelectMaxPlayers: (count: LudoPlayerCount) => void;
   aiDifficulty: LudoAiDifficulty;
@@ -29,6 +32,11 @@ export interface LudoHubCardProps {
   onOpenJoinRoom: () => void;
 }
 
+const CAMERA_OPTIONS: ReadonlyArray<{ id: LudoCameraMode; labelKey: string }> = [
+  { id: '3d', labelKey: 'minigame.ludo.cam3d' },
+  { id: '2.5d', labelKey: 'minigame.ludo.cam25d' },
+  { id: '2d', labelKey: 'minigame.ludo.cam2d' },
+];
 const PLAYER_COUNTS: ReadonlyArray<LudoPlayerCount> = [2, 3, 4];
 const DIFFICULTIES: ReadonlyArray<{ id: LudoAiDifficulty; labelKey: string }> = [
   { id: 'easy', labelKey: 'minigame.diffEasy' },
@@ -42,6 +50,8 @@ export const LudoHubCard = memo(function LudoHubCard({
   onSelectMode,
   boardTheme,
   onSelectBoardTheme,
+  cameraMode = '3d',
+  onSelectCameraMode,
   maxPlayers,
   onSelectMaxPlayers,
   aiDifficulty,
@@ -221,6 +231,38 @@ export const LudoHubCard = memo(function LudoHubCard({
             })}
           </view>
         </view>
+
+        {/* 3 Graphics Modes (3D / 2.5D / 2D) */}
+        {onSelectCameraMode && (
+          <view className="minigame-config-block">
+            <text className="minigame-config-label">{t('minigame.ludo.cameraLabel')}</text>
+            <view className="minigame-seg-row">
+              {CAMERA_OPTIONS.map((cam) => {
+                const active = cameraMode === cam.id;
+                const label = t(cam.labelKey);
+                return (
+                  <view
+                    key={`ludo-cam-${cam.id}`}
+                    className={active ? 'minigame-seg-btn ludo-seg-btn--active' : 'minigame-seg-btn'}
+                    accessibility-element={true}
+                    accessibility-label={label}
+                    accessibility-traits={active ? 'selected' : 'button'}
+                    bindtap={() => onSelectCameraMode(cam.id)}
+                  >
+                    <text
+                      className={
+                        active ? 'minigame-seg-text ludo-seg-text--active' : 'minigame-seg-text'
+                      }
+                      text-maxline="1"
+                    >
+                      {label}
+                    </text>
+                  </view>
+                );
+              })}
+            </view>
+          </view>
+        )}
 
         {/* Primary Solo AI CTA + Online Create/Join Row */}
         <view className="minigame-cta-stack">

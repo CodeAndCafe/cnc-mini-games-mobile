@@ -138,16 +138,15 @@ export function LudoRulesModal({ open, mode, onClose }: LudoRulesModalProps) {
                 : 'Lắc Đôi (1-1 đến 6-6) hoặc cặp 1-6 để xuất chuồng và nhận thêm 1 lượt.'}
             </li>
             <li>
-              <strong>Di Chuyển & Chặn Đường:</strong> Không thể nhảy qua bất kỳ quân ngựa nào trên
-              đường đua 56 ô hoặc nhảy qua ngựa mình trong chuồng.
+              <strong>Đá Ngựa Trên Đường Đi:</strong> Đi ngang qua đối thủ trên đường chạy sẽ đá
+              thẳng về chuồng! Có thể đá liên hoàn nhiều quân trong một lượt và nhận thêm 1 lượt
+              (trừ 4 ô Sao An Toàn ★ hoặc ngựa có Khiên). Được phép vượt qua ngựa mình trên đường
+              chạy nhưng không đè lên nhau ở ô cuối.
             </li>
             <li>
-              <strong>Đá Ngựa:</strong> Hạ cánh đúng ô có ngựa đối thủ sẽ đá bay quân đó về chuồng
-              và thưởng thêm 1 lượt (trừ 4 ô Sao An Toàn ★ hoặc ngựa có Khiên).
-            </li>
-            <li>
-              <strong>Leo Thang Về Đích:</strong> Đưa 4 ngựa vào chuồng 1..6 và khóa vương miện
-              giảm dần từ ô <strong>6 -&gt; 5 -&gt; 4 -&gt; 3</strong> để thắng trận!
+              <strong>Leo Thang Về Đích:</strong> Trong chuồng 1..6 không nhảy qua ngựa mình; đưa 4
+              ngựa vào chuồng và khóa vương miện giảm dần từ ô{' '}
+              <strong>6 -&gt; 5 -&gt; 4 -&gt; 3</strong> để thắng trận!
             </li>
             {mode === 'classic_vn' ? (
               <li>

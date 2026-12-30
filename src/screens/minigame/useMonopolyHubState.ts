@@ -245,6 +245,10 @@ export function useMonopolyHubState(params: UseMonopolyHubStateParams) {
       }
 
       const activeGuestToken = isLoggedIn ? null : currentGuest?.guestToken || null;
+      const effectivePlayerId = isLoggedIn ? selfPlayerId : currentGuest?.id || selfPlayerId;
+      const effectivePlayerName = isLoggedIn
+        ? selfDisplayName
+        : currentGuest?.displayName || selfDisplayName;
       let startedRoom: MonopolyRoomSummary | null = null;
       try {
         const created = await createMonopolyRoom(
@@ -273,8 +277,8 @@ export function useMonopolyHubState(params: UseMonopolyHubStateParams) {
         authToken,
         guestToken: activeGuestToken,
         playerType: isLoggedIn ? 'user' : 'guest',
-        playerId: selfPlayerId,
-        playerName: selfDisplayName,
+        playerId: effectivePlayerId,
+        playerName: effectivePlayerName,
         avatarUrl: isLoggedIn ? avatarImageUrl ?? null : null,
         avatarSeed: isLoggedIn ? null : currentGuest?.avatarSeed ?? null,
         tokenId: selectedToken,

@@ -13,6 +13,9 @@ export function readPersistedCameraMode(): BoardCameraMode {
   } catch {
     // Ignore restricted WebView storage
   }
+  if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 640) {
+    return '2d';
+  }
   return '2.5d';
 }
 

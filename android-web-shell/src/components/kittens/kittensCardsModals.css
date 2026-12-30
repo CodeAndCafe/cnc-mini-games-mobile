@@ -83,14 +83,14 @@
   border-radius: 5px;
   background: #18181b;
   border: 1px solid rgba(255, 253, 247, 0.65);
-  font-size: 7.5px;
+  font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.35px;
   color: #fef08a;
   line-height: 1.15;
 }
-.ek-card--xs .ek-card-badge { font-size: 6px; padding: 1px 3px; }
-.ek-card--lg .ek-card-badge { font-size: 8px; padding: 1px 5px; }
+.ek-card--xs .ek-card-badge { font-size: 7px; padding: 1px 3px; }
+.ek-card--lg .ek-card-badge { font-size: 9.5px; padding: 1.5px 6px; }
 .ek-card-mini-glyph { font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)); }
 .ek-card--xs .ek-card-mini-glyph { font-size: 8.5px; }
 
@@ -146,7 +146,7 @@
 
 .ek-card-title {
   width: 100%;
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 900;
   line-height: 1.12;
   text-align: center;
@@ -157,8 +157,8 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.ek-card--xs .ek-card-title { font-size: 6.5px; -webkit-line-clamp: 1; }
-.ek-card--lg .ek-card-title { font-size: 9.5px; }
+.ek-card--xs .ek-card-title { font-size: 7.5px; -webkit-line-clamp: 1; }
+.ek-card--lg .ek-card-title { font-size: 10.5px; }
 
 .ek-card-selected-check {
   position: absolute;
@@ -187,8 +187,7 @@
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: rgba(3, 7, 18, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(3, 7, 18, 0.88);
 }
 .ek-modal-card {
   width: 100%;

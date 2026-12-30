@@ -53,17 +53,28 @@ function scoreMove(
     score += 1050;
   }
 
-  // 2. Capturing an opponent horse ("DA NGUA!")
+  // 2. Capturing opponent horse(s) ("DA NGUA TREN DUONG DI!" - scales linearly for multi-kick sweeps)
   if (move.willCapture) {
-    let victimStepsBonus = 0;
-    if (move.capturedPlayerId && typeof move.capturedHorseIndex === 'number') {
-      const victimPlayer = state.players.find((p) => p.id === move.capturedPlayerId);
-      const victimHorse = victimPlayer?.horses[move.capturedHorseIndex];
+    const targets =
+      move.captureTargets && move.captureTargets.length > 0
+        ? move.captureTargets
+        : move.capturedPlayerId && typeof move.capturedHorseIndex === 'number'
+          ? [{ playerId: move.capturedPlayerId, horseIndex: move.capturedHorseIndex }]
+          : [{ playerId: undefined, horseIndex: 0 }];
+
+    for (const t of targets) {
+      let victimStepsBonus = 0;
+      const victimPlayer = t.playerId
+        ? state.players.find((p) => p.id === t.playerId)
+        : 'seatColor' in t && t.seatColor
+          ? state.players.find((p) => p.seatColor === t.seatColor)
+          : undefined;
+      const victimHorse = victimPlayer?.horses[t.horseIndex];
       if (victimHorse && victimHorse.steps > 0) {
         victimStepsBonus = victimHorse.steps * 4.5;
       }
+      score += 620 + victimStepsBonus;
     }
-    score += 620 + victimStepsBonus;
   }
 
   // 3. Deploying from stable

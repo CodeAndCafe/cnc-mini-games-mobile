@@ -14,7 +14,11 @@ export function mat4Identity(): Float32Array {
   return m;
 }
 
-export function mat4Multiply(a: Float32Array, b: Float32Array, out = new Float32Array(16)): Float32Array {
+export function mat4Multiply(
+  a: Float32Array,
+  b: Float32Array,
+  out: Float32Array = new Float32Array(16),
+): Float32Array {
   for (let col = 0; col < 4; col += 1) {
     const b0 = b[col * 4];
     const b1 = b[col * 4 + 1];
@@ -28,16 +32,22 @@ export function mat4Multiply(a: Float32Array, b: Float32Array, out = new Float32
   return out;
 }
 
-export function mat4Perspective(fovRad: number, aspect: number, near: number, far: number): Float32Array {
+export function mat4Perspective(
+  fovRad: number,
+  aspect: number,
+  near: number,
+  far: number,
+  out: Float32Array = new Float32Array(16),
+): Float32Array {
   const f = 1 / Math.tan(fovRad * 0.5);
   const nf = 1 / (near - far);
-  const m = new Float32Array(16);
-  m[0] = f / Math.max(0.1, aspect);
-  m[5] = f;
-  m[10] = (far + near) * nf;
-  m[11] = -1;
-  m[14] = 2 * far * near * nf;
-  return m;
+  out.fill(0);
+  out[0] = f / Math.max(0.1, aspect);
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
 }
 
 export function mat4LookAt(
@@ -47,6 +57,7 @@ export function mat4LookAt(
   tx: number,
   ty: number,
   tz: number,
+  out: Float32Array = new Float32Array(16),
 ): Float32Array {
   let zx = ex - tx;
   let zy = ey - ty;
@@ -74,21 +85,23 @@ export function mat4LookAt(
   const yy = zz * xx - zx * xz;
   const yz = zx * xy - zy * xx;
 
-  const m = new Float32Array(16);
-  m[0] = xx;
-  m[1] = yx;
-  m[2] = zx;
-  m[4] = xy;
-  m[5] = yy;
-  m[6] = zy;
-  m[8] = xz;
-  m[9] = yz;
-  m[10] = zz;
-  m[12] = -(xx * ex + xy * ey + xz * ez);
-  m[13] = -(yx * ex + yy * ey + yz * ez);
-  m[14] = -(zx * ex + zy * ey + zz * ez);
-  m[15] = 1;
-  return m;
+  out[0] = xx;
+  out[1] = yx;
+  out[2] = zx;
+  out[3] = 0;
+  out[4] = xy;
+  out[5] = yy;
+  out[6] = zy;
+  out[7] = 0;
+  out[8] = xz;
+  out[9] = yz;
+  out[10] = zz;
+  out[11] = 0;
+  out[12] = -(xx * ex + xy * ey + xz * ez);
+  out[13] = -(yx * ex + yy * ey + yz * ez);
+  out[14] = -(zx * ex + zy * ey + zz * ez);
+  out[15] = 1;
+  return out;
 }
 
 /** Composes T * Ry(ry) * Rx(rx) * Rz(rz) * S so local face orientation stays vertical under arbitrary world Y-yaw. */
@@ -102,6 +115,7 @@ export function mat4EulerTRS(
   sx: number,
   sy: number,
   sz: number,
+  out: Float32Array = new Float32Array(16),
 ): Float32Array {
   const cx = Math.cos(rx);
   const sxr = Math.sin(rx);
@@ -110,21 +124,23 @@ export function mat4EulerTRS(
   const cz = Math.cos(rz);
   const szr = Math.sin(rz);
 
-  const m = new Float32Array(16);
-  m[0] = (cy * cz + syr * sxr * szr) * sx;
-  m[1] = (cx * szr) * sx;
-  m[2] = (-syr * cz + cy * sxr * szr) * sx;
-  m[4] = (-cy * szr + syr * sxr * cz) * sy;
-  m[5] = (cx * cz) * sy;
-  m[6] = (syr * szr + cy * sxr * cz) * sy;
-  m[8] = (syr * cx) * sz;
-  m[9] = (-sxr) * sz;
-  m[10] = (cy * cx) * sz;
-  m[12] = tx;
-  m[13] = ty;
-  m[14] = tz;
-  m[15] = 1;
-  return m;
+  out[0] = (cy * cz + syr * sxr * szr) * sx;
+  out[1] = cx * szr * sx;
+  out[2] = (-syr * cz + cy * sxr * szr) * sx;
+  out[3] = 0;
+  out[4] = (-cy * szr + syr * sxr * cz) * sy;
+  out[5] = cx * cz * sy;
+  out[6] = (syr * szr + cy * sxr * cz) * sy;
+  out[7] = 0;
+  out[8] = syr * cx * sz;
+  out[9] = -sxr * sz;
+  out[10] = cy * cx * sz;
+  out[11] = 0;
+  out[12] = tx;
+  out[13] = ty;
+  out[14] = tz;
+  out[15] = 1;
+  return out;
 }
 
 export function mat4Invert(m: Float32Array): Float32Array | null {
@@ -170,6 +186,13 @@ export function mat4Invert(m: Float32Array): Float32Array | null {
   return inv;
 }
 
+export interface OrbitViewProjScratch {
+  view: Float32Array;
+  proj: Float32Array;
+  viewProj: Float32Array;
+  eye: [number, number, number];
+}
+
 export function buildOrbitViewProj(
   yaw: number,
   pitch: number,
@@ -177,14 +200,25 @@ export function buildOrbitViewProj(
   targetX: number,
   targetZ: number,
   aspect: number,
+  scratch?: OrbitViewProjScratch,
 ): { viewProj: Float32Array; eye: [number, number, number] } {
+  const safeAspect = Math.max(0.2, aspect);
+  // Compensate portrait viewport narrowing (aspect < 1) so left/right board corners never clip!
+  const effectiveDist = safeAspect < 1 ? distance / Math.max(0.55, safeAspect) : distance;
   const cosP = Math.cos(pitch);
-  const ex = targetX + Math.sin(yaw) * cosP * distance;
-  const ey = Math.sin(pitch) * distance;
-  const ez = targetZ + Math.cos(yaw) * cosP * distance;
-  const view = mat4LookAt(ex, ey, ez, targetX, 0, targetZ);
-  const proj = mat4Perspective(0.68, aspect, 0.1, 14);
-  return { viewProj: mat4Multiply(proj, view), eye: [ex, ey, ez] };
+  const ex = targetX + Math.sin(yaw) * cosP * effectiveDist;
+  const ey = Math.sin(pitch) * effectiveDist;
+  const ez = targetZ + Math.cos(yaw) * cosP * effectiveDist;
+  const view = mat4LookAt(ex, ey, ez, targetX, 0, targetZ, scratch?.view);
+  const proj = mat4Perspective(0.68, safeAspect, 0.1, 16, scratch?.proj);
+  const viewProj = mat4Multiply(proj, view, scratch?.viewProj);
+  if (scratch) {
+    scratch.eye[0] = ex;
+    scratch.eye[1] = ey;
+    scratch.eye[2] = ez;
+    return { viewProj, eye: scratch.eye };
+  }
+  return { viewProj, eye: [ex, ey, ez] };
 }
 
 /** Projects a 3D world point to 2D canvas pixel coordinates + clip depth. */

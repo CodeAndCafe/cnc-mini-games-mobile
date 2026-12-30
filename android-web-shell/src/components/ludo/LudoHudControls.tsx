@@ -3,22 +3,32 @@ import {
   LUDO_EMOTE_LIST,
   type LudoAnimSpeed,
   type LudoBoardTheme,
+  type LudoCameraMode,
   type LudoEmoteId,
   type LudoGameState,
   type LudoLegalMove,
   type LudoPlayerState,
 } from './ludoTypes';
 
+const CAMERA_MODES: ReadonlyArray<{ id: LudoCameraMode; label: string; testId: string }> = [
+  { id: '3d', label: '3D', testId: 'ludo-cam-3d' },
+  { id: '2.5d', label: '2.5D', testId: 'ludo-cam-25d' },
+  { id: '2d', label: '2D', testId: 'ludo-cam-2d' },
+];
+
 export interface LudoTopBarProps {
   mode: LudoGameState['mode'];
   turnNumber: number;
   totalCaptures: number;
   boardTheme: LudoBoardTheme;
+  cameraMode: LudoCameraMode;
   roomCode?: string;
   speed: LudoAnimSpeed;
   muted: boolean;
   onPause: () => void;
   onCycleTheme: () => void;
+  onSelectCameraMode: (mode: LudoCameraMode) => void;
+  onReset3dCamera: () => void;
   onCycleSpeed: () => void;
   onToggleMute: () => void;
   onOpenRules: () => void;
@@ -29,11 +39,14 @@ export function LudoTopBar({
   turnNumber,
   totalCaptures,
   boardTheme,
+  cameraMode,
   roomCode,
   speed,
   muted,
   onPause,
   onCycleTheme,
+  onSelectCameraMode,
+  onReset3dCamera,
   onCycleSpeed,
   onToggleMute,
   onOpenRules,
@@ -100,6 +113,35 @@ export function LudoTopBar({
         >
           ?
         </button>
+      </div>
+
+      <div className="ld-cam-bar" role="group" aria-label="Chế độ đồ họa bàn cờ">
+        <div className="ld-cam-switcher">
+          {CAMERA_MODES.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`ld-cam-pill ${cameraMode === opt.id ? 'ld-cam-pill--active' : ''}`}
+              data-testid={opt.testId}
+              aria-pressed={cameraMode === opt.id}
+              onClick={() => onSelectCameraMode(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {cameraMode === '3d' && (
+          <button
+            type="button"
+            className="ld-cam-reset-btn"
+            data-testid="ludo-cam-reset-btn"
+            aria-label="Đặt lại góc nhìn 3D"
+            title="Đặt lại góc nhìn 3D"
+            onClick={onReset3dCamera}
+          >
+            ↺
+          </button>
+        )}
       </div>
     </header>
   );

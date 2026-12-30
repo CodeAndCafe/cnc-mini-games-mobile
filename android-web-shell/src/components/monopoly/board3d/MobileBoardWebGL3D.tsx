@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -75,6 +76,11 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
   const lastTsRef = useRef<number>(0);
   const dirtyRef = useRef<boolean>(true);
   const dimsRef = useRef<{ cssW: number; cssH: number; dpr: number }>({ cssW: 0, cssH: 0, dpr: 1 });
+  const reducedMotionRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   const pausedRef = useRef<boolean>(paused);
   pausedRef.current = paused;
   const lastRematchKeyRef = useRef<number>(rematchKey);
@@ -109,16 +115,27 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
     wakeRef.current?.();
   }, []);
 
-  // Reset 3D simulation cleanly on rematchKey change
+  // Subscribe once to prefers-reduced-motion changes (ZERO matchMedia calls per state update!)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = mql.matches;
+    const onChange = (e: MediaQueryListEvent) => {
+      reducedMotionRef.current = e.matches;
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
+  // Reset 3D simulation cleanly on rematchKey change (reuses WebGL2 context & GPU buffers!)
   useEffect(() => {
     if (rematchKey === lastRematchKeyRef.current) return;
     lastRematchKeyRef.current = rematchKey;
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     simRef.current?.resetForNewMatch(stateRef.current);
-    simRef.current?.syncState(stateRef.current, reducedMotion);
+    simRef.current?.syncState(stateRef.current, reducedMotionRef.current);
     markDirtyAndWake();
   }, [rematchKey, markDirtyAndWake]);
 
@@ -134,11 +151,7 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
 
   // Sync game state -> shared 3D simulation
   useEffect(() => {
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    simRef.current?.syncState(state, reducedMotion);
+    simRef.current?.syncState(state, reducedMotionRef.current);
     markDirtyAndWake();
   }, [state, locale, theme, selectedTileIndex, markDirtyAndWake]);
 
@@ -202,7 +215,8 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
       setEngineKind('canvas3d');
     }
 
-    const syncCanvasSize = (): { cssW: number; cssH: number; dpr: number } => {
+    // Measure layout size ONLY on mount & ResizeObserver (ZERO getBoundingClientRect in RAF!)
+    const measureCanvasSize = (): { cssW: number; cssH: number; dpr: number } => {
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(1, Math.round(rect.width || canvas.clientWidth || 320));
       const cssH = Math.max(1, Math.round(rect.height || canvas.clientHeight || 320));
@@ -220,6 +234,15 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
       return dimsRef.current;
     };
 
+    const getCachedCanvasSize = (): { cssW: number; cssH: number; dpr: number } => {
+      if (dimsRef.current.cssW <= 0 || dimsRef.current.cssH <= 0) {
+        return measureCanvasSize();
+      }
+      return dimsRef.current;
+    };
+
+    measureCanvasSize();
+
     const stopLoop = () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
@@ -233,7 +256,7 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
       const dt = lastTsRef.current > 0 ? Math.min(0.05, (now - lastTsRef.current) / 1000) : 0.016;
       lastTsRef.current = now;
 
-      const { cssW, cssH, dpr } = syncCanvasSize();
+      const { cssW, cssH, dpr } = getCachedCanvasSize();
       const animating = sim.step(dt, stateRef.current);
 
       const shouldDraw = animating || dirtyRef.current;
@@ -308,7 +331,24 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
+      ro = new ResizeObserver((entries) => {
+        const box = entries[0]?.contentRect;
+        if (box && box.width > 0 && box.height > 0) {
+          const cssW = Math.max(1, Math.round(box.width));
+          const cssH = Math.max(1, Math.round(box.height));
+          const dpr = get3dDpr();
+          if (
+            dimsRef.current.cssW !== cssW ||
+            dimsRef.current.cssH !== cssH ||
+            dimsRef.current.dpr !== dpr
+          ) {
+            dimsRef.current = { cssW, cssH, dpr };
+            canvas.width = Math.round(cssW * dpr);
+            canvas.height = Math.round(cssH * dpr);
+          }
+        } else {
+          measureCanvasSize();
+        }
         dirtyRef.current = true;
         wake();
       });
@@ -332,7 +372,7 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
       }
       fallbackRef.current = null;
     };
-  }, [markDirtyAndWake, rematchKey]);
+  }, [markDirtyAndWake]);
 
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -453,7 +493,7 @@ const MobileBoardWebGL3D = memo(function MobileBoardWebGL3D({
     [markDirtyAndWake, onSelectTile, onQuickRoll],
   );
 
-  const str = getMonopolyStrings(locale);
+  const str = useMemo(() => getMonopolyStrings(locale), [locale]);
 
   return (
     <div

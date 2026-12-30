@@ -1,0 +1,280 @@
+/* Bau Cua Tom Ca 3D - Zero-Scroll Side-by-Side Landscape, Tablet & Desktop Tabletop */
+
+/* Compact Portrait Phones (360px width): Prevent Topbar Wrapping */
+@media (max-width: 374px) and (orientation: portrait) {
+  .bc-topbar {
+    gap: 4px;
+  }
+
+  .bc-topbar-left,
+  .bc-topbar-right {
+    gap: 4px;
+  }
+
+  .bc-icon-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 15px;
+  }
+}
+
+/* Landscape Mobile Phones (640x360, 844x390, 915x412): Zero-Overflow Side-by-Side Bowl + 3x2 Mat */
+@media (orientation: landscape) and (max-height: 560px) {
+  .bc-shell {
+    display: grid;
+    grid-template-columns: minmax(216px, 39%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 3px;
+    padding: 3px 10px 4px;
+    overflow: hidden;
+  }
+
+  .bc-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .bc-mode-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bc-event-banner,
+  .bc-note-banner {
+    padding: 2px 8px;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  .bc-event-banner {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .bc-note-banner {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .bc-dice-stage {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: center;
+    justify-content: center;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .bc-lucky-pill {
+    padding: 1px 7px;
+    font-size: 9.5px;
+  }
+
+  .bc-lucky-pill-img {
+    width: 14px;
+    height: 14px;
+  }
+
+  .bc-plate-arena {
+    transform: scale(0.76);
+    transform-origin: center center;
+    margin: -16px -22px;
+  }
+
+  .bc-result-strip {
+    gap: 3px;
+  }
+
+  .bc-result-chip {
+    padding: 1px 6px;
+    font-size: 9.5px;
+  }
+
+  .bc-players-rail {
+    grid-column: 1;
+    grid-row: 5;
+    align-self: end;
+    padding-bottom: 0;
+  }
+
+  .bc-player-pill {
+    padding: 3px 6px;
+  }
+
+  .bc-mat-grid {
+    grid-column: 2;
+    grid-row: 4;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    height: 100%;
+    align-content: stretch;
+    gap: 4px;
+  }
+
+  .bc-mat-tile {
+    padding: 2px 4px;
+    min-height: 0;
+    justify-content: center;
+    gap: 1px;
+    overflow: hidden;
+  }
+
+  .bc-tile-img {
+    width: clamp(28px, 10vh, 44px);
+    height: clamp(28px, 10vh, 44px);
+  }
+
+  .bc-tile-label {
+    font-size: 10.5px;
+    line-height: 1.1;
+  }
+
+  .bc-tile-chips {
+    margin-top: 0;
+  }
+
+  .bc-dock {
+    grid-column: 2;
+    grid-row: 5;
+    padding: 4px 7px;
+    gap: 3px;
+  }
+
+  .bc-road-strip {
+    display: none;
+  }
+
+  .bc-chip-btn,
+  .bc-charm-btn,
+  .bc-util-btn {
+    min-height: 28px;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
+  .bc-dealer-banner {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .bc-btn {
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+}
+
+/* Taller Landscape Phones (410px-560px height): Slightly Larger 3D Bowl */
+@media (orientation: landscape) and (min-height: 410px) and (max-height: 560px) {
+  .bc-plate-arena {
+    transform: scale(0.88);
+    margin: -8px -10px;
+  }
+}
+
+/* Wide Tablets & Desktop WebView (>= 860px): Spacious Side-by-Side 3D Bowl + Mat */
+@media (min-width: 860px) and (min-height: 561px) {
+  .bc-shell {
+    display: grid;
+    grid-template-columns: minmax(300px, 41%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    column-gap: 18px;
+    row-gap: 8px;
+    padding: 10px 18px 14px;
+    overflow: hidden;
+  }
+
+  .bc-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .bc-mode-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bc-mode-badge {
+    font-size: 13px;
+  }
+
+  .bc-round-pill {
+    font-size: 12px;
+  }
+
+  .bc-event-banner {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .bc-note-banner {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .bc-dice-stage {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .bc-plate-arena {
+    transform: scale(1.28);
+    transform-origin: center center;
+    margin: 22px 28px;
+  }
+
+  .bc-players-rail {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .bc-mat-grid {
+    grid-column: 2;
+    grid-row: 4;
+    min-height: 0;
+    height: 100%;
+    gap: 10px;
+  }
+
+  .bc-mat-tile {
+    padding: 10px 8px;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .bc-tile-img {
+    width: 66px;
+    height: 66px;
+  }
+
+  .bc-tile-label {
+    font-size: 14px;
+  }
+
+  .bc-dock {
+    grid-column: 2;
+    grid-row: 5;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .bc-chip-btn,
+  .bc-charm-btn,
+  .bc-util-btn {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}

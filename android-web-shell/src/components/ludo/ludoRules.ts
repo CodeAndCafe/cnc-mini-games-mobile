@@ -7,6 +7,7 @@ import {
   LUDO_SEAT_START,
   LUDO_TRACK_LENGTH,
   type LudoAnimEvent,
+  type LudoCaptureTarget,
   type LudoGameMode,
   type LudoGameState,
   type LudoHorseState,
@@ -108,19 +109,22 @@ export function getOwnHorseAtHomeRank(
   return null;
 }
 
+export function findAllCapturableOpponents(
+  state: LudoGameState,
+  mover: LudoPlayerState,
+  targetTrack: number,
+): Array<{ player: LudoPlayerState; horse: LudoHorseState }> {
+  if (LUDO_SAFE_STAR_SET.has(targetTrack)) return [];
+  const occupants = getHorsesOnTrackTile(state, targetTrack);
+  return occupants.filter((occ) => occ.player.id !== mover.id && !occ.horse.shielded);
+}
+
 export function findCapturableOpponent(
   state: LudoGameState,
   mover: LudoPlayerState,
   targetTrack: number,
 ): { player: LudoPlayerState; horse: LudoHorseState } | null {
-  if (LUDO_SAFE_STAR_SET.has(targetTrack)) return null;
-  const occupants = getHorsesOnTrackTile(state, targetTrack);
-  for (const occ of occupants) {
-    if (occ.player.id !== mover.id && !occ.horse.shielded) {
-      return occ;
-    }
-  }
-  return null;
+  return findAllCapturableOpponents(state, mover, targetTrack)[0] ?? null;
 }
 
 export function hasOwnHorseOnTrack(
@@ -144,6 +148,22 @@ export function hasShieldedOpponentBlocker(
   );
 }
 
+function appendCapturesOnTile(
+  state: LudoGameState,
+  mover: LudoPlayerState,
+  trackPos: number,
+  out: LudoCaptureTarget[],
+): void {
+  for (const occ of findAllCapturableOpponents(state, mover, trackPos)) {
+    out.push({
+      trackPos,
+      seatColor: occ.player.seatColor,
+      horseIndex: occ.horse.index,
+      playerId: occ.player.id,
+    });
+  }
+}
+
 function evaluateHorseAdvance(
   state: LudoGameState,
   player: LudoPlayerState,
@@ -156,6 +176,7 @@ function evaluateHorseAdvance(
   const startCell = LUDO_SEAT_START[player.seatColor];
   const nextCrown = getNextCrownRank(player);
 
+  // Inside home ladder (1..6): strict blocking preserved, no jumping own horses
   if (horse.zone === 'home') {
     const targetRank = horse.homeRank + dist;
     if (targetRank > nextCrown) return null;
@@ -188,23 +209,39 @@ function evaluateHorseAdvance(
   if (totalSteps > LUDO_HOME_ENTRY_STEPS + nextCrown) return null;
 
   const path: LudoPathPoint[] = [];
+  const captureTargets: LudoCaptureTarget[] = [];
+
+  // Outer-track move: Pass-Through Sweep Kick (no blocking on intermediate cells!)
   if (totalSteps <= LUDO_HOME_ENTRY_STEPS) {
     for (let s = horse.steps + 1; s < totalSteps; s += 1) {
       const tile = (startCell + s) % LUDO_TRACK_LENGTH;
-      if (getHorsesOnTrackTile(state, tile).length > 0) return null;
       path.push({ zone: 'track', trackPos: tile });
+      appendCapturesOnTile(state, player, tile, captureTargets);
     }
     const targetTrack = (startCell + totalSteps) % LUDO_TRACK_LENGTH;
+    // Final cell: block own-horse stacking and shielded non-Safe-Star opponents
     if (hasOwnHorseOnTrack(player, targetTrack, horse.index)) return null;
     if (hasShieldedOpponentBlocker(state, player, targetTrack)) return null;
     path.push({ zone: 'track', trackPos: targetTrack });
+    appendCapturesOnTile(state, player, targetTrack, captureTargets);
 
-    const victim = findCapturableOpponent(state, player, targetTrack);
+    const firstCap = captureTargets[0];
     const willBoost =
       state.mode === 'turbo_arcade' &&
       LUDO_BOOST_TILE_SET.has(targetTrack) &&
-      totalSteps + 3 <= LUDO_HOME_ENTRY_STEPS;
+      totalSteps + 1 <= LUDO_HOME_ENTRY_STEPS;
     const willLucky = state.mode === 'turbo_arcade' && LUDO_LUCKY_TILE_SET.has(targetTrack);
+
+    const labelVi =
+      captureTargets.length >= 2
+        ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length}! (+${dist})`
+        : firstCap
+          ? `Ngựa #${horse.index + 1} ĐÁ NGỰA (+${dist})`
+          : willBoost
+            ? `Ngựa #${horse.index + 1} Tăng Tốc (+${dist})`
+            : willLucky
+              ? `Ngựa #${horse.index + 1} Ô May Mắn (+${dist})`
+              : `Ngựa #${horse.index + 1} Đi ${dist} bước`;
 
     return {
       id: `${actionType}_h${horse.index}_d${dieIndex}`,
@@ -213,38 +250,44 @@ function evaluateHorseAdvance(
       dieIndex,
       dieValue: dist,
       path,
-      willCapture: Boolean(victim),
-      capturedPlayerId: victim?.player.id ?? null,
-      capturedHorseIndex: victim?.horse.index,
+      willCapture: captureTargets.length > 0,
+      capturedPlayerId: firstCap?.playerId ?? null,
+      capturedHorseIndex: firstCap?.horseIndex,
+      ...(captureTargets.length > 0 ? { captureTargets } : {}),
       willCrown: false,
       targetTrack,
       targetHomeRank: null,
       willBoost,
       willLucky,
-      labelVi: victim
-        ? `Ngựa #${horse.index + 1} ĐÁ NGỰA (+${dist})`
-        : willBoost
-          ? `Ngựa #${horse.index + 1} Tăng Tốc (+${dist})`
-          : willLucky
-            ? `Ngựa #${horse.index + 1} Ô May Mắn (+${dist})`
-            : `Ngựa #${horse.index + 1} Đi ${dist} bước`,
+      labelVi,
     };
   }
 
+  // Track -> Home ladder transition: sweep remaining outer-track cells up to gate, strict home check
   const targetRank = totalSteps - LUDO_HOME_ENTRY_STEPS;
   if (targetRank < 1 || targetRank > nextCrown) return null;
 
   for (let s = horse.steps + 1; s <= LUDO_HOME_ENTRY_STEPS; s += 1) {
     const tile = (startCell + s) % LUDO_TRACK_LENGTH;
-    if (getHorsesOnTrackTile(state, tile).length > 0) return null;
     path.push({ zone: 'track', trackPos: tile });
+    appendCapturesOnTile(state, player, tile, captureTargets);
   }
   for (let r = 1; r <= targetRank; r += 1) {
     if (getOwnHorseAtHomeRank(player, r, horse.index)) return null;
     path.push({ zone: 'home', homeRank: r, seatColor: player.seatColor });
   }
 
+  const firstCap = captureTargets[0];
   const willCrown = targetRank === nextCrown;
+  const labelVi =
+    captureTargets.length > 0 && willCrown
+      ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length} & Về Đích Ô ${targetRank}!`
+      : captureTargets.length > 0
+        ? `Ngựa #${horse.index + 1} ĐÁ x${captureTargets.length} & Vào Chuồng ${targetRank}`
+        : willCrown
+          ? `Ngựa #${horse.index + 1} Về Đích Ô ${targetRank} (+${dist})`
+          : `Ngựa #${horse.index + 1} Vào Chuồng ${targetRank} (+${dist})`;
+
   return {
     id: `${actionType}_h${horse.index}_d${dieIndex}`,
     actionType,
@@ -252,13 +295,14 @@ function evaluateHorseAdvance(
     dieIndex,
     dieValue: dist,
     path,
-    willCapture: false,
+    willCapture: captureTargets.length > 0,
+    capturedPlayerId: firstCap?.playerId ?? null,
+    capturedHorseIndex: firstCap?.horseIndex,
+    ...(captureTargets.length > 0 ? { captureTargets } : {}),
     willCrown,
     targetTrack: null,
     targetHomeRank: targetRank,
-    labelVi: willCrown
-      ? `Ngựa #${horse.index + 1} Về Đích Ô ${targetRank} (+${dist})`
-      : `Ngựa #${horse.index + 1} Vào Chuồng ${targetRank} (+${dist})`,
+    labelVi,
   };
 }
 
@@ -276,7 +320,9 @@ export function computeLudoLegalMoves(state: LudoGameState): LudoLegalMove[] {
       !hasOwnHorseOnTrack(player, startCell) &&
       !hasShieldedOpponentBlocker(state, player, startCell)
     ) {
-      const victim = findCapturableOpponent(state, player, startCell);
+      const captureTargets: LudoCaptureTarget[] = [];
+      appendCapturesOnTile(state, player, startCell, captureTargets);
+      const firstCap = captureTargets[0];
       const dieVal = state.mode === 'classic_vn' ? state.dice[0] + state.dice[1] : state.dice[0];
       moves.push({
         id: `deploy_h${stableHorse.index}`,
@@ -288,15 +334,19 @@ export function computeLudoLegalMoves(state: LudoGameState): LudoLegalMove[] {
           { zone: 'stable', seatColor: player.seatColor, slotIndex: stableHorse.index },
           { zone: 'track', trackPos: startCell },
         ],
-        willCapture: Boolean(victim),
-        capturedPlayerId: victim?.player.id ?? null,
-        capturedHorseIndex: victim?.horse.index,
+        willCapture: captureTargets.length > 0,
+        capturedPlayerId: firstCap?.playerId ?? null,
+        capturedHorseIndex: firstCap?.horseIndex,
+        ...(captureTargets.length > 0 ? { captureTargets } : {}),
         willCrown: false,
         targetTrack: startCell,
         targetHomeRank: null,
-        labelVi: victim
-          ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ!`
-          : `Ra Chuồng Ngựa #${stableHorse.index + 1}`,
+        labelVi:
+          captureTargets.length >= 2
+            ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ x${captureTargets.length}!`
+            : firstCap
+              ? `Ra Chuồng Ngựa #${stableHorse.index + 1} & ĐÁ!`
+              : `Ra Chuồng Ngựa #${stableHorse.index + 1}`,
       });
     }
   }

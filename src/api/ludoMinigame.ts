@@ -16,6 +16,7 @@ import {
 
 export type LudoGameMode = 'classic_vn' | 'turbo_arcade';
 export type LudoBoardTheme = 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
+export type LudoCameraMode = '3d' | '2.5d' | '2d';
 export type LudoSeatColor = 'red' | 'yellow' | 'green' | 'blue';
 export type LudoAiDifficulty = 'easy' | 'medium' | 'hard';
 export type LudoPlayerCount = 2 | 3 | 4;
@@ -141,6 +142,7 @@ export interface CreateLudoRoomPayload {
 export interface OpenLudoOverlayPayload {
   mode: LudoGameMode;
   boardTheme: LudoBoardTheme;
+  cameraMode?: LudoCameraMode;
   maxPlayers: LudoPlayerCount;
   aiDifficulty: LudoAiDifficulty;
   isSoloAi: boolean;
@@ -242,8 +244,8 @@ export function normalizeLudoTheme(raw: unknown): LudoBoardTheme {
 
 export function normalizeLudoSeatColor(raw: unknown, seatIndex = 0): LudoSeatColor {
   const s = asString(raw).toLowerCase();
-  if (s === 'red' || s === 'yellow' || s === 'green' || s === 'blue') return s;
-  const defaults: LudoSeatColor[] = ['red', 'yellow', 'green', 'blue'];
+  if (s === 'red' || s === 'blue' || s === 'yellow' || s === 'green') return s;
+  const defaults: LudoSeatColor[] = ['red', 'blue', 'yellow', 'green'];
   return defaults[Math.abs(seatIndex) % 4];
 }
 
