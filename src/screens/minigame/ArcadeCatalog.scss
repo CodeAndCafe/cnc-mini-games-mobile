@@ -1,0 +1,389 @@
+/* Catalog-First Arcade Home & Dedicated Game Detail Header */
+.arcade-catalog-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.arcade-catalog-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+.arcade-catalog-header-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arcade-catalog-badge {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-image: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+}
+
+.arcade-catalog-badge-text {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+}
+
+.arcade-catalog-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.arcade-catalog-subtitle {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-05);
+}
+
+.arcade-cat-scroll {
+  width: 100%;
+  height: 44px;
+  margin-top: 2px;
+}
+
+.arcade-cat-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+}
+
+.arcade-cat-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.arcade-cat-pill--active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.arcade-cat-pill-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-05);
+}
+
+.arcade-cat-pill-text--active {
+  color: var(--prominent-fg);
+}
+
+.arcade-catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.minigame-catalog-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.arcade-game-cover {
+  position: relative;
+  width: 100%;
+  height: 118px;
+  background-color: #0f172a;
+  overflow: hidden;
+}
+
+.arcade-game-cover-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.arcade-game-cover-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.arcade-game-cover-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(9, 13, 22, 0.14) 0%,
+    rgba(9, 13, 22, 0.32) 55%,
+    rgba(9, 13, 22, 0.86) 100%
+  );
+}
+
+.arcade-game-cover-pills {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.arcade-game-genre-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.arcade-game-genre-text {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.arcade-game-meta-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: rgba(15, 23, 42, 0.84);
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.arcade-game-meta-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.arcade-game-body {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+}
+
+.arcade-game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.arcade-game-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+}
+
+.arcade-game-icon-chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.arcade-game-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--color-01);
+  flex: 1;
+}
+
+.arcade-game-desc {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--color-05);
+}
+
+.arcade-game-play-cta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.arcade-game-play-text {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+/* Single-Game Detail Bar & Quick-Switch Tray */
+.arcade-detail-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.arcade-detail-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arcade-detail-back-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.arcade-detail-back-text {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.arcade-detail-current {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.arcade-detail-dot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.arcade-detail-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.arcade-detail-switch-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.arcade-detail-switch-btn--open {
+  border-color: var(--accent);
+}
+
+.arcade-detail-switch-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-01);
+}
+
+.arcade-quick-switch-tray {
+  padding-top: 6px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--border-subtle);
+}
+
+.arcade-quick-switch-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-quick-chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: calc(50% - 3px);
+  min-height: 42px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+  box-sizing: border-box;
+}
+
+.arcade-quick-chip--active {
+  background-color: var(--surface-card);
+}
+
+.arcade-quick-chip-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-05);
+}
+
+.arcade-quick-chip-text--active {
+  font-weight: 800;
+  color: var(--color-01);
+}

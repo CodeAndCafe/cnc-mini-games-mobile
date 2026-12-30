@@ -11,9 +11,13 @@ import {
   updateGuestNickname,
   type MiniGameGuestProfile,
 } from '../api/minigames';
-import { NavIcon } from '../components/NavIcons';
 import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useNavigation, useThemeLocale } from '../store/AppContext';
+import {
+  ArcadeGameCatalog,
+  ArcadeGameDetailBar,
+  type ActiveHubGame,
+} from './minigame/ArcadeGameCatalog';
 import { BomberHubCard } from './minigame/BomberHubCard';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
 import { BomberLobbySheet } from './minigame/BomberLobbySheet';
@@ -45,65 +49,7 @@ import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
-
-type ActiveHubGame = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
-
-const GAME_SWITCHER_TABS = [
-  {
-    id: 'monopoly' as const,
-    labelKey: 'minigame.switchMonopoly',
-    icon: 'dice' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--active',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--active',
-    activeIconColor: 'var(--color-01)',
-    filled: false,
-  },
-  {
-    id: 'gunny' as const,
-    labelKey: 'minigame.switchGunny',
-    icon: 'star' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--gunny',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--gunny',
-    activeIconColor: '#fef08a',
-    filled: true,
-  },
-  {
-    id: 'uno' as const,
-    labelKey: 'minigame.switchUno',
-    icon: 'crown' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--uno',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--uno',
-    activeIconColor: '#fde047',
-    filled: true,
-  },
-  {
-    id: 'kittens' as const,
-    labelKey: 'minigame.switchKittens',
-    icon: 'alert-circle' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--kittens',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--kittens',
-    activeIconColor: '#fef08a',
-    filled: false,
-  },
-  {
-    id: 'bomber' as const,
-    labelKey: 'minigame.switchBomber',
-    icon: 'bomb' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--bomber',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--bomber',
-    activeIconColor: '#fef08a',
-    filled: true,
-  },
-  {
-    id: 'ludo' as const,
-    labelKey: 'minigame.switchLudo',
-    icon: 'knight' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--ludo',
-    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--ludo',
-    activeIconColor: '#fef08a',
-    filled: true,
-  },
-];
+import './minigame/ArcadeCatalog.scss';
 
 export function MiniGameScreen() {
   if (__MAIN_THREAD__) return null;
@@ -124,7 +70,7 @@ export function MiniGameScreen() {
   const [savingGuestName, setSavingGuestName] = useState(false);
   const [claimingGuest, setClaimingGuest] = useState(false);
   const [statusNote, setStatusNote] = useState<{ text: string; isError?: boolean } | null>(null);
-  const [activeGame, setActiveGame] = useState<ActiveHubGame>('monopoly');
+  const [selectedGame, setSelectedGame] = useState<ActiveHubGame | null>(null);
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -189,13 +135,13 @@ export function MiniGameScreen() {
   const monopoly = useMonopolyHubState({
     ...sharedHubArgs,
     avatarImageUrl: auth.user?.avatarImageUrl,
-    active: activeGame === 'monopoly',
+    active: selectedGame === 'monopoly',
   });
-  const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeGame === 'gunny' });
-  const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
-  const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
-  const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
-  const ludo = useLudoHubState({ ...sharedHubArgs, active: activeGame === 'ludo' });
+  const gunny = useGunnyHubState({ ...sharedHubArgs, active: selectedGame === 'gunny' });
+  const uno = useUnoHubState({ ...sharedHubArgs, active: selectedGame === 'uno' });
+  const kittens = useKittensHubState({ ...sharedHubArgs, active: selectedGame === 'kittens' });
+  const bomber = useBomberHubState({ ...sharedHubArgs, active: selectedGame === 'bomber' });
+  const ludo = useLudoHubState({ ...sharedHubArgs, active: selectedGame === 'ludo' });
 
   useEffect(() => {
     'background only';
@@ -268,6 +214,25 @@ export function MiniGameScreen() {
     registerBackHandler,
   ]);
 
+  useEffect(() => {
+    if (!selectedGame) return;
+    return registerBackHandler('minigame-selected-game', 30, () => {
+      setSelectedGame(null);
+      setStatusNote(null);
+      return true;
+    });
+  }, [selectedGame, registerBackHandler]);
+
+  const handleSelectGame = useCallback((game: ActiveHubGame) => {
+    setSelectedGame(game);
+    setStatusNote(null);
+  }, []);
+
+  const handleBackToCatalog = useCallback(() => {
+    setSelectedGame(null);
+    setStatusNote(null);
+  }, []);
+
   const handleStartEditGuestName = useCallback(() => {
     setGuestNameDraft(guestProfile?.displayName || '');
     setEditingGuestName(true);
@@ -303,7 +268,9 @@ export function MiniGameScreen() {
       if (mountedRef.current && res.claimed) {
         setHasClaimableGuest(false);
         setStatusNote({ text: t('minigame.claimedSuccess') });
-        void monopoly.fetchLeaderboard();
+        if (selectedGame === 'monopoly') {
+          void monopoly.fetchLeaderboard();
+        }
       }
     } catch {
       if (mountedRef.current) {
@@ -312,7 +279,7 @@ export function MiniGameScreen() {
     } finally {
       if (mountedRef.current) setClaimingGuest(false);
     }
-  }, [claimingGuest, auth.token, t, monopoly.fetchLeaderboard]);
+  }, [claimingGuest, auth.token, t, selectedGame, monopoly.fetchLeaderboard]);
 
   const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
   const commonSheetProps = {
@@ -351,40 +318,6 @@ export function MiniGameScreen() {
             }}
           />
 
-          {/* 3x2 6-Game Switcher */}
-          <view className="minigame-game-switcher">
-            {GAME_SWITCHER_TABS.map((tab) => {
-              const isSelected = activeGame === tab.id;
-              const label = t(tab.labelKey);
-              return (
-                <view
-                  key={tab.id}
-                  className={isSelected ? tab.activeTabCls : 'minigame-game-tab'}
-                  accessibility-element={true}
-                  accessibility-label={label}
-                  accessibility-traits={isSelected ? 'selected' : 'button'}
-                  bindtap={() => {
-                    setActiveGame(tab.id);
-                    setStatusNote(null);
-                  }}
-                >
-                  <NavIcon
-                    name={tab.icon}
-                    size={15}
-                    color={isSelected ? tab.activeIconColor : 'var(--color-05)'}
-                    filled={isSelected && tab.filled}
-                  />
-                  <text
-                    className={isSelected ? tab.activeTextCls : 'minigame-game-tab-text'}
-                    text-maxline="1"
-                  >
-                    {label}
-                  </text>
-                </view>
-              );
-            })}
-          </view>
-
           {statusNote && (
             <view
               className={
@@ -405,7 +338,18 @@ export function MiniGameScreen() {
             </view>
           )}
 
-          {activeGame === 'monopoly' ? (
+          {selectedGame === null ? (
+            <ArcadeGameCatalog t={t} onSelectGame={handleSelectGame} />
+          ) : (
+            <>
+              <ArcadeGameDetailBar
+                t={t}
+                selectedGame={selectedGame}
+                onBack={handleBackToCatalog}
+                onSelectGame={handleSelectGame}
+              />
+
+              {selectedGame === 'monopoly' ? (
             <>
               <MiniGameHubCard
                 t={t}
@@ -454,7 +398,7 @@ export function MiniGameScreen() {
                 }}
               />
             </>
-          ) : activeGame === 'gunny' ? (
+          ) : selectedGame === 'gunny' ? (
             <>
               <GunnyHubCard
                 t={t}
@@ -503,7 +447,7 @@ export function MiniGameScreen() {
                 }}
               />
             </>
-          ) : activeGame === 'uno' ? (
+          ) : selectedGame === 'uno' ? (
             <>
               <UnoHubCard
                 t={t}
@@ -552,7 +496,7 @@ export function MiniGameScreen() {
                 }}
               />
             </>
-          ) : activeGame === 'kittens' ? (
+          ) : selectedGame === 'kittens' ? (
             <>
               <KittensHubCard
                 t={t}
@@ -599,7 +543,7 @@ export function MiniGameScreen() {
                 }}
               />
             </>
-          ) : activeGame === 'bomber' ? (
+          ) : selectedGame === 'bomber' ? (
             <>
               <BomberHubCard
                 t={t}
@@ -694,6 +638,8 @@ export function MiniGameScreen() {
                   void ludo.fetchLeaderboardAndHistory();
                 }}
               />
+            </>
+          )}
             </>
           )}
         </view>

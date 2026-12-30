@@ -247,7 +247,12 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     expect(getByText('Xếp hạng')).toBeTruthy();
     expect(getByText('Tài khoản')).toBeTruthy();
 
-    // MiniGameScreen opens directly on launch for Guests without any login wall!
+    // MiniGameScreen opens directly on launch to Catalog Home for Guests without any login wall!
+    await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('Ai Là Tỷ Phú'));
     await waitFor(() => {
       expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
       expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
@@ -994,6 +999,11 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
         <MiniGameScreen />
       </AppProvider>,
     );
+
+    await waitFor(() => {
+      expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('Ai Là Tỷ Phú'));
 
     await waitFor(() => {
       expect(getByText('Chuẩn Xếp Hạng')).toBeTruthy();

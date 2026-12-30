@@ -62,6 +62,7 @@ import {
   ingestBomberFxEvents,
   renderBomberFrame,
 } from './bomberRenderer';
+import { preloadBomberSprites } from './bomberSpriteAtlas';
 import {
   BOMBER_COLS,
   BOMBER_ROWS,
@@ -178,6 +179,9 @@ export function BomberGameOverlay({
   const activeBoss = gameState.enemies.find((e) => e.alive && e.isBoss) ?? null;
 
   useEffect(() => acquireArcadeAudio(), []);
+  useEffect(() => {
+    preloadBomberSprites(gameState.mapId);
+  }, [gameState.mapId]);
 
   const showEggToast = useCallback((eggId: BomberEasterEggId, customSubtitle?: string) => {
     const spec = BOMBER_EASTER_EGG_BY_ID[eggId];
@@ -630,8 +634,8 @@ export function BomberGameOverlay({
         <main className="bm-arena-wrap">
           <canvas
             ref={canvasRef}
-            width={BOMBER_COLS * 40}
-            height={BOMBER_ROWS * 40}
+            width={BOMBER_COLS * 64}
+            height={BOMBER_ROWS * 64}
             className="bm-canvas"
             data-testid="bomber-canvas"
           />

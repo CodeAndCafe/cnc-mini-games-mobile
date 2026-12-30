@@ -94,14 +94,85 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     expect(queryByText('Tin nhắn')).toBeNull();
     expect(queryByText('Viết bài')).toBeNull();
 
-    // Default home screen is MiniGameScreen
+    // Default home screen is Catalog-First MiniGameScreen (6 game cards, NO pre-expanded Monopoly lobby!)
     await waitFor(() => {
-      expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(getByText('Danh Sách Mini Games')).toBeTruthy();
+      expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
+      expect(getByText('Gunny II')).toBeTruthy();
+      expect(getByText('UNO HD')).toBeTruthy();
+      expect(getByText('Mèo Nổ')).toBeTruthy();
+      expect(getByText('Đặt Boom HD')).toBeTruthy();
+      expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
+    });
+    expect(queryByText('Bảng Xếp Hạng Tỷ Phú')).toBeNull();
+
+    // Category filter filters cards cleanly
+    fireEvent.tap(getAllByText('Bài & Tiệc')[0]);
+    await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(2);
+    });
+    fireEvent.tap(getAllByText('Tất cả')[0]);
+    await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
     });
 
-    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 6 games
+    // Tapping a game opens ONLY its dedicated hub with "Danh sách game" Back CTA & "Đổi game" quick switch
+    fireEvent.tap(getByText('Ai Là Tỷ Phú'));
+    await waitFor(() => {
+      expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
+      expect(getByText('Danh sách game')).toBeTruthy();
+      expect(getByText('Đổi game')).toBeTruthy();
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(0);
+    });
+
+    // Quick-switch directly from Monopoly -> UNO HD
+    fireEvent.tap(getByText('Đổi game'));
+    await waitFor(() => {
+      expect(getByText('UNO HD')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('UNO HD'));
+    await waitFor(() => {
+      expect(getByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeTruthy();
+    });
+
+    // Tapping "Danh sách game" Back returns cleanly to the 6-game Catalog Home
+    fireEvent.tap(getByText('Danh sách game'));
+    await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(queryByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeNull();
+    });
+
+    // Android hardware Back priority: closes open Lobby Sheet first (prio 45), then returns Game Detail -> Catalog Home (prio 30)
+    fireEvent.tap(getByText('Ai Là Tỷ Phú'));
+    await waitFor(() => {
+      expect(getByText('Tạo Phòng')).toBeTruthy();
+    });
+    fireEvent.tap(getByText('Tạo Phòng'));
+    await waitFor(() => {
+      expect(getByText('Tạo Phòng Online')).toBeTruthy();
+    });
+    const emitter = (
+      getLynxObj().getJSModule as ((name: string) => { emit?: (ev: string, data: unknown[]) => void })
+    )('GlobalEventEmitter');
+    act(() => {
+      emitter.emit?.('androidBack', []);
+    });
+    await waitFor(() => {
+      expect(queryByText('Tạo Phòng Online')).toBeNull();
+      expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
+    });
+    act(() => {
+      emitter.emit?.('androidBack', []);
+    });
+    await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+    });
+
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 6 .minigame-game-tab tabs
     fireEvent.tap(getByText('Xếp hạng'));
     await waitFor(() => {
+      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(6);
       expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
       expect(getByText('Gunny II')).toBeTruthy();
       expect(getByText('UNO HD')).toBeTruthy();

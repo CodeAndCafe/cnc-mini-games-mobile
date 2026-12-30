@@ -53,7 +53,7 @@ function resolveAllPass(state: KittensMatchState): KittensMatchState {
 }
 
 describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, combos, Nope/Yup, Imploding, Streaking & 100-match conservation fuzz', () => {
-  it('verifies Vietnamese-only minigame.kittens.* locale bundle, getKittensStrings, 20-asset manifest, and strict file guardrails', () => {
+  it('verifies Vietnamese-only minigame.kittens.* locale bundle, getKittensStrings, 37-asset manifest, unique art per card, and strict file guardrails', () => {
     const viJson = JSON.parse(
       fs.readFileSync(path.join(PROJECT_ROOT, 'src/locales/vi.json'), 'utf8'),
     ) as { minigame: { kittens: Record<string, string> } };
@@ -63,14 +63,25 @@ describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, co
 
     const viStr = getKittensStrings('vi');
     expect(Object.keys(viStr).length).toBeGreaterThan(20);
-    expect(KITTENS_ALL_ASSET_FILES).toHaveLength(20);
+    expect(KITTENS_ALL_ASSET_FILES).toHaveLength(37);
 
-    // All 20 Studio-HD .webp assets exist on disk
+    // Every real card code (all 25 except blind) maps to its own dedicated comic art .webp
+    const realCardMetas = Object.values(KITTENS_CARD_CATALOG).filter((m) => m.code !== 'blind');
+    expect(realCardMetas).toHaveLength(25);
+    const uniqueArtFiles = new Set<string>();
+    for (const cardMeta of realCardMetas) {
+      expect(cardMeta.artFile, `Missing artFile for ${cardMeta.code}`).toMatch(/^art_[a-z0-9_]+\.webp$/);
+      expect(KITTENS_ALL_ASSET_FILES).toContain(cardMeta.artFile);
+      uniqueArtFiles.add(cardMeta.artFile!);
+    }
+    expect(uniqueArtFiles.size).toBe(25);
+
+    // All 37 Studio-HD & Comic .webp assets exist on disk
     const artDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'kittens');
     expect(fs.existsSync(artDir)).toBe(true);
     const present = fs.readdirSync(artDir).filter((f) => f.endsWith('.webp')).sort();
     expect(present).toEqual([...KITTENS_ALL_ASSET_FILES].sort());
-    expect(present).toHaveLength(20);
+    expect(present).toHaveLength(37);
 
     // Every file in android-web-shell/src/components/kittens/ <= 800 lines, 0 forbidden amber hex, 0 em/en-dashes
     const forbiddenHex = `#f5${'9e0b'}`;

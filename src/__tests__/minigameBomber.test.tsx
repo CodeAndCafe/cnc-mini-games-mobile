@@ -23,6 +23,9 @@ import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
 import { MiniGameScreen } from '../screens/MiniGameScreen';
 import { AppProvider } from '../store/AppContext';
 import {
+  BOMBER_ALL_ASSET_FILES,
+} from '../../android-web-shell/src/components/bomber/bomberSpriteAtlas';
+import {
   isMinigameSurfacePresent,
   isSnowfallSuppressedSurfacePresent,
 } from '../../android-web-shell/src/winter/snowfallSurface';
@@ -179,7 +182,7 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(6);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
     fireEvent.tap(getByText('Đặt Boom HD'));
 
     await waitFor(() => {
@@ -187,6 +190,11 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
       expect(getByText('Hieu Bomber')).toBeTruthy();
       expect(getByText('4850 điểm | 11 hạ')).toBeTruthy();
     });
+
+    // Character picker renders real 2D character portraits (char_*.webp)
+    const charPortraits = container.querySelectorAll('.bomber-char-portrait');
+    expect(charPortraits).toHaveLength(6);
+    expect(charPortraits[0]?.getAttribute('src')).toBe('./minigames/bomber/char_classic.webp');
 
     // Enable Free Stage Mode -> select Stage 5 (Boss)
     fireEvent.tap(getByText('Chế Độ Tự Do (Chọn mọi màn 1-10)'));
@@ -403,11 +411,33 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
     expect(pvpLb.entries[0]?.campaignBestStage).toBe(0);
   });
 
-  it('verifies Bomber catalogs, .bomber-overlay snowfall suppression, BomberHub.scss, and line limits', () => {
+  it('verifies Bomber catalogs, 27 .webp assets on disk, .bomber-overlay snowfall suppression, and strict file guardrails', () => {
     expect(BOMBER_STAGE_OPTIONS).toHaveLength(11);
     expect(BOMBER_STAGE_OPTIONS.find((s) => s.stage === 7)?.mapId).toBe('portal_lab');
     expect(BOMBER_MAP_OPTIONS).toHaveLength(7);
     expect(BOMBER_CHARACTER_OPTIONS).toHaveLength(6);
+    expect(BOMBER_ALL_ASSET_FILES).toHaveLength(27);
+
+    // All 27 Bomber .webp assets (2 hub + 6 chars + 9 enemies + 3 bosses + 7 backdrops) exist on disk
+    const bomberArtDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'bomber');
+    expect(fs.existsSync(bomberArtDir)).toBe(true);
+    const present = fs.readdirSync(bomberArtDir).filter((f) => f.endsWith('.webp')).sort();
+    expect(present).toEqual([...BOMBER_ALL_ASSET_FILES].sort());
+    expect(present).toHaveLength(27);
+
+    // Every non-test file in android-web-shell/src/components/bomber/ <= 850 lines, 0 forbidden amber hex, 0 em/en-dashes
+    const forbiddenHex = `#f5${'9e0b'}`;
+    const bomberCompDir = path.join(PROJECT_ROOT, 'android-web-shell', 'src', 'components', 'bomber');
+    const bomberFiles = fs.readdirSync(bomberCompDir);
+    expect(bomberFiles.length).toBeGreaterThanOrEqual(16);
+    for (const file of bomberFiles) {
+      const raw = fs.readFileSync(path.join(bomberCompDir, file), 'utf8');
+      const lines = raw.split(/\r?\n/).length;
+      expect(lines, `${file} has ${lines} lines (> 850)`).toBeLessThanOrEqual(850);
+      expect(raw.toLowerCase(), `${file} contains forbidden amber hex`).not.toContain(forbiddenHex);
+      expect(raw, `${file} contains em-dash`).not.toContain('\u2014');
+      expect(raw, `${file} contains en-dash`).not.toContain('\u2013');
+    }
 
     const root = document.createElement('div');
     const ov = document.createElement('div');
@@ -421,7 +451,10 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
       'utf8',
     );
     expect(bomberScss).toContain('.minigame-game-tab--bomber');
-    expect(bomberScss).not.toContain('#f59e0b');
+    expect(bomberScss).toContain('.bomber-char-portrait');
+    expect(bomberScss).not.toContain(forbiddenHex);
+    expect(bomberScss).not.toContain('\u2014');
+    expect(bomberScss).not.toContain('\u2013');
 
     const miniGameScreen = fs.readFileSync(
       path.join(PROJECT_ROOT, 'src/screens/MiniGameScreen.tsx'),

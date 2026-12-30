@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { LocaleCode } from '../../shell/shellTypes';
 import {
   getKittensCardArtUrl,
@@ -79,6 +79,12 @@ export function KittensCardFace({
   onClick,
 }: KittensCardFaceProps) {
   const isBlindCard = card?.code === 'blind';
+  const artUrl = card && !faceDown && !isBlindCard ? getKittensCardArtUrl(card.code) : null;
+  const [artFailed, setArtFailed] = useState(false);
+
+  useEffect(() => {
+    setArtFailed(false);
+  }, [artUrl]);
 
   if (faceDown || !card || isBlindCard) {
     const backUrl = getKittensCardBackUrl(mode);
@@ -129,9 +135,9 @@ export function KittensCardFace({
   }
 
   const meta = KITTENS_CARD_CATALOG[card.code];
-  const artUrl = getKittensCardArtUrl(card.code);
   const label = getKittensCardName(card.code, locale);
   const toneCls = getToneClass(card.code);
+  const showArtImage = Boolean(artUrl && !artFailed);
   const stateClasses = [
     'ek-card',
     `ek-card--${size}`,
@@ -156,12 +162,13 @@ export function KittensCardFace({
       </span>
 
       <span className="ek-card-art-frame">
-        {artUrl ? (
+        {showArtImage && artUrl ? (
           <img
             src={artUrl}
             alt={label}
             className="ek-card-art-img"
             draggable={false}
+            onError={() => setArtFailed(true)}
           />
         ) : (
           <span className="ek-card-glyph-hero" aria-hidden="true">
@@ -170,7 +177,9 @@ export function KittensCardFace({
         )}
       </span>
 
-      <span className="ek-card-title">{label}</span>
+      <span className="ek-card-title-plate">
+        <span className="ek-card-title">{label}</span>
+      </span>
 
       {selected && (
         <span className="ek-card-selected-check" aria-hidden="true">

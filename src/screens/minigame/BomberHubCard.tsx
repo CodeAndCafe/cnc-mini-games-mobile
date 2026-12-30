@@ -84,6 +84,7 @@ export const BomberHubCard = memo(function BomberHubCard({
   if (__MAIN_THREAD__) return null;
 
   const [bannerError, setBannerError] = useState(false);
+  const [failedCharSprites, setFailedCharSprites] = useState<Record<string, boolean>>({});
 
   const selectedStageMeta =
     BOMBER_STAGE_OPTIONS.find((s) => s.stage === stage) ?? BOMBER_STAGE_OPTIONS[0];
@@ -398,8 +399,24 @@ export const BomberHubCard = memo(function BomberHubCard({
                       if (!locked) onSelectCharacter(ch.id);
                     }}
                   >
-                    <view className="bomber-char-avatar" style={{ backgroundColor: ch.accent }}>
-                      <NavIcon name={ch.secret ? 'crown' : 'bomb'} size={20} color="#ffffff" />
+                    <view
+                      className="bomber-char-avatar"
+                      style={{ backgroundColor: `${ch.accent}24`, borderColor: ch.accent }}
+                    >
+                      {!failedCharSprites[ch.id] ? (
+                        <image
+                          className="bomber-char-portrait"
+                          src={`./minigames/bomber/char_${ch.id}.webp`}
+                          mode="aspectFill"
+                          binderror={() =>
+                            setFailedCharSprites((prev) =>
+                              prev[ch.id] ? prev : { ...prev, [ch.id]: true },
+                            )
+                          }
+                        />
+                      ) : (
+                        <NavIcon name={ch.secret ? 'crown' : 'bomb'} size={20} color="#ffffff" />
+                      )}
                     </view>
                     <text
                       className={

@@ -43,9 +43,9 @@ const DEFAULT_S3_ENV_FILES = [
 ];
 
 const DEFAULT_CHANGELOG_VI = [
-  'Ra mắt trò chơi thứ 6 Cờ Cá Ngựa HD 60FPS với xúc xắc 3D nảy mượt, ngựa phi theo từng bước, hiệu ứng đá bay chuồng, leo thang khóa vương miện 6-5-4-3, 4 chủ đề bàn cờ, chế độ Truyền Thống VN (2 xúc xắc) & Turbo Siêu Tốc (1 xúc xắc + ô Tăng Tốc / Bí Ẩn) cùng đấu phòng Online SSE.',
-  'Nâng cấp trọn bộ 6 trò chơi offline & online (Ai Là Tỷ Phú, Gunny II HD, UNO Đại Chiến HD, Mèo Nổ Đại Chiến HD, Đặt Boom Đại Chiến HD, Cờ Cá Ngựa HD) với lưới chọn 3x2 cân đối và hiển thị phiên bản ứng dụng ngay tại màn hình Tài khoản.',
-  'Đóng gói offline toàn bộ 87 tài nguyên đồ họa .webp, kết nối trực tiếp https://api-mini-games.codeandcafe.com, bảo mật CNC SSO bằng Android Keystore và đồng bộ bảng xếp hạng ELO.',
+  'Nâng cấp toàn diện Mèo Nổ Đại Chiến HD với bộ 25/25 lá bài vẽ tay phong cách comic bản gốc (Mèo Nổ, Gỡ Bom, NOPE, Mèo Taco, Mèo Dưa Hấu, Mèo Khoai Tây, Mèo Râu Rậm, Mèo Cầu Vồng, Mèo Trần Truồng, Bom Nguyên Tử...) cùng khung bài comic sắc nét.',
+  'Lột xác đồ họa Đặt Boom Đại Chiến HD với 6 nhân vật người 2D phong cách anime chibi, 9 quái vật & 3 Boss 2D riêng biệt, 7 nền đấu trường vẽ tay độ phân giải 960x704 cùng tường nổi 2.5D, sóng xung kích, vết cháy sém và hạt hiệu ứng môi trường.',
+  'Thiết kế lại trang chủ dạng Danh Sách Game trực quan kèm bộ lọc thể loại, vào riêng sảnh từng game có nút Quay lại Danh sách game, nút Đổi game nhanh, hỗ trợ nút Back Android và đóng gói offline trọn bộ 129 tài nguyên đồ họa .webp.',
 ];
 
 export function parseEnvFileContent(text) {

@@ -125,9 +125,12 @@ describe('KittensGameOverlay interactive UI, Nope banner, Defuse/Alter modals, b
     expect(rootEl?.className).toContain('kittens-overlay');
     expect(container.querySelector('[data-testid="ek-imploding-top-warning"]')).not.toBeNull();
 
-    // Select 2 matching Tacocats -> golden Combo x2 CTA lights up -> opens Target Picker
+    // Select 2 matching Tacocats -> verify comic card art <img> renders -> golden Combo x2 CTA lights up -> opens Target Picker
     const taco1 = container.querySelector('[data-testid="ek-hand-card-tacocat_92"]') as HTMLButtonElement;
     const taco2 = container.querySelector('[data-testid="ek-hand-card-tacocat_93"]') as HTMLButtonElement;
+    expect(taco1.querySelector('img.ek-card-art-img')?.getAttribute('src')).toBe(
+      './minigames/kittens/art_tacocat.webp',
+    );
     act(() => {
       taco1.click();
       taco2.click();

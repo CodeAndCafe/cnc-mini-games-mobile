@@ -175,7 +175,7 @@ describe('Ludo (Co Ca Ngua HD) Mobile Hub, 6-Game 3x2 Switcher & Bridge Launch',
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(6);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
     fireEvent.tap(getByText('Cờ Cá Ngựa'));
 
     await waitFor(() => {

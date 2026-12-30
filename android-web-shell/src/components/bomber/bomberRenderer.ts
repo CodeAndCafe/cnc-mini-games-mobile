@@ -1,19 +1,27 @@
+import {
+  getCharacterSprite,
+  getEnemySprite,
+  preloadBomberSprites,
+} from './bomberSpriteAtlas';
 import { getBomberMapSpec } from './bomberStages';
+import {
+  drawAmbientBiomeMotes,
+  drawArenaBackdrop,
+  drawBomberBlast,
+  drawBomberBomb,
+  drawBomberPowerUp,
+  drawBomberTile,
+} from './bomberTilePainter';
 import {
   BOMBER_CHARACTERS,
   BOMBER_COLS,
   BOMBER_ROWS,
   directionDelta,
   tileIndex,
-  tileKey,
-  type BomberBlastCell,
-  type BomberBombState,
   type BomberEnemyState,
   type BomberFxEvent,
   type BomberGameState,
   type BomberPlayerState,
-  type BomberPowerUpItem,
-  type BomberPowerUpKind,
 } from './bomberTypes';
 
 export interface BomberPopup {
@@ -25,18 +33,82 @@ export interface BomberPopup {
   maxTtl: number;
 }
 
+export interface BomberShockwave {
+  x: number;
+  y: number;
+  color: string;
+  ttl: number;
+  maxTtl: number;
+  maxRadiusTiles: number;
+}
+
+export interface BomberScorchMark {
+  x: number;
+  y: number;
+  ttl: number;
+  maxTtl: number;
+}
+
+export interface BomberParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface BomberVisualFxState {
   shakeAmp: number;
   lastEventSeq: number;
   popups: BomberPopup[];
+  shockwaves: BomberShockwave[];
+  scorches: BomberScorchMark[];
+  particles: BomberParticle[];
+  prevPos: Record<string, { x: number; y: number; speed: number }>;
 }
+
+const MAX_PARTICLES = 90;
+const MAX_SCORCHES = 28;
+const MAX_SHOCKWAVES = 18;
 
 export function createBomberVisualFxState(): BomberVisualFxState {
   return {
     shakeAmp: 0,
     lastEventSeq: 0,
     popups: [],
+    shockwaves: [],
+    scorches: [],
+    particles: [],
+    prevPos: {},
   };
+}
+
+function spawnParticleBurst(
+  visual: BomberVisualFxState,
+  x: number,
+  y: number,
+  color: string,
+  count: number,
+  speedScale: number,
+): void {
+  for (let i = 0; i < count; i += 1) {
+    if (visual.particles.length >= MAX_PARTICLES) visual.particles.shift();
+    const angle = (Math.PI * 2 * i) / count + (visual.lastEventSeq % 7) * 0.17;
+    const mag = speedScale * (0.55 + ((i * 37) % 10) * 0.06);
+    visual.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * mag,
+      vy: Math.sin(angle) * mag,
+      color: i % 2 === 0 ? color : '#fef08a',
+      size: 2.4 + (i % 3) * 1.1,
+      ttl: 0.45 + (i % 3) * 0.1,
+      maxTtl: 0.65,
+    });
+  }
 }
 
 export function ingestBomberFxEvents(
@@ -48,27 +120,71 @@ export function ingestBomberFxEvents(
 
   for (let i = visual.popups.length - 1; i >= 0; i -= 1) {
     visual.popups[i].ttl -= dt;
-    visual.popups[i].y -= dt * 0.7;
-    if (visual.popups[i].ttl <= 0) {
-      visual.popups.splice(i, 1);
-    }
+    visual.popups[i].y -= dt * 0.72;
+    if (visual.popups[i].ttl <= 0) visual.popups.splice(i, 1);
+  }
+  for (let i = visual.shockwaves.length - 1; i >= 0; i -= 1) {
+    visual.shockwaves[i].ttl -= dt;
+    if (visual.shockwaves[i].ttl <= 0) visual.shockwaves.splice(i, 1);
+  }
+  for (let i = visual.scorches.length - 1; i >= 0; i -= 1) {
+    visual.scorches[i].ttl -= dt;
+    if (visual.scorches[i].ttl <= 0) visual.scorches.splice(i, 1);
+  }
+  for (let i = visual.particles.length - 1; i >= 0; i -= 1) {
+    const p = visual.particles[i];
+    p.ttl -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.92;
+    p.vy *= 0.92;
+    if (p.ttl <= 0) visual.particles.splice(i, 1);
   }
 
   for (const evt of events) {
     if (evt.seq <= visual.lastEventSeq) continue;
     visual.lastEventSeq = evt.seq;
-    if (evt.type === 'boom') visual.shakeAmp = Math.max(visual.shakeAmp, 5);
-    if (evt.type === 'barrel') visual.shakeAmp = Math.max(visual.shakeAmp, 8);
-    if (evt.type === 'chain') {
-      visual.shakeAmp = Math.max(visual.shakeAmp, (evt.chainCount ?? 2) >= 5 ? 14 : 9);
-    }
-    if (evt.type === 'boss_hit' || evt.type === 'sudden_death') {
+    const ex = evt.x ?? BOMBER_COLS / 2;
+    const ey = evt.y ?? BOMBER_ROWS / 2;
+
+    if (evt.type === 'boom' || evt.type === 'barrel' || evt.type === 'chain') {
+      const isHeavy = evt.type === 'barrel' || evt.type === 'chain';
+      visual.shakeAmp = Math.max(
+        visual.shakeAmp,
+        evt.type === 'chain' ? ((evt.chainCount ?? 2) >= 5 ? 14 : 9) : isHeavy ? 8 : 5,
+      );
+      if (visual.shockwaves.length >= MAX_SHOCKWAVES) visual.shockwaves.shift();
+      visual.shockwaves.push({
+        x: ex,
+        y: ey,
+        color: evt.color ?? (isHeavy ? '#fb923c' : '#fde047'),
+        ttl: 0.36,
+        maxTtl: 0.36,
+        maxRadiusTiles: isHeavy ? 2.1 : 1.35,
+      });
+      if (visual.scorches.length >= MAX_SCORCHES) visual.scorches.shift();
+      visual.scorches.push({ x: ex, y: ey, ttl: 5.5, maxTtl: 5.5 });
+      spawnParticleBurst(visual, ex, ey, evt.color ?? '#f97316', isHeavy ? 12 : 7, isHeavy ? 3.8 : 2.6);
+    } else if (evt.type === 'boss_hit' || evt.type === 'sudden_death') {
       visual.shakeAmp = Math.max(visual.shakeAmp, 7);
+      if (visual.shockwaves.length >= MAX_SHOCKWAVES) visual.shockwaves.shift();
+      visual.shockwaves.push({
+        x: ex,
+        y: ey,
+        color: '#f43f5e',
+        ttl: 0.42,
+        maxTtl: 0.42,
+        maxRadiusTiles: 1.9,
+      });
+      spawnParticleBurst(visual, ex, ey, '#fb7185', 10, 3.2);
+    } else if (evt.type === 'pickup' || evt.type === 'portal' || evt.type === 'egg') {
+      spawnParticleBurst(visual, ex, ey, evt.color ?? '#38bdf8', 6, 2.1);
     }
+
     if (evt.text) {
       visual.popups.push({
-        x: evt.x ?? BOMBER_COLS / 2,
-        y: evt.y ?? BOMBER_ROWS / 2,
+        x: ex,
+        y: ey,
         text: evt.text,
         color: evt.color ?? '#facc15',
         ttl: 1.25,
@@ -78,392 +194,25 @@ export function ingestBomberFxEvents(
   }
 }
 
-function powerUpBadge(kind: BomberPowerUpKind): { label: string; bg: string; fg: string } {
-  switch (kind) {
-    case 'bomb':
-      return { label: '+B', bg: '#0284c7', fg: '#ffffff' };
-    case 'flame':
-      return { label: '+F', bg: '#ea580c', fg: '#ffffff' };
-    case 'speed':
-      return { label: '>>', bg: '#06b6d4', fg: '#042f2e' };
-    case 'shield':
-      return { label: 'SH', bg: '#10b981', fg: '#ffffff' };
-    case 'kick':
-      return { label: 'KK', bg: '#9333ea', fg: '#ffffff' };
-    case 'throw':
-      return { label: 'TH', bg: '#db2777', fg: '#ffffff' };
-    case 'remote':
-      return { label: 'RM', bg: '#eab308', fg: '#0f172a' };
-    case 'pierce':
-      return { label: 'PR', bg: '#e11d48', fg: '#ffffff' };
-    case 'ice_bomb':
-      return { label: 'IC', bg: '#38bdf8', fg: '#0f172a' };
-    case 'star':
-      return { label: '★', bg: '#facc15', fg: '#0f172a' };
-    case 'skull':
-      return { label: '☠', bg: '#581c87', fg: '#f8fafc' };
-    case 'bug_shard':
-      return { label: '404', bg: '#059669', fg: '#ecfdf5' };
-    case 'phin_coffee':
-      return { label: '☕', bg: '#92400e', fg: '#fef3c7' };
-    case 'rubber_duck':
-      return { label: 'DUK', bg: '#facc15', fg: '#1e293b' };
-    case 'kitten_bomb':
-      return { label: 'CAT', bg: '#f97316', fg: '#ffffff' };
-    case 'uno_reverse':
-      return { label: 'UNO', bg: '#e11d48', fg: '#ffffff' };
-    case 'monopoly_box':
-      return { label: '200K', bg: '#10b981', fg: '#ffffff' };
-    case 'gunny_chicken':
-      return { label: 'GÀ', bg: '#0284c7', fg: '#ffffff' };
+function sampleMotionSpeed(visual: BomberVisualFxState, id: string, x: number, y: number): number {
+  const prev = visual.prevPos[id];
+  if (!prev) {
+    visual.prevPos[id] = { x, y, speed: 0 };
+    return 0;
   }
-}
-
-function drawTile(
-  ctx: CanvasRenderingContext2D,
-  state: BomberGameState,
-  col: number,
-  row: number,
-  x: number,
-  y: number,
-  size: number,
-  nowSec: number,
-): void {
-  const mapSpec = getBomberMapSpec(state.mapId);
-  const pal = mapSpec.palette;
-  const tile = state.grid[tileIndex(col, row)];
-
-  // Base checkered floor
-  ctx.fillStyle = (col + row) % 2 === 0 ? pal.floorA : pal.floorB;
-  ctx.fillRect(x, y, size, size);
-
-  switch (tile) {
-    case 'wall': {
-      ctx.fillStyle = pal.wallSide;
-      ctx.fillRect(x, y, size, size);
-      ctx.fillStyle = pal.wallTop;
-      ctx.fillRect(x + 2, y + 2, size - 4, size - 6);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x + 3, y + 3, size - 6, 3);
-      break;
-    }
-    case 'crush': {
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(x, y, size, size);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 3, y + 3, size - 6, size - 6);
-      ctx.beginPath();
-      ctx.moveTo(x + 4, y + 4);
-      ctx.lineTo(x + size - 4, y + size - 4);
-      ctx.stroke();
-      break;
-    }
-    case 'brick': {
-      ctx.fillStyle = pal.brickTrim;
-      ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
-      ctx.fillStyle = pal.brickTop;
-      ctx.fillRect(x + 3, y + 3, size - 6, size - 6);
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 3, y + size * 0.5);
-      ctx.lineTo(x + size - 3, y + size * 0.5);
-      ctx.stroke();
-      const tag = state.crateTags[tileKey(col, row)];
-      if (tag) {
-        ctx.fillStyle = '#ecfdf5';
-        ctx.font = `bold ${Math.max(8, Math.floor(size * 0.28))}px monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tag, x + size / 2, y + size / 2);
-      }
-      break;
-    }
-    case 'barrel': {
-      ctx.fillStyle = '#991b1b';
-      ctx.beginPath();
-      ctx.roundRect?.(x + 4, y + 3, size - 8, size - 6, 6);
-      if (!ctx.roundRect) ctx.rect(x + 4, y + 3, size - 8, size - 6);
-      ctx.fill();
-      ctx.fillStyle = '#fb923c';
-      ctx.fillRect(x + 5, y + size * 0.36, size - 10, size * 0.26);
-      ctx.fillStyle = '#fef2f2';
-      ctx.font = `bold ${Math.max(9, Math.floor(size * 0.3))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('TNT', x + size / 2, y + size / 2);
-      break;
-    }
-    case 'ice': {
-      ctx.fillStyle = '#7dd3fc';
-      ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.beginPath();
-      ctx.moveTo(x + 4, y + size * 0.35);
-      ctx.lineTo(x + size * 0.35, y + 4);
-      ctx.lineTo(x + size * 0.55, y + 4);
-      ctx.lineTo(x + 4, y + size * 0.55);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-    case 'conveyor_u':
-    case 'conveyor_d':
-    case 'conveyor_l':
-    case 'conveyor_r': {
-      ctx.fillStyle = '#27272a';
-      ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
-      ctx.fillStyle = '#eab308';
-      const arrow =
-        tile === 'conveyor_u' ? '▲' : tile === 'conveyor_d' ? '▼' : tile === 'conveyor_l' ? '◀' : '▶';
-      const shift = Math.sin(nowSec * 6) * 2.5;
-      const ox = tile === 'conveyor_l' ? -shift : tile === 'conveyor_r' ? shift : 0;
-      const oy = tile === 'conveyor_u' ? -shift : tile === 'conveyor_d' ? shift : 0;
-      ctx.font = `bold ${Math.max(10, Math.floor(size * 0.42))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(arrow, x + size / 2 + ox, y + size / 2 + oy);
-      break;
-    }
-    case 'portal_a':
-    case 'portal_b': {
-      const cx = x + size / 2;
-      const cy = y + size / 2;
-      const r = size * 0.38;
-      ctx.strokeStyle = tile === 'portal_a' ? '#22d3ee' : '#c084fc';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, nowSec * 4, nowSec * 4 + Math.PI * 1.5);
-      ctx.stroke();
-      ctx.fillStyle = tile === 'portal_a' ? 'rgba(34,211,238,0.28)' : 'rgba(192,132,252,0.28)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    case 'cracked': {
-      ctx.strokeStyle = '#ea580c';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(x + 4, y + 4);
-      ctx.lineTo(x + size * 0.55, y + size * 0.5);
-      ctx.lineTo(x + size - 5, y + size - 6);
-      ctx.moveTo(x + size * 0.55, y + size * 0.5);
-      ctx.lineTo(x + size * 0.25, y + size - 4);
-      ctx.stroke();
-      break;
-    }
-    case 'lava': {
-      const glow = 0.65 + 0.35 * Math.sin(nowSec * 5 + col + row);
-      ctx.fillStyle = `rgba(234, 88, 12, ${glow.toFixed(2)})`;
-      ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(x + size * 0.4, y + size * 0.45, size * 0.12, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    case 'lava_vent': {
-      ctx.fillStyle = state.lavaTelegraph ? '#f97316' : state.lavaActive ? '#ef4444' : '#7c2d12';
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size * 0.34, 0, Math.PI * 2);
-      ctx.fill();
-      if (state.lavaTelegraph) {
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
-      }
-      break;
-    }
-    case 'switch': {
-      ctx.fillStyle = state.gatesOpen ? '#10b981' : '#e11d48';
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size * 0.28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      break;
-    }
-    case 'gate': {
-      if (state.gatesOpen) {
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
-      } else {
-        ctx.fillStyle = 'rgba(225, 29, 72, 0.72)';
-        ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
-        ctx.fillStyle = '#fecdd3';
-        ctx.fillRect(x + 4, y + size * 0.44, size - 8, size * 0.12);
-      }
-      break;
-    }
-    case 'mine': {
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      if (Math.sin(nowSec * 6 + col) > 0) {
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(x + size / 2, y + size / 2, size * 0.09, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      break;
-    }
-    case 'oneway_u':
-    case 'oneway_d':
-    case 'oneway_l':
-    case 'oneway_r': {
-      ctx.fillStyle = 'rgba(99, 102, 241, 0.35)';
-      ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
-      ctx.fillStyle = '#c7d2fe';
-      const sym = tile === 'oneway_u' ? '↑' : tile === 'oneway_d' ? '↓' : tile === 'oneway_l' ? '←' : '→';
-      ctx.font = `bold ${Math.max(11, Math.floor(size * 0.48))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(sym, x + size / 2, y + size / 2);
-      break;
-    }
-    case 'laser_h':
-    case 'laser_v': {
-      ctx.fillStyle = '#0e7490';
-      ctx.fillRect(x + 4, y + 4, size - 8, size - 8);
-      ctx.fillStyle = state.laserTelegraph ? '#facc15' : state.laserActive ? '#22d3ee' : '#67e8f9';
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    default:
-      break;
-  }
-}
-
-function drawPowerUp(
-  ctx: CanvasRenderingContext2D,
-  item: BomberPowerUpItem,
-  ox: number,
-  oy: number,
-  size: number,
-  nowSec: number,
-): void {
-  const bob = Math.sin(nowSec * 5 + item.col) * 2.5;
-  const cx = ox + (item.col + 0.5) * size;
-  const cy = oy + (item.row + 0.5) * size + bob;
-  const badge = powerUpBadge(item.kind);
-  const r = size * 0.34;
-
-  ctx.fillStyle = badge.bg;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  ctx.fillStyle = badge.fg;
-  ctx.font = `bold ${Math.max(8, Math.floor(size * 0.28))}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(badge.label, cx, cy);
-}
-
-function drawBomb(
-  ctx: CanvasRenderingContext2D,
-  bomb: BomberBombState,
-  ox: number,
-  oy: number,
-  size: number,
-  nowSec: number,
-): void {
-  const arcOffset = bomb.thrown ? Math.sin(bomb.thrown.progress * Math.PI) * size * 0.9 : 0;
-  const cx = ox + bomb.x * size;
-  const cy = oy + bomb.y * size - arcOffset;
-  const pulse = 1 + 0.1 * Math.sin(nowSec * (bomb.fuse < 0.8 ? 22 : 9));
-  const r = size * 0.33 * pulse;
-
-  // Ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(ox + bomb.x * size, oy + bomb.y * size + size * 0.22, size * 0.28, size * 0.12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Bomb body color by kind
-  const bodyColor =
-    bomb.kind === 'ice'
-      ? '#0284c7'
-      : bomb.kind === 'pierce'
-        ? '#be123c'
-        : bomb.kind === 'remote'
-          ? '#ca8a04'
-          : bomb.kind === 'kitten'
-            ? '#ea580c'
-            : '#0f172a';
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Specular highlight
-  ctx.fillStyle = 'rgba(255,255,255,0.38)';
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.28, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Sparking fuse
-  ctx.strokeStyle = '#fb923c';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - r);
-  ctx.lineTo(cx + r * 0.45, cy - r * 1.38);
-  ctx.stroke();
-
-  ctx.fillStyle = Math.sin(nowSec * 30) > 0 ? '#facc15' : '#ef4444';
-  ctx.beginPath();
-  ctx.arc(cx + r * 0.48, cy - r * 1.4, 3.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (bomb.thrown?.isChicken) {
-    ctx.fillStyle = '#fef08a';
-    ctx.font = `bold ${Math.max(10, Math.floor(size * 0.36))}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('GÀ', cx, cy);
-  }
-}
-
-function drawBlast(
-  ctx: CanvasRenderingContext2D,
-  blast: BomberBlastCell,
-  ox: number,
-  oy: number,
-  size: number,
-): void {
-  const alpha = Math.max(0.2, blast.timer / Math.max(0.05, blast.maxTimer));
-  const x = ox + blast.col * size;
-  const y = oy + blast.row * size;
-
-  const colors: Record<BomberBlastCell['kind'], { outer: string; core: string }> = {
-    fire: { outer: `rgba(234, 88, 12, ${alpha})`, core: `rgba(254, 240, 138, ${alpha})` },
-    ice: { outer: `rgba(56, 189, 248, ${alpha})`, core: `rgba(224, 242, 254, ${alpha})` },
-    pierce: { outer: `rgba(225, 29, 72, ${alpha})`, core: `rgba(255, 228, 230, ${alpha})` },
-    rainbow: { outer: `rgba(168, 85, 247, ${alpha})`, core: `rgba(250, 204, 21, ${alpha})` },
-    kitten: { outer: `rgba(249, 115, 22, ${alpha})`, core: `rgba(255, 237, 213, ${alpha})` },
-    lava: { outer: `rgba(220, 38, 38, ${alpha})`, core: `rgba(251, 146, 60, ${alpha})` },
-    laser: { outer: `rgba(6, 182, 212, ${alpha})`, core: `rgba(207, 250, 254, ${alpha})` },
-  };
-  const c = colors[blast.kind];
-  ctx.fillStyle = c.outer;
-  ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
-  ctx.fillStyle = c.core;
-  ctx.fillRect(x + size * 0.22, y + size * 0.22, size * 0.56, size * 0.56);
+  const dist = Math.hypot(x - prev.x, y - prev.y);
+  const instant = Math.min(1, dist * 16);
+  const smoothed = prev.speed * 0.72 + instant * 0.28;
+  visual.prevPos[id] = { x, y, speed: smoothed };
+  return smoothed;
 }
 
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   player: BomberPlayerState,
+  isPrimaryHero: boolean,
+  visual: BomberVisualFxState,
+  state: BomberGameState,
   ox: number,
   oy: number,
   size: number,
@@ -475,67 +224,117 @@ function drawPlayer(
   const spec = BOMBER_CHARACTERS[player.characterId] ?? BOMBER_CHARACTERS.classic;
   const cx = ox + player.x * size;
   const cy = oy + player.y * size;
-  const r = size * 0.36;
+  const speed = sampleMotionSpeed(visual, `p:${player.id}`, player.x, player.y);
+  const walkPhase = nowSec * (speed > 0.08 ? 14 : 3.2);
+  const bob = speed > 0.08 ? Math.abs(Math.sin(walkPhase)) * size * 0.11 : Math.sin(walkPhase) * size * 0.03;
+  const squashX = speed > 0.08 ? 1 + Math.sin(walkPhase * 2) * 0.06 : 1;
+  const squashY = speed > 0.08 ? 1 - Math.sin(walkPhase * 2) * 0.06 : 1;
+  const footY = cy + size * 0.3;
 
-  // Rubber Duck familiar floating behind player
+  // Ground team halo ring + contact shadow
+  ctx.strokeStyle = state.rainbowTrail && isPrimaryHero ? '#facc15' : spec.accentHex;
+  ctx.lineWidth = isPrimaryHero ? 2.4 : 1.6;
+  ctx.globalAlpha = isPrimaryHero ? 0.72 : 0.45;
+  ctx.beginPath();
+  ctx.ellipse(cx, footY, size * 0.34, size * 0.15, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(cx, footY, size * (0.29 - bob * 0.002), size * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rubber Duck familiar bobbing behind player
   if (player.duckFamiliar) {
     const face = directionDelta(player.facing);
     const dx = cx - face.dx * size * 0.52;
-    const dy = cy - face.dy * size * 0.52 + Math.sin(nowSec * 6) * 2;
+    const dy = cy - face.dy * size * 0.42 + Math.sin(nowSec * 6.2) * 3;
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(dx, dy, size * 0.16, 0, Math.PI * 2);
+    ctx.arc(dx, dy, size * 0.17, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f97316';
-    ctx.fillRect(dx + size * 0.1, dy - 1.5, size * 0.1, 3);
+    ctx.fillRect(dx + size * 0.1, dy - 2, size * 0.11, 4);
   }
 
-  // Body
-  ctx.fillStyle = spec.bodyHex;
-  ctx.beginPath();
-  ctx.arc(cx, cy + r * 0.18, r * 0.84, 0, Math.PI * 2);
-  ctx.fill();
+  // Caffeine speed-rush golden glow
+  if (player.caffeineTimer > 0) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+    ctx.beginPath();
+    ctx.arc(cx, cy - bob, size * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // Helmet
-  ctx.fillStyle = spec.helmetHex;
-  ctx.beginPath();
-  ctx.arc(cx, cy - r * 0.2, r * 0.72, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Visor
-  ctx.fillStyle = spec.visorHex;
-  ctx.fillRect(cx - r * 0.45, cy - r * 0.32, r * 0.9, r * 0.32);
+  const sprite = getCharacterSprite(player.characterId);
+  if (sprite && typeof ctx.drawImage === 'function') {
+    const drawSize = size * 1.38;
+    const flipX = player.facing === 'left' ? -1 : 1;
+    ctx.save();
+    ctx.translate(cx, footY - bob);
+    ctx.scale(flipX * squashX, squashY);
+    ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.86, drawSize, drawSize);
+    ctx.restore();
+  } else {
+    // Crisp fallback when sprite is decoding or running under jsdom
+    const r = size * 0.36;
+    ctx.fillStyle = spec.bodyHex;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.16 - bob, r * 0.84, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = spec.helmetHex;
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.22 - bob, r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = spec.visorHex;
+    ctx.fillRect(cx - r * 0.45, cy - r * 0.34 - bob, r * 0.9, r * 0.32);
+  }
 
   // Shield bubble
   if (player.hasShield) {
     ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = Math.max(2.4, size * 0.05);
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2);
+    ctx.arc(cx, cy - size * 0.1 - bob, size * 0.54, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
 
-  // Skull curse ring
+  // Skull curse spinning ring
   if (player.skullCurse) {
     ctx.strokeStyle = '#a855f7';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.32, nowSec * 5, nowSec * 5 + Math.PI * 1.3);
+    ctx.arc(cx, cy - size * 0.08, size * 0.58, nowSec * 5.2, nowSec * 5.2 + Math.PI * 1.35);
     ctx.stroke();
   }
 
-  // AFK nap Zzz animation
+  // Local hero overhead marker chevron in multi-player arenas
+  if (isPrimaryHero && state.players.length > 1) {
+    const markerY = cy - size * 0.86 - bob + Math.sin(nowSec * 6) * 2;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(cx, markerY + 6);
+    ctx.lineTo(cx - 5, markerY - 2);
+    ctx.lineTo(cx + 5, markerY - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // AFK nap Zzz
   if (player.afkNapTriggered && player.afkTimer >= 15) {
-    ctx.fillStyle = '#c7d2fe';
-    ctx.font = `bold ${Math.max(10, Math.floor(size * 0.34))}px sans-serif`;
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = `900 ${Math.max(11, Math.floor(size * 0.32))}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('Zzz', cx + r, cy - r - Math.abs(Math.sin(nowSec * 3)) * 5);
+    ctx.fillText('Zzz', cx + size * 0.38, cy - size * 0.62 - Math.abs(Math.sin(nowSec * 3)) * 6);
   }
 }
 
 function drawEnemy(
   ctx: CanvasRenderingContext2D,
   enemy: BomberEnemyState,
+  visual: BomberVisualFxState,
   ox: number,
   oy: number,
   size: number,
@@ -544,70 +343,117 @@ function drawEnemy(
   if (!enemy.alive) return;
   const cx = ox + enemy.x * size;
   const cy = oy + enemy.y * size;
-  const r = enemy.isBoss ? size * 0.56 : size * 0.34;
+  const speed = sampleMotionSpeed(visual, `e:${enemy.id}`, enemy.x, enemy.y);
+  const bobRate = enemy.isBoss ? 5.2 : speed > 0.08 ? 11 : 4.2;
+  const bob = Math.abs(Math.sin(nowSec * bobRate)) * size * (enemy.isBoss ? 0.09 : 0.1);
+  const footY = cy + size * (enemy.isBoss ? 0.42 : 0.28);
+  const r = enemy.isBoss ? size * 0.58 : size * 0.35;
 
-  // Boss telegraphed danger cells
-  if (enemy.bossTelegraph) {
-    const pulse = 0.25 + 0.35 * Math.abs(Math.sin(nowSec * 12));
-    ctx.fillStyle = `rgba(225, 29, 72, ${pulse.toFixed(2)})`;
-    for (const cell of enemy.bossTelegraph.cells) {
-      ctx.fillRect(ox + cell.col * size + 2, oy + cell.row * size + 2, size - 4, size - 4);
-    }
+  // Boss rage aura ring (phase 2+)
+  if (enemy.isBoss && enemy.bossPhase >= 2) {
+    const ragePulse = 0.28 + 0.22 * Math.abs(Math.sin(nowSec * 9));
+    ctx.strokeStyle =
+      enemy.bossPhase >= 3
+        ? `rgba(244, 63, 94, ${(ragePulse + 0.3).toFixed(2)})`
+        : `rgba(251, 146, 60, ${(ragePulse + 0.2).toFixed(2)})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY, size * 0.78, size * 0.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
-  const colorMap: Record<BomberEnemyState['kind'], string> = {
-    slime: '#ef4444',
-    frost_slime: '#38bdf8',
-    ghost: 'rgba(226, 232, 240, 0.78)',
-    gremlin: '#ea580c',
-    knight: '#6366f1',
-    drone: '#06b6d4',
-    hunter: '#ec4899',
-    bug_red: '#e11d48',
-    mem_leak: '#10b981',
-    boss_golem: '#dc2626',
-    boss_king: '#9333ea',
-    boss_friday: '#059669',
-  };
-
-  ctx.fillStyle = enemy.freezeTimer > 0 ? '#7dd3fc' : colorMap[enemy.kind];
+  // Contact shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.ellipse(cx, footY, enemy.isBoss ? size * 0.56 : size * 0.3, enemy.isBoss ? size * 0.2 : size * 0.12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes
-  ctx.fillStyle = enemy.panicTimer > 0 ? '#fef08a' : '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.3, cy - r * 0.15, r * 0.2, 0, Math.PI * 2);
-  ctx.arc(cx + r * 0.3, cy - r * 0.15, r * 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.arc(cx - r * 0.3, cy - r * 0.15, r * 0.09, 0, Math.PI * 2);
-  ctx.arc(cx + r * 0.3, cy - r * 0.15, r * 0.09, 0, Math.PI * 2);
-  ctx.fill();
+  const hitBlink = enemy.invulnTimer > 0 && Math.floor(nowSec * 18) % 2 === 0;
+  const sprite = getEnemySprite(enemy.kind);
+  if (sprite && typeof ctx.drawImage === 'function') {
+    const drawSize = enemy.isBoss ? size * 1.92 : size * 1.24;
+    const flipX = enemy.facing === 'left' ? -1 : 1;
+    ctx.save();
+    if (hitBlink) ctx.globalAlpha = 0.52;
+    ctx.translate(cx, footY - bob);
+    ctx.scale(flipX, 1);
+    ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.84, drawSize, drawSize);
+    ctx.restore();
+  } else {
+    const colorMap: Record<BomberEnemyState['kind'], string> = {
+      slime: '#ef4444',
+      frost_slime: '#38bdf8',
+      ghost: 'rgba(226, 232, 240, 0.82)',
+      gremlin: '#ea580c',
+      knight: '#6366f1',
+      drone: '#06b6d4',
+      hunter: '#ec4899',
+      bug_red: '#e11d48',
+      mem_leak: '#10b981',
+      boss_golem: '#dc2626',
+      boss_king: '#9333ea',
+      boss_friday: '#059669',
+    };
+    ctx.fillStyle = enemy.freezeTimer > 0 ? '#7dd3fc' : colorMap[enemy.kind];
+    ctx.beginPath();
+    ctx.arc(cx, cy - bob, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = enemy.panicTimer > 0 ? '#fef08a' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.3, cy - r * 0.15 - bob, r * 0.2, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.3, cy - r * 0.15 - bob, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.3, cy - r * 0.15 - bob, r * 0.09, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.3, cy - r * 0.15 - bob, r * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Frost crystal prison overlay when frozen
+  if (enemy.freezeTimer > 0) {
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.42)';
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(cx - r * 0.95, cy - r * 1.1, r * 1.9, r * 1.85);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // UNO Reverse panic icon
+  if (enemy.panicTimer > 0) {
+    ctx.fillStyle = '#fef08a';
+    ctx.font = `900 ${Math.max(12, Math.floor(size * 0.34))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('!', cx, cy - r * 1.45 - bob);
+  }
 
   // Shielded Knight directional metallic shield
   if (enemy.shieldFront) {
     const f = directionDelta(enemy.facing);
     ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = Math.max(4, size * 0.09);
     ctx.beginPath();
-    ctx.moveTo(cx + f.dx * r - f.dy * r * 0.7, cy + f.dy * r + f.dx * r * 0.7);
-    ctx.lineTo(cx + f.dx * r + f.dy * r * 0.7, cy + f.dy * r - f.dx * r * 0.7);
+    ctx.moveTo(cx + f.dx * r - f.dy * r * 0.72, cy + f.dy * r + f.dx * r * 0.72);
+    ctx.lineTo(cx + f.dx * r + f.dy * r * 0.72, cy + f.dy * r - f.dx * r * 0.72);
     ctx.stroke();
   }
 
-  // Boss mini HP bar above boss
+  // Boss HP bar overhead
   if (enemy.isBoss) {
-    const bw = size * 1.4;
-    const bh = 6;
+    const bw = size * 1.65;
+    const bh = Math.max(7, size * 0.13);
     const bx = cx - bw / 2;
-    const by = cy - r - 11;
-    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+    const by = cy - size * 1.18 - bob;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = '#e11d48';
-    ctx.fillRect(bx + 1, by + 1, ((bw - 2) * enemy.hp) / Math.max(1, enemy.maxHp), bh - 2);
+    ctx.fillStyle = enemy.bossPhase >= 3 ? '#f43f5e' : '#ea580c';
+    ctx.fillRect(bx + 1.5, by + 1.5, ((bw - 3) * enemy.hp) / Math.max(1, enemy.maxHp), bh - 3);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, bw, bh);
   }
 }
 
@@ -619,6 +465,7 @@ export function renderBomberFrame(
   height: number,
   nowMs: number,
 ): void {
+  preloadBomberSprites(state.mapId);
   const nowSec = nowMs * 0.001;
   const mapSpec = getBomberMapSpec(state.mapId);
 
@@ -629,22 +476,46 @@ export function renderBomberFrame(
   const tileSize = Math.floor(Math.min(width / BOMBER_COLS, height / BOMBER_ROWS));
   const boardW = tileSize * BOMBER_COLS;
   const boardH = tileSize * BOMBER_ROWS;
-  const shakeX = visual.shakeAmp > 0.2 ? (Math.sin(nowSec * 90) * visual.shakeAmp) : 0;
-  const shakeY = visual.shakeAmp > 0.2 ? (Math.cos(nowSec * 110) * visual.shakeAmp) : 0;
+  const shakeX = visual.shakeAmp > 0.2 ? Math.sin(nowSec * 90) * visual.shakeAmp : 0;
+  const shakeY = visual.shakeAmp > 0.2 ? Math.cos(nowSec * 110) * visual.shakeAmp : 0;
   const ox = Math.floor((width - boardW) / 2 + shakeX);
   const oy = Math.floor((height - boardH) / 2 + shakeY);
 
-  // 1. Tiles
+  // 1. Illustrated Arena Backdrop + 2.5D Tiles
+  const hasBackdrop = drawArenaBackdrop(ctx, state, ox, oy, boardW, boardH);
   for (let r = 0; r < BOMBER_ROWS; r += 1) {
     for (let c = 0; c < BOMBER_COLS; c += 1) {
-      drawTile(ctx, state, c, r, ox + c * tileSize, oy + r * tileSize, tileSize, nowSec);
+      drawBomberTile(ctx, state, c, r, ox + c * tileSize, oy + r * tileSize, tileSize, nowSec, hasBackdrop);
     }
   }
 
-  // Telegraph laser sightlines
-  if (state.laserTelegraph) {
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+  // 2. Scorched Blast Decals on Floor
+  for (const sc of visual.scorches) {
+    const a = Math.max(0, Math.min(0.42, (sc.ttl / sc.maxTtl) * 0.42));
+    ctx.fillStyle = `rgba(9, 13, 22, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(ox + sc.x * tileSize, oy + sc.y * tileSize, tileSize * 0.46, tileSize * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. Boss Telegraphed Danger Zones & Laser Sightlines
+  for (const enemy of state.enemies) {
+    if (!enemy.alive || !enemy.bossTelegraph) continue;
+    const pulse = 0.26 + 0.34 * Math.abs(Math.sin(nowSec * 12));
+    ctx.fillStyle = `rgba(225, 29, 72, ${pulse.toFixed(2)})`;
+    ctx.strokeStyle = '#fda4af';
     ctx.lineWidth = 2;
+    for (const cell of enemy.bossTelegraph.cells) {
+      const tx = ox + cell.col * tileSize + 2;
+      const ty = oy + cell.row * tileSize + 2;
+      ctx.fillRect(tx, ty, tileSize - 4, tileSize - 4);
+      ctx.strokeRect(tx, ty, tileSize - 4, tileSize - 4);
+    }
+  }
+
+  if (state.laserTelegraph) {
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+    ctx.lineWidth = 2.4;
     for (let r = 0; r < BOMBER_ROWS; r += 1) {
       for (let c = 0; c < BOMBER_COLS; c += 1) {
         const t = state.grid[tileIndex(c, r)];
@@ -663,57 +534,87 @@ export function renderBomberFrame(
     }
   }
 
-  // 2. Visible power-ups
+  // 4. Power-ups & Bombs
   for (const item of state.visibleItems) {
-    drawPowerUp(ctx, item, ox, oy, tileSize, nowSec);
+    drawBomberPowerUp(ctx, item, ox, oy, tileSize, nowSec);
   }
-
-  // 3. Bombs
   for (const bomb of state.bombs) {
-    drawBomb(ctx, bomb, ox, oy, tileSize, nowSec);
+    drawBomberBomb(ctx, bomb, ox, oy, tileSize, nowSec);
   }
 
-  // 4. Active blasts
+  // 5. Active Blasts & Expanding Shockwaves
   for (const blast of state.blasts) {
-    drawBlast(ctx, blast, ox, oy, tileSize);
+    drawBomberBlast(ctx, blast, ox, oy, tileSize, nowSec);
+  }
+  for (const sw of visual.shockwaves) {
+    const progress = 1 - sw.ttl / sw.maxTtl;
+    const rad = tileSize * (0.35 + progress * sw.maxRadiusTiles);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = Math.max(2, (1 - progress) * 6);
+    ctx.beginPath();
+    ctx.arc(ox + sw.x * tileSize, oy + sw.y * tileSize, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // 5. Players & Enemies
+  // 6. Y-Sorted 2D Sprites (Players & Enemies/Bosses) for authentic 2.5D overlap
+  const primaryHeroId = state.players.find((p) => !p.isBot)?.id ?? state.players[0]?.id;
+  const drawables: Array<
+    | { kind: 'player'; y: number; player: BomberPlayerState }
+    | { kind: 'enemy'; y: number; enemy: BomberEnemyState }
+  > = [];
   for (const player of state.players) {
-    drawPlayer(ctx, player, ox, oy, tileSize, nowSec);
+    if (player.alive) drawables.push({ kind: 'player', y: player.y, player });
   }
   for (const enemy of state.enemies) {
-    drawEnemy(ctx, enemy, ox, oy, tileSize, nowSec);
+    if (enemy.alive) drawables.push({ kind: 'enemy', y: enemy.y, enemy });
+  }
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) {
+    if (d.kind === 'player') {
+      drawPlayer(ctx, d.player, d.player.id === primaryHeroId, visual, state, ox, oy, tileSize, nowSec);
+    } else {
+      drawEnemy(ctx, d.enemy, visual, ox, oy, tileSize, nowSec);
+    }
   }
 
-  // 6. Bush concealment overlay
+  // 7. Bush Concealment Overlay + Explosion Debris Particles + Ambient Biome Motes
   for (let r = 0; r < BOMBER_ROWS; r += 1) {
     for (let c = 0; c < BOMBER_COLS; c += 1) {
       if (state.grid[tileIndex(c, r)] === 'bush') {
         const bx = ox + c * tileSize;
         const by = oy + r * tileSize;
-        ctx.fillStyle = 'rgba(22, 163, 74, 0.86)';
+        ctx.fillStyle = 'rgba(21, 128, 61, 0.9)';
         ctx.beginPath();
         ctx.arc(bx + tileSize * 0.5, by + tileSize * 0.5, tileSize * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.45)';
+        ctx.beginPath();
+        ctx.arc(bx + tileSize * 0.38, by + tileSize * 0.38, tileSize * 0.18, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
 
-  // 7. Stage 7 torchlight vignette
+  for (const pt of visual.particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.ttl / pt.maxTtl));
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(ox + pt.x * tileSize, oy + pt.y * tileSize, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  drawAmbientBiomeMotes(ctx, state.mapId, ox, oy, boardW, boardH, nowSec);
+
+  // 8. Stage 7 Torchlight Vignette
   if (state.torchlightRadius > 0) {
     const hero = state.players[0];
     if (hero) {
       const gx = ox + hero.x * tileSize;
       const gy = oy + hero.y * tileSize;
-      const grad = ctx.createRadialGradient(
-        gx,
-        gy,
-        tileSize * 1.4,
-        gx,
-        gy,
-        tileSize * state.torchlightRadius,
-      );
+      const grad = ctx.createRadialGradient(gx, gy, tileSize * 1.4, gx, gy, tileSize * state.torchlightRadius);
       grad.addColorStop(0, 'rgba(0,0,0,0)');
       grad.addColorStop(1, 'rgba(3,7,18,0.84)');
       ctx.fillStyle = grad;
@@ -721,15 +622,20 @@ export function renderBomberFrame(
     }
   }
 
-  // 8. Floating popups
+  // 9. Floating Popups with crisp stroke outline
   for (const pop of visual.popups) {
     const alpha = Math.max(0, Math.min(1, pop.ttl / pop.maxTtl));
+    const px = ox + pop.x * tileSize;
+    const py = oy + pop.y * tileSize;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = pop.color;
-    ctx.font = `bold ${Math.max(11, Math.floor(tileSize * 0.36))}px sans-serif`;
+    ctx.font = `900 ${Math.max(13, Math.floor(tileSize * 0.34))}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(pop.text, ox + pop.x * tileSize, oy + pop.y * tileSize);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(9, 13, 22, 0.88)';
+    ctx.strokeText(pop.text, px, py);
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.text, px, py);
   }
   ctx.globalAlpha = 1;
   ctx.restore();

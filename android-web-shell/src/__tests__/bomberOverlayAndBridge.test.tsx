@@ -5,6 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BomberGameOverlay } from '../components/bomber/BomberGameOverlay';
 import { createLocalBomberMatch } from '../components/bomber/bomberEngine';
 import { subscribeBomberRoomStream } from '../components/bomber/bomberOnlineClient';
+import {
+  createBomberVisualFxState,
+  ingestBomberFxEvents,
+  renderBomberFrame,
+} from '../components/bomber/bomberRenderer';
+import {
+  BOMBER_ALL_ASSET_FILES,
+  resolveBomberAssetUrl,
+} from '../components/bomber/bomberSpriteAtlas';
 import { useLynxHostBridge, type LynxHostBridgeBaseProps } from '../shell/useLynxHostBridge';
 import type { BomberOverlayConfig } from '../shell/useMinigameOverlayState';
 import { isMinigameSurfacePresent, isSnowfallSuppressedSurfacePresent } from '../winter/snowfallSurface';
@@ -50,6 +59,7 @@ function createMockCanvas2d(): CanvasRenderingContext2D {
   const grad = { addColorStop: vi.fn() };
   return {
     clearRect: vi.fn(),
+    drawImage: vi.fn(),
     fillRect: vi.fn(),
     strokeRect: vi.fn(),
     beginPath: vi.fn(),
@@ -505,5 +515,24 @@ describe('BomberGameOverlay interactive UI, Codex drawer, back handler, result m
     const parsedEggs = JSON.parse(rawEggs || '{}');
     expect(parsedEggs.unlocked).toContain('konami_gold');
     expect(container.querySelector('[data-testid="bomber-egg-toast"]')).not.toBeNull();
+  });
+
+  it('resolves Bomber sprite URLs cleanly and renders 2.5D FX + bosses across all stages without error', () => {
+    expect(BOMBER_ALL_ASSET_FILES).toHaveLength(27);
+    expect(resolveBomberAssetUrl('char_classic.webp')).toBe('./minigames/bomber/char_classic.webp');
+
+    const ctx = createMockCanvas2d();
+    const visual = createBomberVisualFxState();
+    const bossStages = [1, 2, 3, 4, 5, 7, 9, 10, 11];
+    for (const stage of bossStages) {
+      const st = createLocalBomberMatch(makeBaseBomberConfig({ mode: 'campaign', stage }), 700 + stage);
+      st.events.push({ seq: st.eventSeq + 1, type: 'boom', x: 5.5, y: 5.5, text: 'BOOM!', color: '#fb923c' });
+      st.events.push({ seq: st.eventSeq + 2, type: 'boss_hit', x: 9.5, y: 5.5, text: '-1 HP', color: '#f43f5e' });
+      ingestBomberFxEvents(visual, st.events, 0.016);
+      expect(() => renderBomberFrame(ctx, st, visual, 960, 704, 1500 + stage * 100)).not.toThrow();
+    }
+    expect(visual.shockwaves.length).toBeGreaterThan(0);
+    expect(visual.scorches.length).toBeGreaterThan(0);
+    expect(visual.particles.length).toBeGreaterThan(0);
   });
 });
