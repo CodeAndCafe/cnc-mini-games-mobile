@@ -182,7 +182,7 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
     fireEvent.tap(getByText('Đặt Boom HD'));
 
     await waitFor(() => {

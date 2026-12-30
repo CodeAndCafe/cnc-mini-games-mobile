@@ -2,19 +2,19 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.10 (`versionCode = 11`) - Live on S3
+## v1.0.11 (`versionCode = 12`) - Live on S3
 
 - **Build Date (UTC)**: `2026-12-30`
-- **Published At (UTC)**: `2026-12-30T16:54:43Z`
-- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.10-release.apk`
+- **Published At (UTC)**: `2026-12-30T17:53:39Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.11-release.apk`
 - **Application ID**: `com.codeandcafe.minigames`
 - **Application Label**: `CNC Mini Games`
-- **Version**: `1.0.10` (`versionCode = 11`, visible in Account/Profile UI as `v1.0.10 (build 11)`)
+- **Version**: `1.0.11` (`versionCode = 12`, visible in Account/Profile UI as `v1.0.11 (build 12)`)
 - **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
 - **Baked Production API URL**: `https://api-mini-games.codeandcafe.com`
 - **WebViewAssetLoader Origin**: `https://mini-games.codeandcafe.com/_mobile/`
 - **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`, verified HTTP 200 + SHA-256):
-  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.10-release.apk`
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.11-release.apk`
   - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
   - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
 - **Authentication**:
@@ -24,22 +24,29 @@ Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.
   - Profile / Logout: `GET /api/users/profile`, `GET /auth/logout`
   - Account Portal: `https://sso.codeandcafe.com/`
 - **Locale**: Vietnamese-only (`vi`)
-- **APK Size**: `8,119,705` bytes (`7.74 MiB`)
-- **SHA-256**: `83b5c5b7786c0bdb1a452b0a956ed90907a4ab2796b0e4d53cf7d00a569e1f00`
+- **APK Size**: `8,515,253` bytes (`8.12 MiB`)
+- **SHA-256**: `c5d9f02099c6879b3adc282d917ea335588411584f7047e19d74810004043c4b`
 - **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
 - **Changelog (`vi`)**:
-  - Nâng cấp toàn diện hình ảnh Vườn Mây: bổ sung 5 bộ artwork mới gồm 18 món đặc sản, 4 ngọc nguyên tố, 4 thời tiết, 4 công cụ, 4 chân dung NPC chibi, 3 biểu tượng chế độ, 4 bước hướng dẫn và 2 bầu trời Hoàng Hôn & Tinh Vân cho tầng 3-6.
-  - Chuyển toàn bộ lựa chọn trong Vườn Mây sang thẻ hình ảnh trực quan (hạt giống, chậu phép, ngọc khảm, lai tạo chọn bằng ô hình, xưởng máy, khí cầu, chợ mây, hàng xóm và linh thú) kèm thanh gợi ý bước tiếp theo 1 chạm.
-  - Cải thiện luật đếm ngược lượt bắn, xử lý hết giờ và nhịp tấn công Boss trong Gunny HD.
-- **Offline Assets Bundled**: `193` files (`9383.3 KiB`, including `main.184c060bc0.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `24` JS bundles covering all 8 games including lazy `skygarden-game` chunk `18.2 kB` gzip + CSS `2.9 kB` gzip, plus all `155` `.webp` art assets, `193/193` SHA-256 sync parity)
+  - Ra mắt trọn bộ 4 game cờ Luxury 2027 (Atelier 2027): Cờ Vua chuẩn FIDE, Cờ Tướng 10x9 đổi Chữ Hán / Hán-Việt, Cờ Domino 2-4 người Monte Carlo, và Cờ Vây 9x9 / 13x13 / 19x19 chuẩn Ko/Superko & đếm đất Trung Quốc.
+  - Mỗi game sở hữu 3 chất liệu bàn cờ cao cấp, âm thanh gỗ/đá/ngà thủ công qua WebAudio singleton, Bot AI 3 cấp ngoại tuyến và chế độ sáng/tối tương phản cao.
+  - Tối ưu xoay ngang 3 cột trên điện thoại với nút chạm chuẩn 44px, đồng bộ 159 tài nguyên ngoại tuyến (thêm 4 ảnh bìa 2027) và tích hợp trọn vẹn 12 game vào Sảnh chờ trực tuyến, phòng PvP và Bảng Vàng ELO.
+- **Offline Assets Bundled**: `199` files (`9919.6 KiB`, including `main.34e9bccd23.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `25` JS bundles covering all 12 games including lazy `board-game` chunk `38.9 kB` gzip + CSS `2.8 kB` gzip, plus all `159` `.webp` art assets, `199/199` SHA-256 sync parity)
 - **Signing**: Release PKCS12 keystore (`cnc-mini-games-release`, `CN=Code and Cafe Mini Games, O=Code and Cafe, C=VN`, RSA-4096, non-debug, APK Signature Scheme v2 + v3 verified at `minSdk 26`, `zipalign -c -p 4` passed)
 - **Gradle Build & Unit Tests (`ghcr.io/cirruslabs/android-sdk:35`)**:
   - Command: `./gradlew --no-daemon clean testReleaseUnitTest lintVitalRelease assembleRelease`
   - Result: **BUILD SUCCESSFUL** (`testReleaseUnitTest` and `lintVitalRelease` passed, R8 minification & resource shrinking enabled)
-- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.10` / `versionCode=11`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 155 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
+- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.11` / `versionCode=12`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 159 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
 - **JS/TS/Vitest Gates**:
   - `npm run check`: **PASS** (0 errors across root, `android-web-shell`, `web-preview`)
-  - `npm test`: **PASS** (`45/45` files, `205/205` tests: `test:lynx` 17/17 files, 77/77 tests incl. `appVersion.test.tsx`, `minigameSkygarden.test.tsx`, & `gunnyTurnRules.test.ts`; `test:shell` 28/28 files, 128/128 tests incl. `skygardenEngineAndBridge.test.tsx`)
+  - `npm test`: **PASS** (`48/48` files, `216/216` tests: `test:lynx` 18/18 files, 79/79 tests incl. `appVersion.test.tsx` & `minigameBoard.test.tsx`; `test:shell` 30/30 files, 137/137 tests incl. `boardEngines.test.ts`)
+
+## v1.0.10 (`versionCode = 11`) - Superseded
+
+- **Published At (UTC)**: `2026-12-30T16:54:43Z`
+- **APK Size**: `8,119,705` bytes (`7.74 MiB`, Sky Garden Pack 2 visual overhaul with 5 new art packs, 100% illustrated cards/drawers/HUD, improved Gunny HD turn/timeout/boss rules, 155 `.webp` assets)
+- **SHA-256**: `83b5c5b7786c0bdb1a452b0a956ed90907a4ab2796b0e4d53cf7d00a569e1f00`
+- **Versioned APK**: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.10-release.apk`
 
 ## v1.0.9 (`versionCode = 10`) - Superseded
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { subscribeBauCuaRoomStream } from '../components/baucua/baucuaOnlineClient';
+import { subscribeBoardRoomStream } from '../components/board/boardOnlineClient';
 import { subscribeBomberRoomStream } from '../components/bomber/bomberOnlineClient';
 import { subscribeGunnyRoomStream } from '../components/gunny/gunnyAiAndOnline';
 import { subscribeKittensRoomStream } from '../components/kittens/kittensOnlineClient';
@@ -248,15 +249,27 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
         } as unknown as Parameters<typeof subscribeSkygardenRoomStream>[0],
         { onSnapshot: () => {}, onRoomClosed: (r) => closedReasons.push(`skygarden:${r}`) },
       ),
+      subscribeBoardRoomStream(
+        {
+          game: 'chess',
+          roomId: 'bd-1',
+          apiBaseUrl: 'https://api.example.com',
+          accessToken: null,
+          guestToken: null,
+          playerId: 'local-fallback',
+          myPlayerId: 'local-fallback',
+        },
+        { onSnapshot: () => {}, onRoomClosed: (r) => closedReasons.push(`board:${r}`) },
+      ),
     ];
 
-    expect(MockEventSource.instances).toHaveLength(8);
+    expect(MockEventSource.instances).toHaveLength(9);
 
     // 1. Default status is 'playing' -> pagehide MUST NOT call /leave (preserves 60s reclaim!)
     window.dispatchEvent(new Event('pagehide'));
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // 2. Deliver waiting-room snapshot with server-issued myActorId on all 8 streams
+    // 2. Deliver waiting-room snapshot with server-issued myActorId on all 9 streams
     for (const es of MockEventSource.instances) {
       es.emit('state_update', {
         room: {
@@ -271,9 +284,9 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       });
     }
 
-    // 3. Now in 'waiting' -> pagehide sends keepalive POST /leave with credentials: 'include' for all 8
+    // 3. Now in 'waiting' -> pagehide sends keepalive POST /leave with credentials: 'include' for all 9
     window.dispatchEvent(new Event('pagehide'));
-    expect(fetchSpy).toHaveBeenCalledTimes(8);
+    expect(fetchSpy).toHaveBeenCalledTimes(9);
     for (const call of fetchSpy.mock.calls) {
       expect(call[1]).toEqual(
         expect.objectContaining({
@@ -284,7 +297,7 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       );
     }
 
-    // 4. room_kicked targeting server-issued 'guest:server-dyn-42' closes all 8 streams
+    // 4. room_kicked targeting server-issued 'guest:server-dyn-42' closes all 9 streams
     for (const es of MockEventSource.instances) {
       es.emit('room_kicked', {
         roomId: 'room-dyn',
@@ -303,6 +316,7 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       'ludo:room_kicked',
       'baucua:room_kicked',
       'skygarden:room_kicked',
+      'board:room_kicked',
     ]);
 
     for (const u of unsubs) u();
@@ -322,6 +336,8 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       ['components/baucua/baucuaOnlineClient.ts', 850],
       ['components/skygarden/SkygardenGameOverlay.tsx', 850],
       ['components/skygarden/skygardenApi.ts', 850],
+      ['components/board/BoardGameOverlay.tsx', 850],
+      ['components/board/boardOnlineClient.ts', 850],
       ['shell/useMinigameOverlayState.ts', 850],
       ['components/monopoly/MonopolyGameOverlay.tsx', 1000],
       ['components/monopoly/MonopolyOverlayChrome.tsx', 1000],

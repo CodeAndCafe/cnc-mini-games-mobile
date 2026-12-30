@@ -7,7 +7,7 @@ export const ACCOUNT_SUPPRESSED_SURFACE_SELECTOR =
 /* Only active full-screen live game arenas suppress snowfall so Catalog, Hubs,
  * Leaderboard, Lobby, Profile, and Auth screens enjoy ambient snow at 0 gameplay FPS cost. */
 export const MINIGAME_SUPPRESSED_SURFACE_SELECTOR =
-  '.monopoly-overlay, .gunny-overlay, .uno-overlay, .kittens-overlay, .bomber-overlay, .ludo-overlay, .baucua-overlay, .skygarden-overlay';
+  '.monopoly-overlay, .gunny-overlay, .uno-overlay, .kittens-overlay, .bomber-overlay, .ludo-overlay, .baucua-overlay, .skygarden-overlay, .board-overlay';
 
 export const ALL_SUPPRESSED_SURFACE_SELECTOR = `${CHAT_SUPPRESSED_SURFACE_SELECTOR}, ${MINIGAME_SUPPRESSED_SURFACE_SELECTOR}`;
 

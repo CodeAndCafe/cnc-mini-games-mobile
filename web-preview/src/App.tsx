@@ -203,6 +203,10 @@ export function App() {
               skygardenBackHandlerRef={host.skygardenBackHandlerRef}
               onSkygardenScoreUpdated={host.handleSkygardenScoreUpdated}
               onCloseSkygarden={host.handleCloseSkygarden}
+              boardConfig={host.boardConfig}
+              boardBackHandlerRef={host.boardBackHandlerRef}
+              onBoardScoreUpdated={host.handleBoardScoreUpdated}
+              onCloseBoard={host.handleCloseBoard}
             />
           </div>
         </div>

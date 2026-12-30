@@ -55,6 +55,10 @@ const GAME_NAME_KEY: Record<MinigameKind, string> = {
   ludo: 'minigame.switchLudo',
   baucua: 'minigame.switchBaucua',
   skygarden: 'minigame.switchSkygarden',
+  chess: 'minigame.switchChess',
+  xiangqi: 'minigame.switchXiangqi',
+  domino: 'minigame.switchDomino',
+  go: 'minigame.switchGo',
 };
 
 function getGlobalMetric(

@@ -3,6 +3,10 @@ import {
   type BauCuaRoomSummary,
 } from './baucuaMinigame';
 import {
+  normalizeBoardRoom,
+  type BoardRoomSummary,
+} from './boardMinigame';
+import {
   normalizeSkygardenRoom,
   type SkygardenRoomSummary,
 } from './skygardenMinigame';
@@ -57,6 +61,10 @@ export const ARCADE_LOBBY_GAMES: readonly ArcadeLobbyGame[] = [
   'ludo',
   'baucua',
   'skygarden',
+  'chess',
+  'xiangqi',
+  'domino',
+  'go',
 ];
 
 export interface RoomSummaryByGame {
@@ -68,6 +76,10 @@ export interface RoomSummaryByGame {
   ludo: LudoRoomSummary;
   baucua: BauCuaRoomSummary;
   skygarden: SkygardenRoomSummary;
+  chess: BoardRoomSummary;
+  xiangqi: BoardRoomSummary;
+  domino: BoardRoomSummary;
+  go: BoardRoomSummary;
 }
 
 export interface ArcadeLobbyGameSummary {
@@ -195,7 +207,11 @@ function parseLobbyGame(value: unknown): ArcadeLobbyGame | null {
     s === 'bomber' ||
     s === 'ludo' ||
     s === 'baucua' ||
-    s === 'skygarden'
+    s === 'skygarden' ||
+    s === 'chess' ||
+    s === 'xiangqi' ||
+    s === 'domino' ||
+    s === 'go'
   ) {
     return s;
   }
@@ -329,6 +345,11 @@ export function normalizeRoomByGame<G extends ArcadeLobbyGame>(
       return normalizeBauCuaRoom(raw) as RoomSummaryByGame[G] | null;
     case 'skygarden':
       return normalizeSkygardenRoom(raw) as RoomSummaryByGame[G] | null;
+    case 'chess':
+    case 'xiangqi':
+    case 'domino':
+    case 'go':
+      return normalizeBoardRoom(game, raw) as RoomSummaryByGame[G] | null;
   }
 }
 

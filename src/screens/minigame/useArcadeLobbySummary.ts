@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from '@lynx-js/react';
 
 import { getBauCuaRoom, type BauCuaRoomSummary } from '../../api/baucuaMinigame';
+import { getBoardRoom, type BoardRoomSummary } from '../../api/boardMinigame';
 import { getBomberRoom, type BomberRoomSummary } from '../../api/bomberMinigame';
 import { getGunnyRoom, type GunnyRoomSummary } from '../../api/gunnyMinigame';
 import { getKittensRoom, type KittensRoomSummary } from '../../api/kittensMinigame';
@@ -23,7 +24,11 @@ export type PendingRejoinRoom =
   | { game: 'bomber'; room: BomberRoomSummary }
   | { game: 'ludo'; room: LudoRoomSummary }
   | { game: 'baucua'; room: BauCuaRoomSummary }
-  | { game: 'skygarden'; room: SkygardenRoomSummary };
+  | { game: 'skygarden'; room: SkygardenRoomSummary }
+  | { game: 'chess'; room: BoardRoomSummary }
+  | { game: 'xiangqi'; room: BoardRoomSummary }
+  | { game: 'domino'; room: BoardRoomSummary }
+  | { game: 'go'; room: BoardRoomSummary };
 
 export async function fetchRoomForRejoin(
   item: ArcadeLobbyMyRoomItem,
@@ -54,6 +59,14 @@ export async function fetchRoomForRejoin(
           game: 'skygarden',
           room: await getSkygardenRoom(idOrCode, authToken, guestToken),
         };
+      case 'chess':
+        return { game: 'chess', room: await getBoardRoom('chess', idOrCode, authToken, guestToken) };
+      case 'xiangqi':
+        return { game: 'xiangqi', room: await getBoardRoom('xiangqi', idOrCode, authToken, guestToken) };
+      case 'domino':
+        return { game: 'domino', room: await getBoardRoom('domino', idOrCode, authToken, guestToken) };
+      case 'go':
+        return { game: 'go', room: await getBoardRoom('go', idOrCode, authToken, guestToken) };
     }
   } catch {
     return null;

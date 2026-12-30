@@ -1,0 +1,63 @@
+/* Luxury 2027 Atelier Board Suite Landscape Responsive Layout.
+ * Centered high-DPI board stage with side plaques & action dock, 44px touch targets,
+ * opaque surfaces only, zero legacy amber, zero em/en dashes. */
+
+@media (orientation: landscape) {
+  .bd-main-shell {
+    display: grid;
+    grid-template-columns: minmax(175px, 24vw) minmax(0, 1fr) minmax(175px, 24vw);
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .bd-plaques-col {
+    grid-column: 1;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .bd-plaque {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .bd-stage-wrap {
+    grid-column: 2;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .bd-controls-dock {
+    grid-column: 3;
+    overflow-y: auto;
+    justify-content: space-between;
+  }
+
+  .bd-skin-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bd-action-row {
+    flex-direction: column;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .bd-topbar {
+    padding: 3px 8px;
+  }
+
+  .bd-orb-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .bd-btn {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+}

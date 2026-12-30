@@ -12,7 +12,11 @@ export type ActiveHubGame =
   | 'bomber'
   | 'ludo'
   | 'baucua'
-  | 'skygarden';
+  | 'skygarden'
+  | 'chess'
+  | 'xiangqi'
+  | 'domino'
+  | 'go';
 export type ArcadeCatalogCategory = 'all' | 'board' | 'card' | 'action';
 
 export interface ArcadeCatalogGameMeta {
@@ -142,6 +146,62 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#0284c7',
     fallbackGradient: 'linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #059669 100%)',
+  },
+  {
+    id: 'chess',
+    labelKey: 'minigame.switchChess',
+    descKey: 'minigame.catalog.descChess',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '2P',
+    modeTagKey: 'minigame.catalog.tagChess',
+    bannerSrc: './minigames/chess/hero-banner.webp',
+    icon: 'chess',
+    iconFilled: true,
+    accentHex: '#8c6a32',
+    fallbackGradient: 'linear-gradient(135deg, #2b2418 0%, #6b4e22 54%, #9a7437 100%)',
+  },
+  {
+    id: 'xiangqi',
+    labelKey: 'minigame.switchXiangqi',
+    descKey: 'minigame.catalog.descXiangqi',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '2P',
+    modeTagKey: 'minigame.catalog.tagXiangqi',
+    bannerSrc: './minigames/xiangqi/hero-banner.webp',
+    icon: 'xiangqi',
+    iconFilled: true,
+    accentHex: '#9f2a2b',
+    fallbackGradient: 'linear-gradient(135deg, #5c1619 0%, #9f2a2b 55%, #b88442 100%)',
+  },
+  {
+    id: 'domino',
+    labelKey: 'minigame.switchDomino',
+    descKey: 'minigame.catalog.descDomino',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '2-4P',
+    modeTagKey: 'minigame.catalog.tagDomino',
+    bannerSrc: './minigames/domino/hero-banner.webp',
+    icon: 'domino',
+    iconFilled: true,
+    accentHex: '#0f766e',
+    fallbackGradient: 'linear-gradient(135deg, #0b3b32 0%, #0f766e 55%, #1d8a74 100%)',
+  },
+  {
+    id: 'go',
+    labelKey: 'minigame.switchGo',
+    descKey: 'minigame.catalog.descGo',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '2P',
+    modeTagKey: 'minigame.catalog.tagGo',
+    bannerSrc: './minigames/go/hero-banner.webp',
+    icon: 'weiqi',
+    iconFilled: true,
+    accentHex: '#4338ca',
+    fallbackGradient: 'linear-gradient(135deg, #242159 0%, #4338ca 55%, #6366f1 100%)',
   },
 ];
 

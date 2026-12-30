@@ -3,6 +3,7 @@ import { memo } from '@lynx-js/react';
 import type { LanguageCode } from '../../types/models';
 import type { TranslateFn } from '../../utils/time';
 import { BaucuaLobbySheet } from './BaucuaLobbySheet';
+import { BoardGameLobbySheet } from './BoardGameLobbySheet';
 import { BomberLobbySheet } from './BomberLobbySheet';
 import { GunnyLobbySheet } from './GunnyLobbySheet';
 import { KittensLobbySheet } from './KittensLobbySheet';
@@ -12,6 +13,7 @@ import { SkygardenLobbySheet } from './SkygardenLobbySheet';
 import { UnoLobbySheet } from './UnoLobbySheet';
 import type { PendingRejoinRoom } from './useArcadeLobbySummary';
 import type { useBaucuaHubState } from './useBaucuaHubState';
+import type { useBoardHubState } from './useBoardHubState';
 import type { useBomberHubState } from './useBomberHubState';
 import type { useGunnyHubState } from './useGunnyHubState';
 import type { useKittensHubState } from './useKittensHubState';
@@ -37,6 +39,10 @@ export interface MiniGameLobbySheetsProps {
   ludo: ReturnType<typeof useLudoHubState>;
   baucua: ReturnType<typeof useBaucuaHubState>;
   skygarden: ReturnType<typeof useSkygardenHubState>;
+  chess: ReturnType<typeof useBoardHubState>;
+  xiangqi: ReturnType<typeof useBoardHubState>;
+  domino: ReturnType<typeof useBoardHubState>;
+  go: ReturnType<typeof useBoardHubState>;
 }
 
 export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
@@ -56,6 +62,10 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
   ludo,
   baucua,
   skygarden,
+  chess,
+  xiangqi,
+  domino,
+  go,
 }: MiniGameLobbySheetsProps) {
   if (__MAIN_THREAD__) return null;
 
@@ -233,6 +243,30 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
           skygarden.setLobbyOpen(false);
         }}
       />
+
+      {([chess, xiangqi, domino, go] as const).map((board) => (
+        <BoardGameLobbySheet
+          key={`bd-sheet-${board.game}`}
+          {...common}
+          game={board.game}
+          open={board.lobbyOpen}
+          initialMode={board.lobbyMode}
+          initialRoom={pendingRejoin?.game === board.game ? pendingRejoin.room : null}
+          mode={board.mode}
+          boardTheme={board.boardTheme}
+          maxPlayers={board.maxPlayers}
+          aiDifficulty={board.aiDifficulty}
+          targetScore={board.targetScore}
+          onLaunchOnlineRoom={(room) => {
+            onClearPendingRejoin?.();
+            void board.handleLaunchOnlineRoom(room);
+          }}
+          onClose={() => {
+            onClearPendingRejoin?.();
+            board.setLobbyOpen(false);
+          }}
+        />
+      ))}
     </>
   );
 });

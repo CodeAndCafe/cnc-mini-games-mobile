@@ -1,0 +1,284 @@
+/* Luxury 2027 Atelier Board Suite Hub Styling (chess, xiangqi, domino, go).
+ * Champagne brass (#d4b47c / #c8a45e / #8c6a32), obsidian, rosewood, emerald, Kyoto indigo.
+ * Crisp Light/Dark contrast, opaque surfaces only, zero legacy amber, zero em/en dashes. */
+
+.minigame-game-tab--chess {
+  background-image: linear-gradient(135deg, #2b2418 0%, #6b4e22 54%, #9a7437 100%);
+  box-shadow: 0 3px 10px rgba(140, 106, 50, 0.36);
+}
+
+.minigame-game-tab--xiangqi {
+  background-image: linear-gradient(135deg, #5c1619 0%, #9f2a2b 55%, #b88442 100%);
+  box-shadow: 0 3px 10px rgba(159, 42, 43, 0.36);
+}
+
+.minigame-game-tab--domino {
+  background-image: linear-gradient(135deg, #0b3b32 0%, #0f766e 55%, #1d8a74 100%);
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.34);
+}
+
+.minigame-game-tab--go {
+  background-image: linear-gradient(135deg, #242159 0%, #4338ca 55%, #6366f1 100%);
+  box-shadow: 0 3px 10px rgba(67, 56, 202, 0.34);
+}
+
+.minigame-game-tab-text--chess,
+.minigame-game-tab-text--xiangqi,
+.minigame-game-tab-text--domino,
+.minigame-game-tab-text--go {
+  color: #ffffff;
+}
+
+.board-hero-banner {
+  background-color: #16181f;
+}
+
+.board-hero-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-hero-fallback--chess {
+  background-image: linear-gradient(135deg, #161a24 0%, #5a4320 100%);
+}
+
+.board-hero-fallback--xiangqi {
+  background-image: linear-gradient(135deg, #3c1415 0%, #8a2826 100%);
+}
+
+.board-hero-fallback--domino {
+  background-image: linear-gradient(135deg, #0a2d24 0%, #0f766e 100%);
+}
+
+.board-hero-fallback--go {
+  background-image: linear-gradient(135deg, #1d1e33 0%, #4338ca 100%);
+}
+
+.board-hero-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(12, 14, 20, 0.16) 0%,
+    rgba(12, 14, 20, 0.62) 55%,
+    rgba(10, 12, 18, 0.94) 100%
+  );
+}
+
+.board-featured-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.board-featured-text {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.45px;
+}
+
+.board-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.board-mode-card--active {
+  background-color: rgba(140, 106, 50, 0.15);
+  border-color: #c8a45e;
+}
+
+.board-mode-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.board-mode-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-01);
+  flex: 1;
+}
+
+.board-mode-name--active {
+  color: #8c6a32;
+}
+
+.board-mode-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.board-mode-tag-text {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.board-mode-desc {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--color-05);
+}
+
+.board-skin-row {
+  display: flex;
+  flex-direction: row;
+  gap: 7px;
+}
+
+.board-skin-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.board-skin-card--active {
+  background-color: rgba(200, 164, 94, 0.16);
+  border-color: #c8a45e;
+}
+
+.board-skin-swatches {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.board-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.board-skin-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--color-01);
+  text-align: center;
+}
+
+.board-skin-name--active {
+  color: #8c6a32;
+  font-weight: 800;
+}
+
+.board-seg-btn--active {
+  background-color: #8c6a32;
+}
+
+.board-seg-text--active {
+  color: #ffffff;
+}
+
+.board-primary-cta--chess {
+  background-image: linear-gradient(135deg, #2b2418 0%, #7d5b27 55%, #b68e49 100%);
+}
+
+.board-primary-cta--xiangqi {
+  background-image: linear-gradient(135deg, #69171a 0%, #9f2a2b 56%, #c28e48 100%);
+}
+
+.board-primary-cta--domino {
+  background-image: linear-gradient(135deg, #0b3b32 0%, #0f766e 56%, #1f9d84 100%);
+}
+
+.board-primary-cta--go {
+  background-image: linear-gradient(135deg, #272262 0%, #4338ca 56%, #6366f1 100%);
+}
+
+.board-lobby-preview {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 12px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background-color: #151821;
+}
+
+.board-lobby-preview-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.board-lobby-preview-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(12, 14, 20, 0.22) 0%,
+    rgba(12, 14, 20, 0.86) 100%
+  );
+}
+
+.board-lobby-preview-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.board-lobby-preview-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.board-lobby-preview-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e6dfd3;
+}

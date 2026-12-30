@@ -6,7 +6,11 @@ export type MinigameSlug =
   | 'bomber'
   | 'ludo'
   | 'baucua'
-  | 'skygarden';
+  | 'skygarden'
+  | 'chess'
+  | 'xiangqi'
+  | 'domino'
+  | 'go';
 export type GameOutcome = 'win' | 'loss' | 'draw';
 export type VerificationSource = 'server_verified' | 'local_verified';
 
@@ -263,7 +267,11 @@ export function normalizeServerVerifiedResult(
     rec.gameSlug === 'bomber' ||
     rec.gameSlug === 'ludo' ||
     rec.gameSlug === 'baucua' ||
-    rec.gameSlug === 'skygarden'
+    rec.gameSlug === 'skygarden' ||
+    rec.gameSlug === 'chess' ||
+    rec.gameSlug === 'xiangqi' ||
+    rec.gameSlug === 'domino' ||
+    rec.gameSlug === 'go'
       ? rec.gameSlug
       : opts.expectedGameSlug;
 

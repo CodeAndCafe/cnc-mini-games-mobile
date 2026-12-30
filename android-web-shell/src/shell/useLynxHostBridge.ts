@@ -361,6 +361,8 @@ export function useLynxHostBridge<TProps extends LynxHostBridgeBaseProps>(
         case 'minigame.closeBauCua':
         case 'minigame.openSkygarden':
         case 'minigame.closeSkygarden':
+        case 'minigame.openBoard':
+        case 'minigame.closeBoard':
           return applyOverlayBridgeAction({
             name,
             data,
@@ -643,5 +645,9 @@ export function useLynxHostBridge<TProps extends LynxHostBridgeBaseProps>(
     skygardenBackHandlerRef: minigame.skygardenBackHandlerRef,
     handleCloseSkygarden: minigame.handleCloseSkygarden,
     handleSkygardenScoreUpdated: minigame.handleSkygardenScoreUpdated,
+    boardConfig: minigame.boardConfig,
+    boardBackHandlerRef: minigame.boardBackHandlerRef,
+    handleCloseBoard: minigame.handleCloseBoard,
+    handleBoardScoreUpdated: minigame.handleBoardScoreUpdated,
   };
 }

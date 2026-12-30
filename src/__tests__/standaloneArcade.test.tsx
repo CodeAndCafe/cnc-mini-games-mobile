@@ -96,9 +96,9 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     expect(queryByText('Tin nhắn')).toBeNull();
     expect(queryByText('Viết bài')).toBeNull();
 
-    // Default home screen is Catalog-First MiniGameScreen (8 game cards, NO pre-expanded Monopoly lobby!)
+    // Default home screen is Catalog-First MiniGameScreen (12 game cards, NO pre-expanded Monopoly lobby!)
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
       expect(getByText('Danh Sách Mini Games')).toBeTruthy();
       expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
       expect(getByText('Gunny II')).toBeTruthy();
@@ -108,6 +108,10 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
       expect(getByText('Bầu Cua 3D')).toBeTruthy();
       expect(getByText('Vườn Mây')).toBeTruthy();
+      expect(getByText('Cờ Vua')).toBeTruthy();
+      expect(getByText('Cờ Tướng')).toBeTruthy();
+      expect(getByText('Cờ Domino')).toBeTruthy();
+      expect(getByText('Cờ Vây')).toBeTruthy();
     });
     expect(queryByText('Bảng Xếp Hạng Tỷ Phú')).toBeNull();
 
@@ -118,7 +122,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     });
     fireEvent.tap(getAllByText('Tất cả')[0]);
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
     });
 
     // Tapping a game opens ONLY its dedicated hub with "Danh sách game" Back CTA & "Đổi game" quick switch
@@ -143,7 +147,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     // Tapping "Danh sách game" Back returns cleanly to the 8-game Catalog Home
     fireEvent.tap(getByText('Danh sách game'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
       expect(queryByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeNull();
     });
 
@@ -170,13 +174,13 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       emitter.emit?.('androidBack', []);
     });
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
     });
 
-    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with Global Hall of Fame + 8 game tabs (9 total)
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with Global Hall of Fame + 12 game tabs (13 total)
     fireEvent.tap(getByText('Xếp hạng'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(9);
+      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(13);
       expect(getByText('Bảng Vàng Tổng')).toBeTruthy();
       expect(getByText('Bảng Vàng Tổng Arcade')).toBeTruthy();
       expect(getAllByText('Ai Là Tỷ Phú').length).toBeGreaterThanOrEqual(1);
@@ -187,6 +191,10 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getAllByText('Cờ Cá Ngựa').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Bầu Cua 3D').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Vườn Mây').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Cờ Vua').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Cờ Tướng').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Cờ Domino').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Cờ Vây').length).toBeGreaterThanOrEqual(1);
     });
     // Switch from Global Hall of Fame -> Monopoly leaderboard
     fireEvent.tap(getAllByText('Ai Là Tỷ Phú')[0]);

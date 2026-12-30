@@ -22,6 +22,7 @@ import {
 import { NavIcon } from '../components/NavIcons';
 import { useAuth, useThemeLocale } from '../store/AppContext';
 import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
+import { BoardGameLeaderboardSection } from './minigame/BoardGameLeaderboardSection';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
 import { GlobalLeaderboardSection } from './minigame/GlobalLeaderboardSection';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
@@ -31,6 +32,7 @@ import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
 import { SkygardenLeaderboardSection } from './minigame/SkygardenLeaderboardSection';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import { useBaucuaHubState } from './minigame/useBaucuaHubState';
+import { useBoardHubState } from './minigame/useBoardHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
@@ -46,6 +48,7 @@ import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
 import './minigame/BaucuaHub.scss';
 import './minigame/SkygardenHub.scss';
+import './minigame/BoardHub.scss';
 import './minigame/ArcadeLeaderboard.scss';
 
 type LeaderboardTabId = 'overall' | MinigameKind;
@@ -121,6 +124,42 @@ const GAME_LEADERBOARD_TABS = [
     activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--skygarden',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--skygarden',
     activeIconColor: '#dcfce7',
+    filled: true,
+  },
+  {
+    id: 'chess' as const,
+    labelKey: 'minigame.switchChess',
+    icon: 'chess' as const,
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--chess',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--chess',
+    activeIconColor: '#f5e6c8',
+    filled: true,
+  },
+  {
+    id: 'xiangqi' as const,
+    labelKey: 'minigame.switchXiangqi',
+    icon: 'xiangqi' as const,
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--xiangqi',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--xiangqi',
+    activeIconColor: '#f5e6c8',
+    filled: true,
+  },
+  {
+    id: 'domino' as const,
+    labelKey: 'minigame.switchDomino',
+    icon: 'domino' as const,
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--domino',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--domino',
+    activeIconColor: '#d1fae5',
+    filled: true,
+  },
+  {
+    id: 'go' as const,
+    labelKey: 'minigame.switchGo',
+    icon: 'weiqi' as const,
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--go',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--go',
+    activeIconColor: '#e0e7ff',
     filled: true,
   },
 ];
@@ -213,6 +252,10 @@ export function ArcadeLeaderboardScreen() {
   const ludo = useLudoHubState({ ...sharedHubArgs, active: activeTab === 'ludo' });
   const baucua = useBaucuaHubState({ ...sharedHubArgs, active: activeTab === 'baucua' });
   const skygarden = useSkygardenHubState({ ...sharedHubArgs, active: activeTab === 'skygarden' });
+  const chess = useBoardHubState({ ...sharedHubArgs, game: 'chess', active: activeTab === 'chess' });
+  const xiangqi = useBoardHubState({ ...sharedHubArgs, game: 'xiangqi', active: activeTab === 'xiangqi' });
+  const domino = useBoardHubState({ ...sharedHubArgs, game: 'domino', active: activeTab === 'domino' });
+  const go = useBoardHubState({ ...sharedHubArgs, game: 'go', active: activeTab === 'go' });
 
   const fetchGlobalLeaderboard = useCallback(async () => {
     'background only';
@@ -295,6 +338,10 @@ export function ArcadeLeaderboardScreen() {
         if (payload?.game === 'ludo') return ludo.handleClosedEvent();
         if (payload?.game === 'baucua') return baucua.handleClosedEvent();
         if (payload?.game === 'skygarden') return skygarden.handleClosedEvent();
+        if (payload?.game === 'chess') return chess.handleClosedEvent();
+        if (payload?.game === 'xiangqi') return xiangqi.handleClosedEvent();
+        if (payload?.game === 'domino') return domino.handleClosedEvent();
+        if (payload?.game === 'go') return go.handleClosedEvent();
         monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
@@ -306,6 +353,10 @@ export function ArcadeLeaderboardScreen() {
         if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
         if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
         if (evt.game === 'skygarden') return skygarden.handleScoreEvent(evt);
+        if (evt.game === 'chess') return chess.handleScoreEvent(evt);
+        if (evt.game === 'xiangqi') return xiangqi.handleScoreEvent(evt);
+        if (evt.game === 'domino') return domino.handleScoreEvent(evt);
+        if (evt.game === 'go') return go.handleScoreEvent(evt);
         monopoly.handleScoreEvent(evt);
       },
     });
@@ -328,6 +379,14 @@ export function ArcadeLeaderboardScreen() {
     baucua.handleScoreEvent,
     skygarden.handleClosedEvent,
     skygarden.handleScoreEvent,
+    chess.handleClosedEvent,
+    chess.handleScoreEvent,
+    xiangqi.handleClosedEvent,
+    xiangqi.handleScoreEvent,
+    domino.handleClosedEvent,
+    domino.handleScoreEvent,
+    go.handleClosedEvent,
+    go.handleScoreEvent,
   ]);
 
   const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
@@ -606,7 +665,7 @@ export function ArcadeLeaderboardScreen() {
             onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
             onLoadMore={() => void baucua.loadMoreLeaderboard()}
           />
-        ) : (
+        ) : activeTab === 'skygarden' ? (
           <SkygardenLeaderboardSection
             {...commonLbProps}
             entries={skygarden.lbEntries}
@@ -629,6 +688,42 @@ export function ArcadeLeaderboardScreen() {
             onRefresh={() => void skygarden.fetchLeaderboardAndHistory()}
             onLoadMore={() => void skygarden.loadMoreLeaderboard()}
           />
+        ) : (
+          (() => {
+            const bd =
+              activeTab === 'chess'
+                ? chess
+                : activeTab === 'xiangqi'
+                  ? xiangqi
+                  : activeTab === 'domino'
+                    ? domino
+                    : go;
+            return (
+              <BoardGameLeaderboardSection
+                {...commonLbProps}
+                game={bd.game}
+                entries={bd.lbEntries}
+                myEntry={bd.lbMyEntry}
+                localStats={bd.localStats}
+                total={bd.lbTotal}
+                history={bd.history}
+                historyLoading={bd.historyLoading}
+                playerFilter={bd.lbFilter}
+                onChangePlayerFilter={bd.setLbFilter}
+                modeFilter={bd.lbMode}
+                onChangeModeFilter={bd.setLbMode}
+                sort={bd.lbSort}
+                onChangeSort={bd.setLbSort}
+                searchQuery={bd.lbSearch}
+                onSubmitSearch={bd.setLbSearch}
+                loading={bd.lbLoading}
+                loadingMore={bd.lbLoadingMore}
+                error={bd.lbError}
+                onRefresh={() => void bd.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void bd.loadMoreLeaderboard()}
+              />
+            );
+          })()
         )}
       </view>
     </scroll-view>

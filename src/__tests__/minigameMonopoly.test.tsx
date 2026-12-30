@@ -249,7 +249,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
 
     // MiniGameScreen opens directly on launch to Catalog Home for Guests without any login wall!
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
       expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
     });
     fireEvent.tap(getByText('Ai Là Tỷ Phú'));

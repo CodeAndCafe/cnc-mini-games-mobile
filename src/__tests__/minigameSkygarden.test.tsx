@@ -181,7 +181,7 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
     fireEvent.tap(getByText('Vườn Mây'));
 
     await waitFor(() => {

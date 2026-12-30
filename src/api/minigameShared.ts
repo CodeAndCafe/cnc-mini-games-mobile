@@ -8,7 +8,11 @@ export type MinigameKind =
   | 'bomber'
   | 'ludo'
   | 'baucua'
-  | 'skygarden';
+  | 'skygarden'
+  | 'chess'
+  | 'xiangqi'
+  | 'domino'
+  | 'go';
 
 export interface MinigameScoreUpdatedEvent {
   game?: MinigameKind;
@@ -51,7 +55,7 @@ export interface MinigameScoreUpdatedEvent {
   rareHarvests?: number;
   hybridsBred?: number;
   airshipsLaunched?: number;
-  boardTheme?: 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
+  boardTheme?: string;
   myRank?: number;
   won?: boolean;
   isDraw?: boolean;
@@ -81,7 +85,16 @@ export interface MinigameScoreUpdatedEvent {
     | 'dealer_duel'
     | 'zen_garden'
     | 'harvest_festival'
-    | 'coop_beanstalk';
+    | 'coop_beanstalk'
+    | 'blitz'
+    | 'rapid'
+    | 'classical'
+    | 'unlimited'
+    | 'draw'
+    | 'block'
+    | 'go_9'
+    | 'go_13'
+    | 'go_19';
   isOfflineLocal?: boolean;
 }
 
@@ -109,6 +122,10 @@ function parseMinigameKind(raw: unknown): MinigameKind {
   if (raw === 'ludo') return 'ludo';
   if (raw === 'baucua') return 'baucua';
   if (raw === 'skygarden') return 'skygarden';
+  if (raw === 'chess') return 'chess';
+  if (raw === 'xiangqi') return 'xiangqi';
+  if (raw === 'domino') return 'domino';
+  if (raw === 'go') return 'go';
   return 'monopoly';
 }
 
@@ -172,10 +189,25 @@ export function subscribeMinigameHostEvents(handlers: {
         rawMode === 'dealer_duel' ||
         rawMode === 'zen_garden' ||
         rawMode === 'harvest_festival' ||
-        rawMode === 'coop_beanstalk'
+        rawMode === 'coop_beanstalk' ||
+        rawMode === 'blitz' ||
+        rawMode === 'rapid' ||
+        rawMode === 'classical' ||
+        rawMode === 'unlimited' ||
+        rawMode === 'draw' ||
+        rawMode === 'block' ||
+        rawMode === 'go_9' ||
+        rawMode === 'go_13' ||
+        rawMode === 'go_19'
           ? rawMode
-          : game === 'skygarden'
-            ? 'zen_garden'
+          : game === 'chess' || game === 'xiangqi'
+            ? 'rapid'
+            : game === 'domino'
+              ? 'draw'
+              : game === 'go'
+                ? 'go_9'
+                : game === 'skygarden'
+                  ? 'zen_garden'
             : game === 'baucua'
               ? 'festival_chaos'
             : game === 'ludo'
@@ -229,14 +261,7 @@ export function subscribeMinigameHostEvents(handlers: {
         rareHarvests: asNumber(rec.rareHarvests, 0),
         hybridsBred: asNumber(rec.hybridsBred, 0),
         airshipsLaunched: asNumber(rec.airshipsLaunched, 0),
-        boardTheme:
-          rec.boardTheme === 'jade_cafe' ||
-          rec.boardTheme === 'sakura_festival' ||
-          rec.boardTheme === 'neon_arcade'
-            ? rec.boardTheme
-            : rec.boardTheme === 'royal_wood'
-              ? 'royal_wood'
-              : undefined,
+        boardTheme: typeof rec.boardTheme === 'string' && rec.boardTheme.trim() ? rec.boardTheme.trim() : undefined,
         myRank: asNumber(rec.myRank, 0),
         won: asBoolean(rec.won, false),
         isDraw: asBoolean(rec.isDraw, false),

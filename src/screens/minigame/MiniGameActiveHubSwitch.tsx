@@ -5,6 +5,8 @@ import type { TranslateFn } from '../../utils/time';
 import type { ActiveHubGame } from './ArcadeGameCatalog';
 import { BaucuaHubCard } from './BaucuaHubCard';
 import { BaucuaLeaderboardSection } from './BaucuaLeaderboardSection';
+import { BoardGameHubCard } from './BoardGameHubCard';
+import { BoardGameLeaderboardSection } from './BoardGameLeaderboardSection';
 import { BomberHubCard } from './BomberHubCard';
 import { BomberLeaderboardSection } from './BomberLeaderboardSection';
 import { GunnyHubCard } from './GunnyHubCard';
@@ -20,6 +22,7 @@ import { SkygardenLeaderboardSection } from './SkygardenLeaderboardSection';
 import { UnoHubCard } from './UnoHubCard';
 import { UnoLeaderboardSection } from './UnoLeaderboardSection';
 import type { useBaucuaHubState } from './useBaucuaHubState';
+import type { useBoardHubState } from './useBoardHubState';
 import type { useBomberHubState } from './useBomberHubState';
 import type { useGunnyHubState } from './useGunnyHubState';
 import type { useKittensHubState } from './useKittensHubState';
@@ -43,6 +46,10 @@ export interface MiniGameActiveHubSwitchProps {
   ludo: ReturnType<typeof useLudoHubState>;
   baucua: ReturnType<typeof useBaucuaHubState>;
   skygarden: ReturnType<typeof useSkygardenHubState>;
+  chess: ReturnType<typeof useBoardHubState>;
+  xiangqi: ReturnType<typeof useBoardHubState>;
+  domino: ReturnType<typeof useBoardHubState>;
+  go: ReturnType<typeof useBoardHubState>;
 }
 
 export const MiniGameActiveHubSwitch = memo(function MiniGameActiveHubSwitch({
@@ -60,6 +67,10 @@ export const MiniGameActiveHubSwitch = memo(function MiniGameActiveHubSwitch({
   ludo,
   baucua,
   skygarden,
+  chess,
+  xiangqi,
+  domino,
+  go,
 }: MiniGameActiveHubSwitchProps) {
   if (__MAIN_THREAD__) return null;
 
@@ -468,6 +479,74 @@ export const MiniGameActiveHubSwitch = memo(function MiniGameActiveHubSwitch({
           error={baucua.lbError}
           onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
           onLoadMore={() => void baucua.loadMoreLeaderboard()}
+        />
+      </>
+    );
+  }
+
+  if (
+    selectedGame === 'chess' ||
+    selectedGame === 'xiangqi' ||
+    selectedGame === 'domino' ||
+    selectedGame === 'go'
+  ) {
+    const board =
+      selectedGame === 'chess'
+        ? chess
+        : selectedGame === 'xiangqi'
+          ? xiangqi
+          : selectedGame === 'domino'
+            ? domino
+            : go;
+    return (
+      <>
+        <BoardGameHubCard
+          game={selectedGame}
+          t={t}
+          locale={locale}
+          mode={board.mode}
+          onSelectMode={board.setMode}
+          boardTheme={board.boardTheme}
+          onSelectTheme={board.setBoardTheme}
+          aiDifficulty={board.aiDifficulty}
+          onSelectDifficulty={board.setAiDifficulty}
+          maxPlayers={board.maxPlayers}
+          onSelectMaxPlayers={board.setMaxPlayers}
+          targetScore={board.targetScore}
+          onSelectTargetScore={board.setTargetScore}
+          launching={board.launching}
+          onPlaySoloAi={() => void board.handlePlaySoloAi()}
+          onOpenCreateRoom={() => {
+            board.setLobbyMode('create');
+            board.setLobbyOpen(true);
+          }}
+          onOpenJoinRoom={() => {
+            board.setLobbyMode('join');
+            board.setLobbyOpen(true);
+          }}
+        />
+        <BoardGameLeaderboardSection
+          {...commonLbProps}
+          game={selectedGame}
+          entries={board.lbEntries}
+          myEntry={board.lbMyEntry}
+          localStats={board.localStats}
+          total={board.lbTotal}
+          history={board.history}
+          historyLoading={board.historyLoading}
+          playerFilter={board.lbFilter}
+          onChangePlayerFilter={board.setLbFilter}
+          modeFilter={board.lbMode}
+          onChangeModeFilter={board.setLbMode}
+          sort={board.lbSort}
+          onChangeSort={board.setLbSort}
+          searchQuery={board.lbSearch}
+          onSubmitSearch={board.setLbSearch}
+          loading={board.lbLoading}
+          loadingMore={board.lbLoadingMore}
+          error={board.lbError}
+          onRefresh={() => void board.fetchLeaderboardAndHistory()}
+          onLoadMore={() => void board.loadMoreLeaderboard()}
         />
       </>
     );

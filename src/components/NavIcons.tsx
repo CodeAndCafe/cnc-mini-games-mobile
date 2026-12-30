@@ -70,7 +70,11 @@ export type NavIconName =
   | 'bomb'
   | 'knight'
   | 'gourd'
-  | 'sprout';
+  | 'sprout'
+  | 'chess'
+  | 'xiangqi'
+  | 'domino'
+  | 'weiqi';
 
 export interface NavIconProps {
   name: NavIconName;
@@ -209,6 +213,10 @@ const EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         knight: '<path d="M6.25 20h11.5M7.5 17.5h9l-1-4.5c1.6-1.1 2.75-2.75 2.75-5.25 0-2.1-1.2-3.75-3.25-4.5L13 5l-1.5-1.5-2.5 2c-1.5 1.15-2.5 2.65-2.5 4.25 0 1.2.8 2 2 2l2-.35-2.5 3.1-.5 3Z" ~S/><circle cx="12.25" cy="7.75" r="0.85" fill="~C"/>',
         gourd: '<path d="M12 3.25c.75 0 1.5.5 1.5 1.35 0 .6-.35 1.1-.8 1.4 1.65.45 2.65 1.6 2.65 3.05 0 1.05-.6 1.95-1.4 2.45 1.65.9 2.8 2.5 2.8 4.4 0 2.6-2.15 4.6-4.75 4.6S7.25 18.5 7.25 15.9c0-1.9 1.15-3.5 2.8-4.4-.8-.5-1.4-1.4-1.4-2.45 0-1.45 1-2.6 2.65-3.05-.45-.3-.8-.8-.8-1.4 0-.85.75-1.35 1.5-1.35Z" ~S/><path d="M10.25 11.5h3.5" ~S/>',
         sprout: '<path d="M12 20V11" ~S/><path d="M12 12c0-4.2 3.2-7.2 7.5-7.2 0 4.3-3 7.5-7.5 7.2Z" ~S/><path d="M12 14.2c0-3.4-2.6-5.8-6.5-5.8 0 3.5 2.4 6 6.5 5.8Z" ~S/><path d="M7.25 20h9.5" ~S/>',
+        chess: '<path d="M12 2.75v3.5M10.25 4.5h3.5M8.25 9.5h7.5l-1.1 7.25h-5.3L8.25 9.5ZM6.5 20h11M7.75 16.75h8.5l1 3.25H6.75l1-3.25Z" ~S/>',
+        xiangqi: '<circle cx="12" cy="12" r="8.75" ~S/><circle cx="12" cy="12" r="6" ~S/><path d="M12 8.25v7.5M8.75 12h6.5" ~S/>',
+        domino: '<rect x="5.5" y="2.75" width="13" height="18.5" rx="2.5" ~S/><path d="M6.25 12h11.5" ~S/><circle cx="12" cy="7.5" r="1.15" fill="~C"/><circle cx="9.25" cy="15.25" r="1.05" fill="~C"/><circle cx="14.75" cy="17.75" r="1.05" fill="~C"/>',
+        weiqi: '<circle cx="9.25" cy="10" r="5" ~S/><circle cx="15.25" cy="14.5" r="4.75" fill="~C" stroke="~C" stroke-width="1.4"/>',
       };
 
 const FILLED_COLD_ICONS: Partial<Record<NavIconName, string>> = {
@@ -235,6 +243,10 @@ const FILLED_EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         knight: '<path d="M6.25 20h11.5" ~S/><path d="M7.5 17.5h9l-1-4.5c1.6-1.1 2.75-2.75 2.75-5.25 0-2.1-1.2-3.75-3.25-4.5L13 5l-1.5-1.5-2.5 2c-1.5 1.15-2.5 2.65-2.5 4.25 0 1.2.8 2 2 2l2-.35-2.5 3.1-.5 3Z" ~F/>',
         gourd: '<path d="M12 3.25c.75 0 1.5.5 1.5 1.35 0 .6-.35 1.1-.8 1.4 1.65.45 2.65 1.6 2.65 3.05 0 1.05-.6 1.95-1.4 2.45 1.65.9 2.8 2.5 2.8 4.4 0 2.6-2.15 4.6-4.75 4.6S7.25 18.5 7.25 15.9c0-1.9 1.15-3.5 2.8-4.4-.8-.5-1.4-1.4-1.4-2.45 0-1.45 1-2.6 2.65-3.05-.45-.3-.8-.8-.8-1.4 0-.85.75-1.35 1.5-1.35Z" ~F/>',
         sprout: '<path d="M12 20V11" ~S/><path d="M12 12c0-4.2 3.2-7.2 7.5-7.2 0 4.3-3 7.5-7.5 7.2Z" ~F/><path d="M12 14.2c0-3.4-2.6-5.8-6.5-5.8 0 3.5 2.4 6 6.5 5.8Z" ~F/><path d="M7.25 20h9.5" ~S/>',
+        chess: '<path d="M12 2.75v3.5M10.25 4.5h3.5" ~S/><path d="M8.25 9.5h7.5l-1.1 7.25h-5.3L8.25 9.5ZM7.75 16.75h8.5l1 3.25H6.75l1-3.25Z" ~F/>',
+        xiangqi: '<circle cx="12" cy="12" r="8.75" ~F/><path d="M12 8.25v7.5M8.75 12h6.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>',
+        domino: '<rect x="5.5" y="2.75" width="13" height="18.5" rx="2.5" ~F/><path d="M6.5 12h11" stroke="#ffffff" stroke-width="1.6"/><circle cx="12" cy="7.5" r="1.2" fill="#ffffff"/><circle cx="9.25" cy="15.25" r="1.1" fill="#ffffff"/><circle cx="14.75" cy="17.75" r="1.1" fill="#ffffff"/>',
+        weiqi: '<circle cx="9.25" cy="10" r="5" ~S/><circle cx="15.25" cy="14.5" r="4.75" ~F/>',
       };
 
 function getSvgInnerMarkup(name: NavIconName, color: string, filled: boolean): string {

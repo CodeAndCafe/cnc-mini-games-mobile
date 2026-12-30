@@ -5,6 +5,10 @@ import type {
   BauCuaOverlayScoreReport,
 } from '../components/baucua/baucuaTypes';
 import type {
+  BoardOverlayConfig,
+  BoardOverlayScoreReport,
+} from '../components/board/boardTypes';
+import type {
   GunnyLaunchConfig,
   GunnyScoreReport,
 } from '../components/gunny/gunnyTypes';
@@ -77,6 +81,7 @@ export function useMinigameOverlayState({
   const [ludoConfig, setLudoConfig] = useState<LudoOverlayConfig | null>(null);
   const [baucuaConfig, setBaucuaConfig] = useState<BauCuaOverlayConfig | null>(null);
   const [skygardenConfig, setSkygardenConfig] = useState<SkygardenOverlayConfig | null>(null);
+  const [boardConfig, setBoardConfig] = useState<BoardOverlayConfig | null>(null);
 
   const monopolyConfigRef = useRef<MonopolyLaunchConfig | null>(monopolyConfig);
   monopolyConfigRef.current = monopolyConfig;
@@ -109,6 +114,10 @@ export function useMinigameOverlayState({
   const skygardenConfigRef = useRef<SkygardenOverlayConfig | null>(skygardenConfig);
   skygardenConfigRef.current = skygardenConfig;
   const skygardenBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const boardConfigRef = useRef<BoardOverlayConfig | null>(boardConfig);
+  boardConfigRef.current = boardConfig;
+  const boardBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   const handleCloseMonopoly = useCallback(() => {
     monopolyConfigRef.current = null;
@@ -238,6 +247,23 @@ export function useMinigameOverlayState({
     [lynxViewRef],
   );
 
+  const handleCloseBoard = useCallback(() => {
+    const closingGame = boardConfigRef.current?.game ?? 'chess';
+    boardConfigRef.current = null;
+    setBoardConfig(null);
+    syncCanGoBackRef.current();
+    lynxViewRef.current?.sendGlobalEvent('minigameClosed', [{ game: closingGame }]);
+  }, [lynxViewRef, syncCanGoBackRef]);
+
+  const handleBoardScoreUpdated = useCallback(
+    (report: BoardOverlayScoreReport) => {
+      lynxViewRef.current?.sendGlobalEvent('minigameScoreUpdated', [
+        { ...report, game: report.game } as unknown as Record<string, never>,
+      ]);
+    },
+    [lynxViewRef],
+  );
+
   const isAnyOverlayActive = useCallback(
     (): boolean =>
       Boolean(
@@ -248,12 +274,19 @@ export function useMinigameOverlayState({
           bomberConfigRef.current ||
           ludoConfigRef.current ||
           baucuaConfigRef.current ||
-          skygardenConfigRef.current,
+          skygardenConfigRef.current ||
+          boardConfigRef.current,
       ),
     [],
   );
 
   const handleMinigameBack = useCallback((): boolean => {
+    if (boardConfigRef.current) {
+      if (!boardBackHandlerRef.current?.()) {
+        handleCloseBoard();
+      }
+      return true;
+    }
     if (skygardenConfigRef.current) {
       if (!skygardenBackHandlerRef.current?.()) {
         handleCloseSkygarden();
@@ -305,6 +338,7 @@ export function useMinigameOverlayState({
     return false;
   }, [
     handleCloseBaucua,
+    handleCloseBoard,
     handleCloseBomber,
     handleCloseGunny,
     handleCloseKittens,
@@ -322,7 +356,8 @@ export function useMinigameOverlayState({
       bomberConfig ||
       ludoConfig ||
       baucuaConfig ||
-      skygardenConfig,
+      skygardenConfig ||
+      boardConfig,
   );
 
   return {
@@ -358,6 +393,10 @@ export function useMinigameOverlayState({
     setSkygardenConfig,
     skygardenConfigRef,
     skygardenBackHandlerRef,
+    boardConfig,
+    setBoardConfig,
+    boardConfigRef,
+    boardBackHandlerRef,
     hasActiveOverlay,
     isAnyOverlayActive,
     handleCloseMonopoly,
@@ -376,6 +415,8 @@ export function useMinigameOverlayState({
     handleBaucuaScoreUpdated,
     handleCloseSkygarden,
     handleSkygardenScoreUpdated,
+    handleCloseBoard,
+    handleBoardScoreUpdated,
     handleMinigameBack,
   };
 }

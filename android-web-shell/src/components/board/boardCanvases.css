@@ -1,0 +1,457 @@
+/* Shared Semantic Styles for Luxury 2027 Board Canvases inside Mobile WebView.
+ * Opaque surfaces only, champagne brass (#c8a45e / #d4b47c / #8c6a32), zero legacy amber, zero em/en dashes. */
+
+.bd-cv-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  gap: 8px;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bd-cv-root--center {
+  align-items: center;
+}
+
+.bd-cv-root--dark {
+  --cv-surface: #141720;
+  --cv-chip: #1c212c;
+  --cv-border: rgba(200, 164, 94, 0.3);
+  --cv-ink: #f3ece0;
+  --cv-muted: #9ca5b4;
+  --cv-gold: #d4b47c;
+  color: var(--cv-ink);
+}
+
+.bd-cv-root--light {
+  --cv-surface: #f7f2e8;
+  --cv-chip: #fffaf0;
+  --cv-border: rgba(140, 106, 50, 0.32);
+  --cv-ink: #1f1a14;
+  --cv-muted: #5b5247;
+  --cv-gold: #8c6a32;
+  color: var(--cv-ink);
+}
+
+.bd-cv-max640 {
+  width: 100%;
+  max-width: 600px;
+}
+
+.bd-cv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-border);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.bd-cv-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bd-cv-bar-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+
+.bd-cv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--cv-chip);
+  border: 1px solid var(--cv-border);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bd-cv-chip--active {
+  border-color: #c8a45e;
+  background: rgba(200, 164, 94, 0.18);
+}
+
+.bd-cv-chip--danger {
+  border-color: rgba(225, 29, 72, 0.55);
+  background: rgba(225, 29, 72, 0.14);
+  color: #e11d48;
+}
+
+.bd-cv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10b981;
+}
+
+.bd-cv-dot--gold {
+  background: #d4b47c;
+}
+
+.bd-cv-gold-text {
+  color: var(--cv-gold);
+  font-weight: 800;
+}
+
+.bd-cv-muted {
+  font-size: 11px;
+  color: var(--cv-muted);
+}
+
+.bd-cv-turn-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(200, 164, 94, 0.2);
+  color: var(--cv-gold);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bd-cv-domino-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 220px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(140, 106, 50, 0.5);
+}
+
+.bd-cv-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.bd-cv-square-wrap {
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(140, 106, 50, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bd-cv-square-canvas {
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.bd-cv-zoom-controls {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bd-cv-tool-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-chip);
+  color: var(--cv-ink);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bd-cv-tool-btn--wide {
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.bd-cv-last-action {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: 82%;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-chip);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.bd-cv-round-banner,
+.bd-cv-scoring-card,
+.bd-cv-hand-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-border);
+  flex-shrink: 0;
+}
+
+.bd-cv-round-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bd-cv-score-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bd-cv-score-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--cv-chip);
+  border: 1px solid var(--cv-border);
+  font-size: 11.5px;
+}
+
+.bd-cv-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bd-cv-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bd-cv-btn--gold {
+  background: #c8a45e;
+  color: #17130d;
+}
+
+.bd-cv-btn--emerald {
+  background: #047857;
+  color: #ffffff;
+}
+
+.bd-cv-btn--outline {
+  background: var(--cv-chip);
+  border-color: var(--cv-border);
+  color: var(--cv-ink);
+}
+
+.bd-cv-hand-scroller {
+  display: flex;
+  align-items: flex-end;
+  justify-content: safe center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 4px 4px;
+}
+
+.bd-cv-tile-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.bd-cv-hand-tile-svg {
+  width: 40px;
+  height: 74px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.bd-cv-tile-btn--playable {
+  border-color: rgba(200, 164, 94, 0.8);
+}
+
+.bd-cv-tile-btn--selected {
+  border-color: #d4b47c;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.bd-cv-tile-btn--dim {
+  opacity: 0.48;
+}
+
+.bd-cv-tile-dot {
+  position: absolute;
+  top: -2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d4b47c;
+}
+
+/* Chess & Xiangqi responsive sculpted frames + promotion modal */
+.bd-cv-stage-fit {
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.bd-cv-chess-frame,
+.bd-cv-xiangqi-frame {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(200, 164, 94, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  flex-shrink: 0;
+}
+
+.bd-cv-board-canvas {
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.bd-cv-xiangqi-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bd-cv-corner-pill {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #c8a45e;
+  background: var(--cv-chip);
+  color: var(--cv-ink);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bd-cv-promo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 14, 20, 0.82);
+  padding: 12px;
+}
+
+.bd-cv-promo-card {
+  width: min(300px, 92%);
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid #c8a45e;
+  background: var(--cv-surface);
+  color: var(--cv-ink);
+  text-align: center;
+}
+
+.bd-cv-promo-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cv-gold);
+}
+
+.bd-cv-promo-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bd-cv-promo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-chip);
+  color: var(--cv-ink);
+  cursor: pointer;
+}
+
+.bd-cv-promo-btn:active {
+  border-color: #d4b47c;
+}
+
+.bd-cv-promo-glyph {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.bd-cv-promo-label {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bd-draw-offer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid #c8a45e;
+  background: rgba(200, 164, 94, 0.16);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.bd-draw-offer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

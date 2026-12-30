@@ -179,7 +179,7 @@ describe('Bau Cua Tom Ca 3D Mobile Hub, 7-Game Catalog, Lobby, Leaderboard & Gua
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
     fireEvent.tap(getByText('Bầu Cua 3D'));
 
     await waitFor(() => {

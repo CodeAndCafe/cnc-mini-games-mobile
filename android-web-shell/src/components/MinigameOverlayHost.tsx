@@ -4,6 +4,10 @@ import type {
   BauCuaOverlayScoreReport,
 } from './baucua/baucuaTypes';
 import type {
+  BoardOverlayConfig,
+  BoardOverlayScoreReport,
+} from './board/boardTypes';
+import type {
   GunnyLaunchConfig,
   GunnyScoreReport,
 } from './gunny/gunnyTypes';
@@ -50,6 +54,9 @@ const BauCuaGameOverlay = lazy(
 const SkygardenGameOverlay = lazy(
   () => import(/* webpackChunkName: "skygarden-game" */ './skygarden/SkygardenGameOverlay'),
 );
+const BoardGameOverlay = lazy(
+  () => import(/* webpackChunkName: "board-game" */ './board/BoardGameOverlay'),
+);
 
 export interface MinigameOverlayHostProps {
   containerMode: 'viewport' | 'contained';
@@ -87,6 +94,10 @@ export interface MinigameOverlayHostProps {
   skygardenBackHandlerRef?: MutableRefObject<(() => boolean) | null>;
   onSkygardenScoreUpdated?: (report: SkygardenOverlayScoreReport) => void;
   onCloseSkygarden?: () => void;
+  boardConfig?: BoardOverlayConfig | null;
+  boardBackHandlerRef?: MutableRefObject<(() => boolean) | null>;
+  onBoardScoreUpdated?: (report: BoardOverlayScoreReport) => void;
+  onCloseBoard?: () => void;
 }
 
 /**
@@ -129,6 +140,10 @@ export function MinigameOverlayHost({
   skygardenBackHandlerRef,
   onSkygardenScoreUpdated,
   onCloseSkygarden,
+  boardConfig,
+  boardBackHandlerRef,
+  onBoardScoreUpdated,
+  onCloseBoard,
 }: MinigameOverlayHostProps) {
   return (
     <>
@@ -240,6 +255,20 @@ export function MinigameOverlayHost({
             backHandlerRef={skygardenBackHandlerRef}
             onScoreUpdated={onSkygardenScoreUpdated}
             onClose={onCloseSkygarden}
+          />
+        </Suspense>
+      )}
+
+      {boardConfig && onCloseBoard && (
+        <Suspense fallback={null}>
+          <BoardGameOverlay
+            config={boardConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={boardBackHandlerRef}
+            onScoreUpdated={onBoardScoreUpdated}
+            onClose={onCloseBoard}
           />
         </Suspense>
       )}

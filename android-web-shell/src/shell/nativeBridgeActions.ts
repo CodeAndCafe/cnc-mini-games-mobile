@@ -5,6 +5,10 @@ import {
   type BauCuaOverlayConfig,
 } from '../components/baucua/baucuaTypes';
 import {
+  parseBoardOverlayConfig,
+  type BoardOverlayConfig,
+} from '../components/board/boardTypes';
+import {
   parseGunnyLaunchConfig,
   type GunnyLaunchConfig,
 } from '../components/gunny/gunnyTypes';
@@ -447,7 +451,9 @@ export function applyOverlayBridgeAction(params: {
     | 'minigame.openBauCua'
     | 'minigame.closeBauCua'
     | 'minigame.openSkygarden'
-    | 'minigame.closeSkygarden';
+    | 'minigame.closeSkygarden'
+    | 'minigame.openBoard'
+    | 'minigame.closeBoard';
   data: Record<string, unknown> | undefined;
   activeLocaleRef: MutableRefObject<LocaleCode>;
   activeThemeRef: MutableRefObject<ThemeMode>;
@@ -471,6 +477,8 @@ export function applyOverlayBridgeAction(params: {
     setBaucuaConfig: (cfg: BauCuaOverlayConfig | null) => void;
     skygardenConfigRef: MutableRefObject<SkygardenOverlayConfig | null>;
     setSkygardenConfig: (cfg: SkygardenOverlayConfig | null) => void;
+    boardConfigRef: MutableRefObject<BoardOverlayConfig | null>;
+    setBoardConfig: (cfg: BoardOverlayConfig | null) => void;
   };
   syncCanGoBack: () => void;
 }) {
@@ -585,10 +593,25 @@ export function applyOverlayBridgeAction(params: {
     params.syncCanGoBack();
     return { ok: true };
   }
-  params.minigame.skygardenConfigRef.current = null;
-  params.minigame.setSkygardenConfig(null);
+  if (params.name === 'minigame.closeSkygarden') {
+    params.minigame.skygardenConfigRef.current = null;
+    params.minigame.setSkygardenConfig(null);
+    params.syncCanGoBack();
+    params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'skygarden' }]);
+    return { ok: true };
+  }
+  if (params.name === 'minigame.openBoard') {
+    const parsed = parseBoardOverlayConfig(params.data, defaults);
+    params.minigame.boardConfigRef.current = parsed;
+    params.minigame.setBoardConfig(parsed);
+    params.syncCanGoBack();
+    return { ok: true };
+  }
+  const closingBoard = params.minigame.boardConfigRef.current?.game ?? 'chess';
+  params.minigame.boardConfigRef.current = null;
+  params.minigame.setBoardConfig(null);
   params.syncCanGoBack();
-  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'skygarden' }]);
+  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: closingBoard }]);
   return { ok: true };
 }
 

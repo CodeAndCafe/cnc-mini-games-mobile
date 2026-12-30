@@ -17,6 +17,10 @@ export const ARCADE_GAME_KEYS: readonly MinigameKind[] = [
   'ludo',
   'baucua',
   'skygarden',
+  'chess',
+  'xiangqi',
+  'domino',
+  'go',
 ];
 
 export type ArcadeLeaderboardFilter = 'all' | 'member' | 'guest';
@@ -155,7 +159,11 @@ function parseGameKey(raw: unknown): MinigameKind | null {
     s === 'bomber' ||
     s === 'ludo' ||
     s === 'baucua' ||
-    s === 'skygarden'
+    s === 'skygarden' ||
+    s === 'chess' ||
+    s === 'xiangqi' ||
+    s === 'domino' ||
+    s === 'go'
   ) {
     return s;
   }

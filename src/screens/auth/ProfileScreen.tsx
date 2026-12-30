@@ -12,6 +12,7 @@ import {
   hydrateStoredGuestSession,
   logoutAuth,
   readLocalBauCuaStats,
+  readLocalBoardStats,
   readLocalBomberStats,
   readLocalGunnyStats,
   readLocalKittensStats,
@@ -270,6 +271,10 @@ export function ProfileScreen() {
   const ludoLocal = readLocalLudoStats();
   const baucuaLocal = readLocalBauCuaStats();
   const skygardenLocal = readLocalSkygardenStats();
+  const chessLocal = readLocalBoardStats('chess');
+  const xiangqiLocal = readLocalBoardStats('xiangqi');
+  const dominoLocal = readLocalBoardStats('domino');
+  const goLocal = readLocalBoardStats('go');
   const totalLocalMatches =
     monopolyLocal.gamesPlayed +
     gunnyLocal.gamesPlayed +
@@ -278,7 +283,11 @@ export function ProfileScreen() {
     bomberLocal.matchesPlayed +
     ludoLocal.matchesPlayed +
     baucuaLocal.matchesPlayed +
-    skygardenLocal.matchesPlayed;
+    skygardenLocal.matchesPlayed +
+    chessLocal.matchesPlayed +
+    xiangqiLocal.matchesPlayed +
+    dominoLocal.matchesPlayed +
+    goLocal.matchesPlayed;
   const totalLocalWins =
     monopolyLocal.wins +
     gunnyLocal.wins +
@@ -287,7 +296,11 @@ export function ProfileScreen() {
     bomberLocal.wins +
     ludoLocal.wins +
     baucuaLocal.wins +
-    skygardenLocal.wins;
+    skygardenLocal.wins +
+    chessLocal.wins +
+    xiangqiLocal.wins +
+    dominoLocal.wins +
+    goLocal.wins;
 
   const localGameSummary: Record<MinigameKind, { elo: number; matches: number; wins: number }> = {
     monopoly: { elo: monopolyLocal.elo, matches: monopolyLocal.gamesPlayed, wins: monopolyLocal.wins },
@@ -302,6 +315,10 @@ export function ProfileScreen() {
       matches: skygardenLocal.matchesPlayed,
       wins: skygardenLocal.wins,
     },
+    chess: { elo: chessLocal.eloRating, matches: chessLocal.matchesPlayed, wins: chessLocal.wins },
+    xiangqi: { elo: xiangqiLocal.eloRating, matches: xiangqiLocal.matchesPlayed, wins: xiangqiLocal.wins },
+    domino: { elo: dominoLocal.eloRating, matches: dominoLocal.matchesPlayed, wins: dominoLocal.wins },
+    go: { elo: goLocal.eloRating, matches: goLocal.matchesPlayed, wins: goLocal.wins },
   };
   const localPlayedElos = ARCADE_GAME_KEYS.filter((k) => localGameSummary[k].matches > 0).map(
     (k) => localGameSummary[k].elo,
@@ -325,6 +342,10 @@ export function ProfileScreen() {
     ludo: 'minigame.switchLudo',
     baucua: 'minigame.switchBaucua',
     skygarden: 'minigame.switchSkygarden',
+    chess: 'minigame.switchChess',
+    xiangqi: 'minigame.switchXiangqi',
+    domino: 'minigame.switchDomino',
+    go: 'minigame.switchGo',
   };
 
   const renderArcadeRankCard = () => (

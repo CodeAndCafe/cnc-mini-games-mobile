@@ -4,6 +4,7 @@ import type { MonopolyGameState } from '../components/monopoly/monopolyTypes';
 import type { UnoCard, UnoMatchState } from '../components/uno/unoTypes';
 import type { LocaleCode } from '../shell/shellTypes';
 import { verifyBauCuaResult } from './baucuaResultVerifier';
+import { verifyBoardMatchResult } from './boardResultVerifier';
 import { verifySkygardenResult } from './skygardenResultVerifier';
 import {
   verifyBomberResult,
@@ -40,6 +41,7 @@ export {
   normalizeServerVerifiedResult,
   sha256Hex,
   verifyBauCuaResult,
+  verifyBoardMatchResult,
   verifyBomberResult,
   verifyLudoResult,
   verifySkygardenResult,

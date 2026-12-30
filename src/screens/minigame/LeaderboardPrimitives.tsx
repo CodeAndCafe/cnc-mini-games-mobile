@@ -14,7 +14,11 @@ export type LeaderboardAccentKey =
   | 'bomber'
   | 'ludo'
   | 'baucua'
-  | 'skygarden';
+  | 'skygarden'
+  | 'chess'
+  | 'xiangqi'
+  | 'domino'
+  | 'go';
 
 export interface LeaderboardOptionItem<T extends string> {
   id: T;

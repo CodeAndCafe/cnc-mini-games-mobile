@@ -175,7 +175,7 @@ describe('Unified Mobile Lobby API Layer (minigameLobbyShared)', () => {
     const empty = await fetchArcadeLobbySummary('jwt-test', null);
     expect(empty.totalOpenRooms).toBe(0);
     expect(empty.myRooms).toEqual([]);
-    expect(Object.keys(empty.games)).toHaveLength(8);
+    expect(Object.keys(empty.games)).toHaveLength(12);
   });
 
   it('quickJoinGameRoom calls /quick-join and gracefully falls back on 404 to public non-password room', async () => {
@@ -306,6 +306,10 @@ describe('Unified Mobile Hub Catalog, Quick-Rejoin & Lobby Sheets', () => {
         ludo: { openRooms: 1, activeRooms: 0, playersOnline: 3 },
         baucua: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
         skygarden: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
+        chess: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
+        xiangqi: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
+        domino: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
+        go: { openRooms: 0, activeRooms: 0, playersOnline: 0 },
       },
       myRooms: [
         {

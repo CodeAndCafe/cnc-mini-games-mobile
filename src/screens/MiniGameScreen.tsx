@@ -26,6 +26,7 @@ import {
   useQuickRejoinRoom,
 } from './minigame/useArcadeLobbySummary';
 import { useBaucuaHubState } from './minigame/useBaucuaHubState';
+import { useBoardHubState } from './minigame/useBoardHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
@@ -41,6 +42,7 @@ import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
 import './minigame/BaucuaHub.scss';
 import './minigame/SkygardenHub.scss';
+import './minigame/BoardHub.scss';
 import './minigame/ArcadeCatalog.scss';
 import './minigame/ArcadeLeaderboard.scss';
 
@@ -136,6 +138,10 @@ export function MiniGameScreen() {
   const ludo = useLudoHubState({ ...sharedHubArgs, active: selectedGame === 'ludo' });
   const baucua = useBaucuaHubState({ ...sharedHubArgs, active: selectedGame === 'baucua' });
   const skygarden = useSkygardenHubState({ ...sharedHubArgs, active: selectedGame === 'skygarden' });
+  const chess = useBoardHubState({ ...sharedHubArgs, game: 'chess', active: selectedGame === 'chess' });
+  const xiangqi = useBoardHubState({ ...sharedHubArgs, game: 'xiangqi', active: selectedGame === 'xiangqi' });
+  const domino = useBoardHubState({ ...sharedHubArgs, game: 'domino', active: selectedGame === 'domino' });
+  const go = useBoardHubState({ ...sharedHubArgs, game: 'go', active: selectedGame === 'go' });
 
   const anyLobbyOpen =
     monopoly.lobbyOpen ||
@@ -145,7 +151,11 @@ export function MiniGameScreen() {
     bomber.lobbyOpen ||
     ludo.lobbyOpen ||
     baucua.lobbyOpen ||
-    skygarden.lobbyOpen;
+    skygarden.lobbyOpen ||
+    chess.lobbyOpen ||
+    xiangqi.lobbyOpen ||
+    domino.lobbyOpen ||
+    go.lobbyOpen;
   const { summary: lobbySummary, refresh: refreshLobbySummary } = useArcadeLobbySummary({
     active: !anyLobbyOpen,
     authToken: auth.token,
@@ -160,7 +170,7 @@ export function MiniGameScreen() {
       onSelectGame: setSelectedGame,
       onStatusError: (text) => setStatusNote({ text, isError: true }),
       onRefreshSummary: refreshLobbySummary,
-      hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua, skygarden },
+      hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua, skygarden, chess, xiangqi, domino, go },
     });
 
   useEffect(() => {
@@ -175,6 +185,10 @@ export function MiniGameScreen() {
         if (payload?.game === 'ludo') return ludo.handleClosedEvent();
         if (payload?.game === 'baucua') return baucua.handleClosedEvent();
         if (payload?.game === 'skygarden') return skygarden.handleClosedEvent();
+        if (payload?.game === 'chess') return chess.handleClosedEvent();
+        if (payload?.game === 'xiangqi') return xiangqi.handleClosedEvent();
+        if (payload?.game === 'domino') return domino.handleClosedEvent();
+        if (payload?.game === 'go') return go.handleClosedEvent();
         monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
@@ -185,6 +199,10 @@ export function MiniGameScreen() {
         if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
         if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
         if (evt.game === 'skygarden') return skygarden.handleScoreEvent(evt);
+        if (evt.game === 'chess') return chess.handleScoreEvent(evt);
+        if (evt.game === 'xiangqi') return xiangqi.handleScoreEvent(evt);
+        if (evt.game === 'domino') return domino.handleScoreEvent(evt);
+        if (evt.game === 'go') return go.handleScoreEvent(evt);
         monopoly.handleScoreEvent(evt);
       },
     });
@@ -206,6 +224,14 @@ export function MiniGameScreen() {
     baucua.handleScoreEvent,
     skygarden.handleClosedEvent,
     skygarden.handleScoreEvent,
+    chess.handleClosedEvent,
+    chess.handleScoreEvent,
+    xiangqi.handleClosedEvent,
+    xiangqi.handleScoreEvent,
+    domino.handleClosedEvent,
+    domino.handleScoreEvent,
+    go.handleClosedEvent,
+    go.handleScoreEvent,
   ]);
 
   useEffect(() => {
@@ -219,6 +245,10 @@ export function MiniGameScreen() {
       ludo.setLobbyOpen(false);
       baucua.setLobbyOpen(false);
       skygarden.setLobbyOpen(false);
+      chess.setLobbyOpen(false);
+      xiangqi.setLobbyOpen(false);
+      domino.setLobbyOpen(false);
+      go.setLobbyOpen(false);
       return true;
     });
   }, [
@@ -231,6 +261,10 @@ export function MiniGameScreen() {
     ludo.setLobbyOpen,
     baucua.setLobbyOpen,
     skygarden.setLobbyOpen,
+    chess.setLobbyOpen,
+    xiangqi.setLobbyOpen,
+    domino.setLobbyOpen,
+    go.setLobbyOpen,
     registerBackHandler,
   ]);
 
@@ -304,6 +338,14 @@ export function MiniGameScreen() {
           void baucua.fetchLeaderboardAndHistory();
         } else if (selectedGame === 'skygarden') {
           void skygarden.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'chess') {
+          void chess.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'xiangqi') {
+          void xiangqi.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'domino') {
+          void domino.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'go') {
+          void go.fetchLeaderboardAndHistory();
         }
       }
     } catch {
@@ -326,6 +368,10 @@ export function MiniGameScreen() {
     ludo.fetchLeaderboardAndHistory,
     baucua.fetchLeaderboardAndHistory,
     skygarden.fetchLeaderboardAndHistory,
+    chess.fetchLeaderboardAndHistory,
+    xiangqi.fetchLeaderboardAndHistory,
+    domino.fetchLeaderboardAndHistory,
+    go.fetchLeaderboardAndHistory,
   ]);
 
   return (
@@ -414,6 +460,10 @@ export function MiniGameScreen() {
                 ludo={ludo}
                 baucua={baucua}
                 skygarden={skygarden}
+                chess={chess}
+                xiangqi={xiangqi}
+                domino={domino}
+                go={go}
               />
             </>
           )}
@@ -437,6 +487,10 @@ export function MiniGameScreen() {
         ludo={ludo}
         baucua={baucua}
         skygarden={skygarden}
+        chess={chess}
+        xiangqi={xiangqi}
+        domino={domino}
+        go={go}
       />
     </>
   );

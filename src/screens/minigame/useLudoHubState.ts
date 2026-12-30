@@ -183,10 +183,17 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     (evt: MinigameScoreUpdatedEvent) => {
       const ludoMode: LudoGameMode =
         evt.mode === 'turbo_arcade' ? 'turbo_arcade' : 'classic_vn';
+      const ludoTheme =
+        evt.boardTheme === 'jade_cafe' ||
+        evt.boardTheme === 'sakura_festival' ||
+        evt.boardTheme === 'neon_arcade' ||
+        evt.boardTheme === 'royal_wood'
+          ? evt.boardTheme
+          : undefined;
       const updated = recordLocalLudoResult({
         game: 'ludo',
         mode: ludoMode,
-        boardTheme: evt.boardTheme,
+        boardTheme: ludoTheme,
         won: evt.won,
         isDraw: evt.isDraw,
         myRank: evt.myRank,
