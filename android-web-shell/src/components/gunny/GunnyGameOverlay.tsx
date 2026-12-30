@@ -25,8 +25,10 @@ import {
 import { GUNNY_WEAPONS, getGunnyStrings } from './gunnyCatalog';
 import { GunnyCanvas } from './GunnyCanvas';
 import {
+  advanceTurnQueue,
   applyGunnyAction,
   buildGunnyScoreReport,
+  cloneGunnyState,
   createLocalGunnyGame,
   executeBossTurn,
 } from './gunnyEngine';
@@ -147,6 +149,9 @@ export function GunnyGameOverlay({
   const [isCharging, setIsCharging] = useState<boolean>(false);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(GUNNY_WORLD.TURN_DURATION_SEC);
   const [isReplaying, setIsReplaying] = useState<boolean>(false);
+
+  // Bumped when a machine turn got no answer, so the turn is requested again
+  const [aiRetry, setAiRetry] = useState<number>(0);
 
   const chargePowerRef = useRef<number>(0);
   const chargeDirRef = useRef<1 | -1>(1);
@@ -359,8 +364,13 @@ export function GunnyGameOverlay({
     if (gameState.phase !== 'playing' || effectiveReplaying) return;
     const active = gameState.actors.find((a) => a.id === gameState.activeActorId && a.alive);
     if (!active) return;
-    if (active.kind !== 'bot' && active.kind !== 'boss') return;
+    // The server also gives minions their own turns; skipping them here freezes the match
+    if (active.kind === 'player') return;
 
+    let cancelled = false;
+    const retryIfStillWaiting = () => {
+      if (!cancelled) setAiRetry((n) => n + 1);
+    };
     const timer = window.setTimeout(() => {
       if (isOnline && activeConfig.roomId) {
         void postGunnyStepAiSnapshot(activeConfig)
@@ -369,6 +379,7 @@ export function GunnyGameOverlay({
               setServerVerifiedResult(snap.verifiedResult);
             }
             if (snap?.gameState) setGameState(snap.gameState);
+            retryIfStillWaiting();
           })
           .catch((err) => {
             if (err instanceof OnlineHttpError && err.status >= 400 && err.status < 500) {
@@ -379,7 +390,8 @@ export function GunnyGameOverlay({
                   }
                   if (fresh?.gameState) setGameState(fresh.gameState);
                 })
-                .catch(() => {});
+                .catch(() => {})
+                .finally(retryIfStillWaiting);
               return;
             }
             setIsOnline(false);
@@ -402,12 +414,30 @@ export function GunnyGameOverlay({
           }
           return st;
         }
+        if (cur.kind === 'minion') {
+          // Lost the server mid minion turn: the local engine moves minions with their boss
+          const next = cloneGunnyState(prev);
+          advanceTurnQueue(next);
+          next.version += 1;
+          return next;
+        }
         return prev;
       });
-    }, 780);
+    }, aiRetry > 0 ? 1500 : 780);
 
-    return () => window.clearTimeout(timer);
-  }, [gameState.phase, gameState.activeActorId, gameState.turnNumber, effectiveReplaying, isOnline, activeConfig]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    gameState.phase,
+    gameState.activeActorId,
+    gameState.turnNumber,
+    effectiveReplaying,
+    isOnline,
+    activeConfig,
+    aiRetry,
+  ]);
 
   // Match finish deterministic verification & score emission (gated on !effectiveReplaying!)
   const verifiedResult = useMemo<GameResultEnvelope | null>(() => {
