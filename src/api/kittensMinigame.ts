@@ -132,6 +132,7 @@ export interface KittensMatchHistoryItem {
 
 export interface KittensRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   seatIndex: number;
   playerType: 'user' | 'guest' | 'ai';
   playerId?: string | null;
@@ -147,6 +148,9 @@ export interface KittensRoomPlayerSummary {
 export interface KittensRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: KittensGameMode;
   status: 'waiting' | 'playing' | 'finished';
   maxPlayers: KittensPlayerCount;
@@ -163,6 +167,9 @@ export interface KittensRoomSummary {
 }
 
 export interface CreateKittensRoomPayload {
+  name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode: KittensGameMode;
   maxPlayers: KittensPlayerCount;
   tableTheme: KittensTableThemeId;
@@ -441,7 +448,7 @@ function normalizeKittensHistoryItem(raw: unknown): KittensMatchHistoryItem | nu
   };
 }
 
-function normalizeKittensRoom(raw: unknown): KittensRoomSummary | null {
+export function normalizeKittensRoom(raw: unknown): KittensRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -476,6 +483,7 @@ function normalizeKittensRoom(raw: unknown): KittensRoomSummary | null {
         : 'user';
     players.push({
       id: asString(p.id, `seat-${i}`),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       seatIndex: Math.max(0, asNumber(p.seatIndex, i)),
       playerType,
       playerId: asString(p.playerId) || null,
@@ -493,6 +501,9 @@ function normalizeKittensRoom(raw: unknown): KittensRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     status,
     maxPlayers,
@@ -732,7 +743,7 @@ export async function getKittensRoom(
 
 export async function joinKittensRoom(
   roomIdOrCode: string,
-  payload: { avatarId?: KittensAvatarId } = {},
+  payload: { avatarId?: KittensAvatarId; password?: string } = {},
   authToken?: string | null,
   guestToken?: string | null,
 ): Promise<KittensRoomSummary> {
@@ -742,6 +753,11 @@ export async function joinKittensRoom(
 export async function updateKittensRoomConfig(
   roomId: string,
   payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
+    maxPlayers?: KittensPlayerCount;
     mode?: KittensGameMode;
     tableTheme?: KittensTableThemeId;
     avatarId?: KittensAvatarId;

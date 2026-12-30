@@ -1,3 +1,7 @@
+import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
 import { GUNNY_WEAPONS } from './gunnyCatalog';
 import { getLaunchSpeed, getWorldLaunchAngleDeg, simulateProjectile } from './gunnyPhysics';
 import { rebuildTerrainFromState } from './gunnyTerrain';
@@ -466,6 +470,7 @@ export interface GunnyRoomSnapshot {
   roomId?: string;
   roomCode?: string;
   status?: string;
+  myActorId?: string;
   gameState: GunnyGameState | null;
   verifiedResult?: unknown;
   rematchRoomId?: string;
@@ -484,6 +489,7 @@ export function extractGunnyRoomSnapshot(raw: unknown): GunnyRoomSnapshot | null
   const roomId = asStr(room.id || root.roomId) || undefined;
   const roomCode = asStr(room.roomCode || root.roomCode) || undefined;
   const status = asStr(room.status || root.status) || undefined;
+  const myActorId = asStr(room.myActorId || root.myActorId) || undefined;
   const verifiedResult = room.verifiedResult ?? root.verifiedResult ?? undefined;
   const rematchRoomId = asStr(room.rematchRoomId || root.rematchRoomId) || undefined;
   if (!gameState && !roomId && !status && !rematchRoomId) return null;
@@ -491,6 +497,7 @@ export function extractGunnyRoomSnapshot(raw: unknown): GunnyRoomSnapshot | null
     ...(roomId ? { roomId } : {}),
     ...(roomCode ? { roomCode } : {}),
     ...(status ? { status } : {}),
+    ...(myActorId ? { myActorId } : {}),
     gameState,
     ...(verifiedResult !== undefined ? { verifiedResult } : {}),
     ...(rematchRoomId ? { rematchRoomId } : {}),
@@ -620,6 +627,7 @@ export async function postGunnyLeaveRoom(config: GunnyLaunchConfig): Promise<voi
         method: 'POST',
         headers: buildAuthHeaders(config),
         body: '{}',
+        keepalive: true,
       },
     );
   } catch {
@@ -657,8 +665,17 @@ export function subscribeGunnyRoomStream(
 
   let closed = false;
   let es: EventSource | null = null;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${config.apiBaseUrl}/api/minigames/gunny/rooms/${encodeURIComponent(config.roomId)}/leave`,
+    headers: buildAuthHeaders(config),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
   const dispatchSnapshot = (snap: GunnyRoomSnapshot | null): boolean => {
     if (closed || !snap) return false;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
     if (snap.gameState) {
       callbacks.onState(snap.gameState, {
         verifiedResult: snap.verifiedResult,
@@ -720,6 +737,7 @@ export function subscribeGunnyRoomStream(
   const handleRoomClosed = (evt: MessageEvent) => {
     if (closed) return;
     closed = true;
+    detachPagehide();
     let reason: string | undefined;
     try {
       const parsed = asRecord(JSON.parse(String(evt.data ?? '{}')) as unknown);
@@ -744,12 +762,28 @@ export function subscribeGunnyRoomStream(
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
     es.addEventListener('room_closed', handleRoomClosed);
+    attachRoomKickedSseListener(
+      es,
+      () => [latestMyActorId, config.myPlayerId],
+      (reason) => {
+        if (closed) return;
+        closed = true;
+        detachPagehide();
+        try {
+          es?.close();
+        } catch {
+          // Ignore teardown errors
+        }
+        callbacks.onRoomClosed?.(reason);
+      },
+    );
   } catch {
     es = null;
   }
 
   return () => {
     closed = true;
+    detachPagehide();
     try {
       es?.close();
     } catch {

@@ -1,4 +1,8 @@
 import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
+import {
   getCategoryForCode,
   getDefaultThemeForKittensMode,
   KITTENS_DEFAULT_NOPE_WINDOW_MS,
@@ -465,7 +469,7 @@ export async function postKittensLeaveRoom(config: KittensOverlayConfig): Promis
   try {
     await fetch(
       `${config.apiBaseUrl}/api/minigames/kittens/rooms/${encodeURIComponent(config.roomId)}/leave`,
-      { method: 'POST', headers: buildAuthHeaders(config), body: '{}' },
+      { method: 'POST', headers: buildAuthHeaders(config), body: '{}', keepalive: true },
     );
   } catch {
     // Non-fatal leave request
@@ -495,10 +499,23 @@ export function subscribeKittensRoomStream(
 
   let closed = false;
   let es: EventSource | null = null;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${config.apiBaseUrl}/api/minigames/kittens/rooms/${encodeURIComponent(config.roomId)}/leave`,
+    headers: buildAuthHeaders(config),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
+  const trackSnap = (snap: KittensRoomSnapshot | null) => {
+    if (!snap) return;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
+  };
   const handlePacket = (evt: MessageEvent) => {
     if (closed) return;
     try {
       const snap = normalizeServerKittensSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap?.gameState) onSnapshot(snap);
     } catch {
       // Ignore malformed SSE packet
@@ -508,6 +525,7 @@ export function subscribeKittensRoomStream(
     if (closed) return;
     try {
       const snap = normalizeServerKittensSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap?.gameState) {
         onSnapshot(snap);
         return;
@@ -517,6 +535,7 @@ export function subscribeKittensRoomStream(
     }
     void fetchKittensRoomSnapshot(config)
       .then((snap) => {
+        trackSnap(snap);
         if (!closed && snap?.gameState) onSnapshot(snap);
       })
       .catch(() => {});
@@ -543,6 +562,7 @@ export function subscribeKittensRoomStream(
   const handleRoomClosed = (evt: MessageEvent) => {
     if (closed) return;
     closed = true;
+    detachPagehide();
     let reason: string | undefined;
     try {
       const parsed = asRec(JSON.parse(String(evt.data ?? '{}')) as unknown);
@@ -567,12 +587,27 @@ export function subscribeKittensRoomStream(
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
     es.addEventListener('room_closed', handleRoomClosed);
+    attachRoomKickedSseListener(
+      es,
+      () => [latestMyActorId, config.myPlayerId, config.playerId],
+      (reason) => {
+      if (closed) return;
+      closed = true;
+      detachPagehide();
+      try {
+        es?.close();
+      } catch {
+        // Ignore close error
+      }
+      onRoomClosed?.(reason);
+    });
   } catch {
     es = null;
   }
 
   return () => {
     closed = true;
+    detachPagehide();
     try {
       es?.close();
     } catch {

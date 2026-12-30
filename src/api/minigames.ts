@@ -148,6 +148,7 @@ export interface MiniGameLeaderboardResponse {
 
 export interface MonopolyRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   playerType: 'user' | 'guest' | 'bot';
   playerId?: string | null;
   displayName: string;
@@ -165,6 +166,8 @@ export interface MonopolyRoomSummary {
   id: string;
   code: string;
   name: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   hostPlayerId: string;
   status: 'waiting' | 'playing' | 'finished';
   mode: MonopolyGameMode;
@@ -181,6 +184,8 @@ export interface MonopolyRoomSummary {
 
 export interface CreateMonopolyRoomPayload {
   name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode: MonopolyGameMode;
   maxPlayers: number;
   botCount?: number;
@@ -518,7 +523,7 @@ function normalizeLeaderboardEntry(raw: unknown, fallbackRank: number): MiniGame
   };
 }
 
-function normalizeRoomSummary(raw: unknown): MonopolyRoomSummary | null {
+export function normalizeRoomSummary(raw: unknown): MonopolyRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -536,6 +541,7 @@ function normalizeRoomSummary(raw: unknown): MonopolyRoomSummary | null {
       p.botDifficulty === 'easy' || p.botDifficulty === 'hard' ? p.botDifficulty : 'medium';
     players.push({
       id: asString(p.id),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       playerType: pType,
       playerId: asString(p.playerId) || null,
       displayName: asString(p.displayName, 'Player'),
@@ -570,7 +576,9 @@ function normalizeRoomSummary(raw: unknown): MonopolyRoomSummary | null {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
     name: asString(rec.name, `Phòng ${code || ''}`.trim()),
-    hostPlayerId: asString(rec.hostPlayerId),
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
+    hostPlayerId: asString(rec.hostActorId || rec.hostPlayerId),
     status,
     mode,
     ruleMode,
@@ -836,15 +844,17 @@ export async function joinMonopolyRoom(
   tokenId: MonopolyTokenId,
   authToken?: string | null,
   guestToken?: string | null,
+  password?: string,
 ): Promise<MonopolyRoomSummary> {
   'background only';
+  const trimmedPass = password?.trim();
   const raw = await apiRequest<unknown>(
     `${API_ENDPOINTS.MINIGAMES}/monopoly/rooms/${encodeURIComponent(roomIdOrCode.trim())}/join`,
     {
       method: 'POST',
       token: authToken,
       headers: buildIdentityHeaders(guestToken),
-      body: { tokenId },
+      body: trimmedPass ? { tokenId, password: trimmedPass } : { tokenId },
       timeoutMs: 10_000,
     },
   );

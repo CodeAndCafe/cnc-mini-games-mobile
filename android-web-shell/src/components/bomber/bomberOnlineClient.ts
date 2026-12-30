@@ -1,3 +1,7 @@
+import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
 import { getBomberMapSpec, parseBomberLayout } from './bomberStages';
 import {
   BOMBER_COLS,
@@ -429,7 +433,7 @@ export async function postBomberLeaveRoom(config: BomberOverlayConfig): Promise<
   try {
     await fetch(
       `${config.apiBaseUrl}/api/minigames/bomber/rooms/${encodeURIComponent(config.roomId)}/leave`,
-      { method: 'POST', headers: buildAuthHeaders(config), body: '{}' },
+      { method: 'POST', headers: buildAuthHeaders(config), body: '{}', keepalive: true },
     );
   } catch {
     // Non-fatal leave error
@@ -525,11 +529,24 @@ export function subscribeBomberRoomStream(
 
   let closed = false;
   let es: EventSource | null = null;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${config.apiBaseUrl}/api/minigames/bomber/rooms/${encodeURIComponent(config.roomId)}/leave`,
+    headers: buildAuthHeaders(config),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
+  const trackSnap = (snap: BomberRoomSnapshot | null) => {
+    if (!snap) return;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
+  };
 
   const handlePacket = (evt: MessageEvent) => {
     if (closed) return;
     try {
       const snap = normalizeServerBomberSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap?.gameState) onSnapshot(snap);
     } catch {
       // Ignore malformed SSE packet
@@ -540,6 +557,7 @@ export function subscribeBomberRoomStream(
     if (closed) return;
     try {
       const snap = normalizeServerBomberSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap?.gameState) {
         onSnapshot(snap);
         return;
@@ -549,6 +567,7 @@ export function subscribeBomberRoomStream(
     }
     void fetchBomberRoomSnapshot(config)
       .then((snap) => {
+        trackSnap(snap);
         if (!closed && snap?.gameState) onSnapshot(snap);
       })
       .catch(() => {});
@@ -575,6 +594,7 @@ export function subscribeBomberRoomStream(
   const handleRoomClosed = (evt: MessageEvent) => {
     if (closed) return;
     closed = true;
+    detachPagehide();
     let reason: string | undefined;
     try {
       const parsed = asRec(JSON.parse(String(evt.data ?? '{}')) as unknown);
@@ -606,6 +626,7 @@ export function subscribeBomberRoomStream(
         if (closed) return;
         if (err instanceof BomberOnlineHttpError && (err.status === 404 || err.status === 410)) {
           closed = true;
+          detachPagehide();
           try {
             es?.close();
           } catch {
@@ -626,6 +647,20 @@ export function subscribeBomberRoomStream(
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
     es.addEventListener('room_closed', handleRoomClosed);
+    attachRoomKickedSseListener(
+      es,
+      () => [latestMyActorId, config.myPlayerId, config.playerId],
+      (reason) => {
+      if (closed) return;
+      closed = true;
+      detachPagehide();
+      try {
+        es?.close();
+      } catch {
+        // Ignore close error
+      }
+      onRoomClosed?.(reason);
+    });
     es.addEventListener('error', handleStreamError);
   } catch {
     es = null;
@@ -633,6 +668,7 @@ export function subscribeBomberRoomStream(
 
   return () => {
     closed = true;
+    detachPagehide();
     try {
       es?.close();
     } catch {

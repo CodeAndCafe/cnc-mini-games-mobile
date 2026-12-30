@@ -1,3 +1,7 @@
+import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
 import { isDocumentHidden, subscribeDocumentVisibility } from '../../lib/arcadeAudio';
 import {
   BAUCUA_FACES,
@@ -400,7 +404,7 @@ export async function postBauCuaLeaveRoom(config: BauCuaOverlayConfig): Promise<
   try {
     await fetch(
       `${config.apiBaseUrl}/api/minigames/baucua/rooms/${encodeURIComponent(code)}/leave`,
-      { method: 'POST', headers: buildAuthHeaders(config), body: '{}' },
+      { method: 'POST', headers: buildAuthHeaders(config), body: '{}', keepalive: true },
     );
   } catch {
     // Best-effort leave cleanup
@@ -441,6 +445,18 @@ export function subscribeBauCuaRoomStream(
   let disposed = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   let es: EventSource | null = null;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${config.apiBaseUrl}/api/minigames/baucua/rooms/${encodeURIComponent(code)}/leave`,
+    headers: buildAuthHeaders(config),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
+  const trackSnap = (snap: BauCuaRoomSnapshot | null) => {
+    if (!snap) return;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
+  };
 
   const stopPolling = () => {
     if (pollTimer !== null) {
@@ -463,6 +479,7 @@ export function subscribeBauCuaRoomStream(
   const handleClosed = (reason: string) => {
     if (disposed) return;
     disposed = true;
+    detachPagehide();
     stopPolling();
     closeSource();
     handlers.onRoomClosed?.(reason);
@@ -476,6 +493,7 @@ export function subscribeBauCuaRoomStream(
       if (disposed || isDocumentHidden()) return;
       void fetchBauCuaRoomSnapshot(config)
         .then((snap) => {
+          trackSnap(snap);
           if (!disposed && snap) handlers.onSnapshot(snap);
           if (!disposed) schedulePoll(2500);
         })
@@ -505,6 +523,7 @@ export function subscribeBauCuaRoomStream(
             return;
           }
           const snap = normalizeServerBauCuaSnapshot(parsed);
+          trackSnap(snap);
           if (snap) handlers.onSnapshot(snap);
         } catch {
           // Ignore malformed SSE event
@@ -517,10 +536,18 @@ export function subscribeBauCuaRoomStream(
       es.addEventListener('room_closed', () => {
         handleClosed('room_closed');
       });
+      attachRoomKickedSseListener(
+        es,
+        () => [latestMyActorId, config.myPlayerId, config.playerId],
+        (reason) => {
+          handleClosed(reason);
+        },
+      );
       const handleError = () => {
         if (disposed) return;
         void fetchBauCuaRoomSnapshot(config)
           .then((snap) => {
+            trackSnap(snap);
             if (!disposed && snap) handlers.onSnapshot(snap);
           })
           .catch((err) => {
@@ -550,6 +577,7 @@ export function subscribeBauCuaRoomStream(
 
   return () => {
     disposed = true;
+    detachPagehide();
     stopPolling();
     unsubVis();
     closeSource();

@@ -9,6 +9,7 @@ import { KittensLobbySheet } from './KittensLobbySheet';
 import { LudoLobbySheet } from './LudoLobbySheet';
 import { RoomLobbySheet } from './RoomLobbySheet';
 import { UnoLobbySheet } from './UnoLobbySheet';
+import type { PendingRejoinRoom } from './useArcadeLobbySummary';
 import type { useBaucuaHubState } from './useBaucuaHubState';
 import type { useBomberHubState } from './useBomberHubState';
 import type { useGunnyHubState } from './useGunnyHubState';
@@ -24,6 +25,8 @@ export interface MiniGameLobbySheetsProps {
   guestToken: string | null;
   selfPlayerId: string;
   onCopyCode: (code: string) => Promise<boolean>;
+  pendingRejoin?: PendingRejoinRoom | null;
+  onClearPendingRejoin?: () => void;
   monopoly: ReturnType<typeof useMonopolyHubState>;
   gunny: ReturnType<typeof useGunnyHubState>;
   uno: ReturnType<typeof useUnoHubState>;
@@ -40,6 +43,8 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
   guestToken,
   selfPlayerId,
   onCopyCode,
+  pendingRejoin = null,
+  onClearPendingRejoin,
   monopoly,
   gunny,
   uno,
@@ -57,6 +62,7 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
       <RoomLobbySheet
         open={monopoly.lobbyOpen}
         initialMode={monopoly.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'monopoly' ? pendingRejoin.room : null}
         t={t}
         authToken={authToken}
         guestToken={guestToken}
@@ -68,14 +74,21 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
         rules={monopoly.activeRules}
         onApplyPreset={monopoly.handleApplyRulePreset}
         onCopyCode={onCopyCode}
-        onLaunchOnlineRoom={(room) => void monopoly.handleLaunchOnlineRoom(room)}
-        onClose={() => monopoly.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void monopoly.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          monopoly.setLobbyOpen(false);
+        }}
       />
 
       <GunnyLobbySheet
         {...common}
         open={gunny.lobbyOpen}
         initialMode={gunny.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'gunny' ? pendingRejoin.room : null}
         gameMode={gunny.mode}
         mapId={gunny.mapId}
         bossId={gunny.bossId}
@@ -88,14 +101,21 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
         pveMode={gunny.pveMode}
         bossRushCount={gunny.bossRushCount}
         botDifficulty={gunny.botDifficulty}
-        onLaunchOnlineRoom={(room) => void gunny.handleLaunchOnlineRoom(room)}
-        onClose={() => gunny.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void gunny.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          gunny.setLobbyOpen(false);
+        }}
       />
 
       <UnoLobbySheet
         {...common}
         open={uno.lobbyOpen}
         initialMode={uno.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'uno' ? pendingRejoin.room : null}
         mode={uno.mode}
         rules={uno.rules}
         maxPlayers={uno.maxPlayers}
@@ -104,57 +124,91 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
         aiDifficulty={uno.aiDifficulty}
         tableTheme={uno.tableTheme}
         avatarId={uno.avatarId}
-        onLaunchOnlineRoom={(room) => void uno.handleLaunchOnlineRoom(room)}
-        onClose={() => uno.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void uno.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          uno.setLobbyOpen(false);
+        }}
       />
 
       <KittensLobbySheet
         {...common}
         open={kittens.lobbyOpen}
         initialMode={kittens.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'kittens' ? pendingRejoin.room : null}
         mode={kittens.mode}
         maxPlayers={kittens.maxPlayers}
         turnTimeoutSec={kittens.turnTimeoutSec}
         aiDifficulty={kittens.aiDifficulty}
         tableTheme={kittens.tableTheme}
         avatarId={kittens.avatarId}
-        onLaunchOnlineRoom={(room) => void kittens.handleLaunchOnlineRoom(room)}
-        onClose={() => kittens.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void kittens.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          kittens.setLobbyOpen(false);
+        }}
       />
 
       <BomberLobbySheet
         {...common}
         open={bomber.lobbyOpen}
         initialMode={bomber.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'bomber' ? pendingRejoin.room : null}
         mapId={bomber.mapId}
         characterId={bomber.characterId}
         maxPlayers={bomber.maxPlayers}
         aiDifficulty={bomber.aiDifficulty}
-        onLaunchOnlineRoom={(room) => void bomber.handleLaunchOnlineRoom(room)}
-        onClose={() => bomber.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void bomber.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          bomber.setLobbyOpen(false);
+        }}
       />
 
       <LudoLobbySheet
         {...common}
         open={ludo.lobbyOpen}
         initialMode={ludo.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'ludo' ? pendingRejoin.room : null}
         mode={ludo.mode}
         boardTheme={ludo.boardTheme}
         maxPlayers={ludo.maxPlayers}
         aiDifficulty={ludo.aiDifficulty}
-        onLaunchOnlineRoom={(room) => void ludo.handleLaunchOnlineRoom(room)}
-        onClose={() => ludo.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void ludo.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          ludo.setLobbyOpen(false);
+        }}
       />
 
       <BaucuaLobbySheet
         {...common}
         open={baucua.lobbyOpen}
         initialMode={baucua.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'baucua' ? pendingRejoin.room : null}
         mode={baucua.mode}
         maxPlayers={baucua.maxPlayers}
         aiDifficulty={baucua.aiDifficulty}
-        onLaunchOnlineRoom={(room) => void baucua.handleLaunchOnlineRoom(room)}
-        onClose={() => baucua.setLobbyOpen(false)}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void baucua.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          baucua.setLobbyOpen(false);
+        }}
       />
     </>
   );

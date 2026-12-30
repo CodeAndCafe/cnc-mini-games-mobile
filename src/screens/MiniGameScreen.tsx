@@ -32,8 +32,13 @@ import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
 import { MiniGameHubCard } from './minigame/MiniGameHubCard';
 import { MiniGameIdentityBar } from './minigame/MiniGameIdentityBar';
 import { MiniGameLobbySheets } from './minigame/MiniGameLobbySheets';
+import { QuickRejoinStrip } from './minigame/UnifiedLobbyControls';
 import { UnoHubCard } from './minigame/UnoHubCard';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
+import {
+  useArcadeLobbySummary,
+  useQuickRejoinRoom,
+} from './minigame/useArcadeLobbySummary';
 import { useBaucuaHubState } from './minigame/useBaucuaHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
@@ -144,10 +149,30 @@ export function MiniGameScreen() {
   const ludo = useLudoHubState({ ...sharedHubArgs, active: selectedGame === 'ludo' });
   const baucua = useBaucuaHubState({ ...sharedHubArgs, active: selectedGame === 'baucua' });
 
+  const anyLobbyOpen =
+    monopoly.lobbyOpen || gunny.lobbyOpen || uno.lobbyOpen || kittens.lobbyOpen ||
+    bomber.lobbyOpen || ludo.lobbyOpen || baucua.lobbyOpen;
+  const { summary: lobbySummary, refresh: refreshLobbySummary } = useArcadeLobbySummary({
+    active: !anyLobbyOpen,
+    authToken: auth.token,
+    guestToken: effectiveGuestToken,
+  });
+  const { pendingRejoin, rejoiningRoomId, handleQuickRejoin, clearPendingRejoin } = useQuickRejoinRoom({
+    mountedRef,
+    authToken: auth.token,
+    guestToken: effectiveGuestToken,
+    notFoundText: t('minigame.lobby.roomNotFound'),
+    onSelectGame: setSelectedGame,
+    onStatusError: (text) => setStatusNote({ text, isError: true }),
+    onRefreshSummary: refreshLobbySummary,
+    hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua },
+  });
+
   useEffect(() => {
     'background only';
     return subscribeMinigameHostEvents({
       onClosed: (payload) => {
+        void refreshLobbySummary();
         if (payload?.game === 'gunny') return gunny.handleClosedEvent();
         if (payload?.game === 'uno') return uno.handleClosedEvent();
         if (payload?.game === 'kittens') return kittens.handleClosedEvent();
@@ -363,8 +388,21 @@ export function MiniGameScreen() {
             </view>
           )}
 
+          {lobbySummary.myRooms.length > 0 && (
+            <QuickRejoinStrip
+              t={t}
+              rooms={lobbySummary.myRooms}
+              rejoiningRoomId={rejoiningRoomId}
+              onRejoin={(item) => void handleQuickRejoin(item)}
+            />
+          )}
+
           {selectedGame === null ? (
-            <ArcadeGameCatalog t={t} onSelectGame={handleSelectGame} />
+            <ArcadeGameCatalog
+              t={t}
+              lobbySummary={lobbySummary}
+              onSelectGame={handleSelectGame}
+            />
           ) : (
             <>
               <ArcadeGameDetailBar
@@ -774,6 +812,8 @@ export function MiniGameScreen() {
         guestToken={effectiveGuestToken}
         selfPlayerId={selfPlayerId}
         onCopyCode={copyTextToClipboard}
+        pendingRejoin={pendingRejoin}
+        onClearPendingRejoin={clearPendingRejoin}
         monopoly={monopoly}
         gunny={gunny}
         uno={uno}

@@ -393,6 +393,33 @@ export {
 } from './arcadeLeaderboard';
 
 export {
+  ARCADE_LOBBY_GAMES,
+  LobbyApiError,
+  buildMobileInviteUrl,
+  createEmptyArcadeLobbySummary,
+  fetchArcadeLobbySummary,
+  getLobbyErrorKind,
+  kickGameRoomPlayer,
+  normalizeArcadeLobbySummary,
+  normalizeRoomByGame,
+  quickJoinGameRoom,
+  toggleGameRoomReady,
+  updateGunnyRoomConfig,
+  updateMonopolyRoomConfig,
+  type ArcadeLobbyGame,
+  type ArcadeLobbyGameSummary,
+  type ArcadeLobbyMyRoomItem,
+  type ArcadeLobbySummary,
+  type LobbyErrorKind,
+  type QuickJoinFallbackHooks,
+  type QuickJoinRoomPayload,
+  type QuickJoinRoomResult,
+  type RoomSummaryByGame,
+  type UpdateGunnyRoomConfigPayload,
+  type UpdateMonopolyRoomConfigPayload,
+} from './minigameLobbyShared';
+
+export {
   RANK_TIER_VISUALS,
   computeArcadePower,
   computeRankTier,

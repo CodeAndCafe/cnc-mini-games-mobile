@@ -102,6 +102,7 @@ export interface LudoMatchHistoryItem {
 
 export interface LudoRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   seatIndex: number;
   seatColor: LudoSeatColor;
   playerType: 'user' | 'guest' | 'ai';
@@ -117,6 +118,9 @@ export interface LudoRoomPlayerSummary {
 export interface LudoRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: LudoGameMode;
   boardTheme: LudoBoardTheme;
   status: 'waiting' | 'playing' | 'finished';
@@ -131,6 +135,9 @@ export interface LudoRoomSummary {
 }
 
 export interface CreateLudoRoomPayload {
+  name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode: LudoGameMode;
   boardTheme: LudoBoardTheme;
   maxPlayers: LudoPlayerCount;
@@ -395,7 +402,7 @@ function normalizeLudoHistoryItem(raw: unknown): LudoMatchHistoryItem | null {
   };
 }
 
-function normalizeLudoRoom(raw: unknown): LudoRoomSummary | null {
+export function normalizeLudoRoom(raw: unknown): LudoRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -426,6 +433,7 @@ function normalizeLudoRoom(raw: unknown): LudoRoomSummary | null {
     const seatIndex = Math.max(0, asNumber(p.seatIndex, i));
     players.push({
       id: asString(p.id, `seat-${i}`),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       seatIndex,
       seatColor: normalizeLudoSeatColor(p.seatColor, seatIndex),
       playerType,
@@ -443,6 +451,9 @@ function normalizeLudoRoom(raw: unknown): LudoRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     boardTheme,
     status,
@@ -598,6 +609,9 @@ export async function createLudoRoom(
     '',
     'POST',
     {
+      ...(payload.name?.trim() ? { name: payload.name.trim() } : {}),
+      ...(payload.isPrivate !== undefined ? { isPrivate: payload.isPrivate } : {}),
+      ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
       mode: payload.mode,
       boardTheme: payload.boardTheme,
       maxPlayers: payload.maxPlayers,
@@ -632,11 +646,13 @@ export async function joinLudoRoom(
   roomIdOrCode: string,
   authToken?: string | null,
   guestToken?: string | null,
+  password?: string,
 ): Promise<LudoRoomSummary> {
+  const trimmedPass = password?.trim();
   return ludoRoomRequest(
     `/${encodeURIComponent(roomIdOrCode.trim())}/join`,
     'POST',
-    {},
+    trimmedPass ? { password: trimmedPass } : {},
     authToken,
     guestToken,
     10_000,
@@ -647,6 +663,11 @@ export async function joinLudoRoom(
 export async function updateLudoRoomConfig(
   roomId: string,
   payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
+    maxPlayers?: LudoPlayerCount;
     mode?: LudoGameMode;
     boardTheme?: LudoBoardTheme;
     aiDifficulty?: LudoAiDifficulty;

@@ -1,4 +1,4 @@
-import { memo, useCallback } from '@lynx-js/react';
+import { memo, useCallback, useEffect, useState } from '@lynx-js/react';
 
 import {
   GUNNY_BOSS_OPTIONS,
@@ -23,17 +23,38 @@ import {
   type GunnyRoomSummary,
   type GunnyWeaponId,
 } from '../../api/gunnyMinigame';
-import { LynxInput } from '../../components/LynxInput';
+import {
+  getLobbyErrorKind,
+  kickGameRoomPlayer,
+  quickJoinGameRoom,
+  toggleGameRoomReady,
+  updateGunnyRoomConfig,
+} from '../../api/minigameLobbyShared';
 import { NavIcon } from '../../components/NavIcons';
 import type { LanguageCode } from '../../types/models';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LobbyCreateMetaFields,
+  LobbyHostConfigBar,
+  LobbyPlayerRoster,
+  LobbyQuickJoinSection,
+  LobbyWaitingHeader,
+  getDefaultDifficultyOptions,
+  resolveLobbyErrorMessage,
+  type LobbyHostConfigPatch,
+  type UnifiedChipOption,
+  type UnifiedRosterPlayer,
+} from './UnifiedLobbyControls';
 import { useLobbyRoomController } from './useLobbyRoomPolling';
 
 export type GunnyLobbySheetMode = 'create' | 'join';
 
+const GUNNY_SEAT_OPTIONS: readonly number[] = [2, 3, 4];
+
 export interface GunnyLobbySheetProps {
   open: boolean;
   initialMode: GunnyLobbySheetMode;
+  initialRoom?: GunnyRoomSummary | null;
   t: TranslateFn;
   locale: LanguageCode;
   authToken: string | null;
@@ -87,6 +108,7 @@ function getTeamColor(team: number): string {
 export const GunnyLobbySheet = memo(function GunnyLobbySheet({
   open,
   initialMode,
+  initialRoom = null,
   t,
   locale,
   authToken,
@@ -110,13 +132,42 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
 }: GunnyLobbySheetProps) {
   if (__MAIN_THREAD__) return null;
 
+  const initialOnlineMode: 'online_pvp' | 'boss_raid' =
+    gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp';
+  const [draftMode, setDraftMode] = useState<'online_pvp' | 'boss_raid'>(initialOnlineMode);
+  const [draftMaxPlayers, setDraftMaxPlayers] = useState<number>(
+    initialOnlineMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers,
+  );
+  const [draftDifficulty, setDraftDifficulty] = useState<GunnyBotDifficulty>(botDifficulty);
+
+  useEffect(() => {
+    if (open) {
+      const nextMode: 'online_pvp' | 'boss_raid' =
+        gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp';
+      setDraftMode(nextMode);
+      setDraftMaxPlayers(nextMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers);
+      setDraftDifficulty(botDifficulty);
+    }
+  }, [open, gameMode, pveSquadSize, pvpMaxPlayers, botDifficulty]);
+
   const {
     sheetMode: mode,
     setSheetMode: setMode,
     roomCodeInput,
     setRoomCodeInput,
+    passwordInput,
+    setPasswordInput,
+    passwordRequiredCode,
+    setPasswordRequiredCode,
+    roomNameInput,
+    setRoomNameInput,
+    isPrivateRoom,
+    setIsPrivateRoom,
+    createPasswordInput,
+    setCreatePasswordInput,
     openRooms,
     loadingRooms,
+    refreshOpenRooms,
     activeRoom,
     setActiveRoom,
     busy,
@@ -126,12 +177,17 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     infoMsg,
     setInfoMsg,
     codeCopied,
+    linkCopied,
     launchRoom,
     handleLeaveAndClose: handleLeaveRoom,
     handleCopy,
+    handleCopyLink,
   } = useLobbyRoomController<GunnyRoomSummary>({
     open,
     initialMode,
+    initialRoom,
+    selfPlayerId,
+    kickedMessage: t('minigame.lobby.kickedNotice'),
     listRooms: () => listGunnyRooms(authToken, guestToken),
     getRoom: (roomId) => getGunnyRoom(roomId, authToken, guestToken),
     leaveRoom: (roomId) => leaveGunnyRoom(roomId, authToken, guestToken),
@@ -145,27 +201,29 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     if (busy) return;
     setBusy(true);
     setErrorMsg('');
+    setInfoMsg('');
     try {
-      const roomMode: GunnyGameMode = gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp';
       const effectiveBossId: GunnyBossId = pveMode === 'boss_rush' ? 'ant_queen' : bossId;
       const effectiveMap: GunnyMapId =
-        roomMode === 'boss_raid'
+        draftMode === 'boss_raid'
           ? (GUNNY_BOSS_OPTIONS.find((b) => b.id === effectiveBossId)?.mapId ?? mapId)
           : mapId;
-      const maxPlayers = roomMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers;
       const created = await createGunnyRoom(
         {
-          mode: roomMode,
+          ...(roomNameInput.trim() ? { name: roomNameInput.trim() } : {}),
+          isPrivate: isPrivateRoom,
+          ...(createPasswordInput.trim() ? { password: createPasswordInput.trim() } : {}),
+          mode: draftMode,
           mapId: effectiveMap,
-          ...(roomMode === 'boss_raid'
+          ...(draftMode === 'boss_raid'
             ? {
                 bossId: effectiveBossId,
                 pveMode,
                 ...(pveMode === 'boss_rush' ? { bossRushCount } : {}),
               }
             : { pvpFormat }),
-          maxPlayers,
-          botDifficulty,
+          maxPlayers: draftMaxPlayers,
+          botDifficulty: draftDifficulty,
           weaponId,
           avatarId,
         },
@@ -176,22 +234,24 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
       if (created.status === 'playing') {
         launchRoom(created);
       }
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
   }, [
     busy,
-    gameMode,
+    roomNameInput,
+    isPrivateRoom,
+    createPasswordInput,
+    draftMode,
     pvpFormat,
-    pvpMaxPlayers,
-    pveSquadSize,
+    draftMaxPlayers,
     pveMode,
     bossRushCount,
     mapId,
     bossId,
-    botDifficulty,
+    draftDifficulty,
     weaponId,
     avatarId,
     authToken,
@@ -200,11 +260,12 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     setActiveRoom,
     setBusy,
     setErrorMsg,
+    setInfoMsg,
     t,
   ]);
 
   const handleJoinByCode = useCallback(
-    async (explicitCode?: string) => {
+    async (explicitCode?: string, explicitPassword?: string) => {
       'background only';
       if (busy) return;
       const target = (explicitCode ?? roomCodeInput).trim().toUpperCase();
@@ -212,27 +273,93 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
         setErrorMsg(t('minigame.roomCodeRequired'));
         return;
       }
+      const pwd = (explicitPassword ?? passwordInput).trim() || undefined;
       setBusy(true);
       setErrorMsg('');
+      setInfoMsg('');
       try {
         const joined = await joinGunnyRoom(
           target,
-          { weaponId, avatarId },
+          { weaponId, avatarId, ...(pwd ? { password: pwd } : {}) },
           authToken,
           guestToken,
         );
+        setPasswordRequiredCode(null);
         setActiveRoom(joined);
         if (joined.status === 'playing') {
           launchRoom(joined);
         }
-      } catch {
-        setErrorMsg(t('minigame.roomErrorGeneric'));
+      } catch (err) {
+        if (getLobbyErrorKind(err) === 'wrong_password') {
+          setRoomCodeInput(target);
+          setPasswordRequiredCode(target);
+        }
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
       } finally {
         setBusy(false);
       }
     },
-    [busy, roomCodeInput, weaponId, avatarId, authToken, guestToken, launchRoom, setActiveRoom, setBusy, setErrorMsg, t],
+    [
+      busy,
+      roomCodeInput,
+      passwordInput,
+      weaponId,
+      avatarId,
+      authToken,
+      guestToken,
+      launchRoom,
+      setActiveRoom,
+      setBusy,
+      setErrorMsg,
+      setInfoMsg,
+      setPasswordRequiredCode,
+      setRoomCodeInput,
+      t,
+    ],
   );
+
+  const handleQuickJoin = useCallback(async () => {
+    'background only';
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg('');
+    setInfoMsg('');
+    try {
+      const res = await quickJoinGameRoom(
+        'gunny',
+        { mode: draftMode, maxPlayers: draftMaxPlayers, weaponId, avatarId, mapId },
+        authToken,
+        guestToken,
+        {
+          listRooms: () => listGunnyRooms(authToken, guestToken),
+          joinRoom: (code) => joinGunnyRoom(code, { weaponId, avatarId }, authToken, guestToken),
+        },
+      );
+      setActiveRoom(res.room);
+      if (res.room.status === 'playing') {
+        launchRoom(res.room);
+      }
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    busy,
+    draftMode,
+    draftMaxPlayers,
+    weaponId,
+    avatarId,
+    mapId,
+    authToken,
+    guestToken,
+    launchRoom,
+    setActiveRoom,
+    setBusy,
+    setErrorMsg,
+    setInfoMsg,
+    t,
+  ]);
 
   const handleSyncLoadout = useCallback(async () => {
     'background only';
@@ -248,12 +375,95 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
       );
       setActiveRoom(updated);
       setInfoMsg(t('minigame.gunny.loadoutUpdated'));
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
   }, [activeRoom, busy, weaponId, avatarId, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t]);
+
+  const handleToggleReady = useCallback(
+    async (nextReady: boolean) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await toggleGameRoomReady(
+          'gunny',
+          activeRoom.id,
+          nextReady,
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleKickPlayer = useCallback(
+    async (player: UnifiedRosterPlayer) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await kickGameRoomPlayer(
+          'gunny',
+          activeRoom.id,
+          player.actorId,
+          authToken,
+          guestToken,
+          player.playerId,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleSaveHostConfig = useCallback(
+    async (patch: LobbyHostConfigPatch) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      setInfoMsg('');
+      try {
+        const updated = await updateGunnyRoomConfig(
+          activeRoom.id,
+          {
+            name: patch.name,
+            isPrivate: patch.isPrivate,
+            ...(patch.password ? { password: patch.password } : {}),
+            ...(patch.clearPassword ? { clearPassword: true } : {}),
+            ...(patch.maxPlayers ? { maxPlayers: patch.maxPlayers } : {}),
+            ...(patch.difficulty
+              ? { botDifficulty: patch.difficulty as GunnyBotDifficulty }
+              : {}),
+          },
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+        setInfoMsg(t('minigame.lobby.configSaved'));
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t],
+  );
 
   const handleStartRoom = useCallback(async () => {
     'background only';
@@ -265,8 +475,8 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
         fillBots: true,
       });
       launchRoom(started);
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -278,9 +488,32 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
     activeRoom &&
       (activeRoom.hostPlayerId === selfPlayerId ||
         activeRoom.players.some(
-          (p) => p.isHost && (p.playerId === selfPlayerId || p.id === selfPlayerId),
+          (p) =>
+            p.isHost &&
+            (p.playerId === selfPlayerId || p.id === selfPlayerId || p.actorId === selfPlayerId),
         )),
   );
+  const difficultyOptions = getDefaultDifficultyOptions(t);
+  const modeOptions: UnifiedChipOption<'online_pvp' | 'boss_raid'>[] = [
+    { value: 'online_pvp', label: t('minigame.gunny.modeOnline') },
+    { value: 'boss_raid', label: t('minigame.gunny.modeBoss') },
+  ];
+
+  const rosterPlayers: UnifiedRosterPlayer[] = activeRoom
+    ? activeRoom.players.map((p) => ({
+        id: p.id,
+        actorId: p.actorId || p.playerId || p.id,
+        playerId: p.playerId,
+        displayName: p.displayName,
+        subtext: `${getWeaponName(p.weaponId, locale)} | ${t('minigame.gunny.teamLabel', {
+          team: p.team,
+        })}`,
+        isHost: p.isHost,
+        isBot: p.playerType === 'bot',
+        ready: p.ready,
+        dotColor: getTeamColor(p.team),
+      }))
+    : [];
 
   return (
     <view className="minigame-lobby-overlay">
@@ -327,251 +560,237 @@ export const GunnyLobbySheet = memo(function GunnyLobbySheet({
           </view>
         )}
 
-        {activeRoom ? (
-          <view className="minigame-lobby-body">
-            <view className="minigame-code-banner">
-              <view className="minigame-code-meta">
-                <text className="minigame-config-label">{t('minigame.roomCodeLabel')}</text>
-                <text className="minigame-code-value">{activeRoom.code}</text>
-              </view>
-              <view
-                className="btn-outline minigame-copy-code-btn"
-                accessibility-element={true}
-                accessibility-label={t('minigame.copyCode')}
-                accessibility-traits="button"
-                bindtap={() => {
-                  void handleCopy();
-                }}
-              >
-                <NavIcon name="copy" size={15} color="var(--color-01)" />
-                <text className="btn-outline-text">
-                  {codeCopied ? t('minigame.codeCopied') : t('minigame.copyCode')}
+        <scroll-view className="unified-lobby-scroll" scroll-orientation="vertical">
+          {activeRoom ? (
+            <view className="minigame-lobby-body unified-lobby-columns">
+              <view className="unified-lobby-col-main">
+                <LobbyWaitingHeader
+                  t={t}
+                  game="gunny"
+                  roomCode={activeRoom.code}
+                  roomName={activeRoom.name}
+                  isPrivate={activeRoom.isPrivate}
+                  hasPassword={activeRoom.hasPassword}
+                  codeCopied={codeCopied}
+                  linkCopied={linkCopied}
+                  onCopyCode={() => void handleCopy()}
+                  onCopyInviteLink={(url) => void handleCopyLink(url)}
+                />
+
+                <text className="minigame-config-label">
+                  {getRoomModeBadge(activeRoom)} | {getMapName(activeRoom.mapId, locale)} |{' '}
+                  {t('minigame.waitingPlayers', {
+                    current: activeRoom.players.length,
+                    max: activeRoom.maxPlayers,
+                  })}
                 </text>
+
+                <LobbyPlayerRoster
+                  t={t}
+                  players={rosterPlayers}
+                  selfPlayerId={selfPlayerId}
+                  isHost={isHost}
+                  busy={busy}
+                  onToggleReady={(next) => void handleToggleReady(next)}
+                  onKickPlayer={(player) => void handleKickPlayer(player)}
+                />
               </view>
-            </view>
 
-            <text className="minigame-config-label">
-              {getRoomModeBadge(activeRoom)} | {getMapName(activeRoom.mapId, locale)} |{' '}
-              {t('minigame.waitingPlayers', {
-                current: activeRoom.players.length,
-                max: activeRoom.maxPlayers,
-              })}
-            </text>
-
-            <view className="minigame-room-players">
-              {activeRoom.players.map((p) => (
-                <view key={p.id || p.displayName} className="minigame-room-player-row">
-                  <view
-                    className="gunny-lobby-team-dot"
-                    style={{ backgroundColor: getTeamColor(p.team) }}
+              <view className="unified-lobby-col-side">
+                {isHost && activeRoom.status === 'waiting' && (
+                  <LobbyHostConfigBar
+                    t={t}
+                    busy={busy}
+                    initialName={activeRoom.name}
+                    initialIsPrivate={activeRoom.isPrivate}
+                    initialHasPassword={activeRoom.hasPassword}
+                    seatOptions={GUNNY_SEAT_OPTIONS}
+                    initialSeats={activeRoom.maxPlayers}
+                    difficultyOptions={difficultyOptions}
+                    initialDifficulty={activeRoom.botDifficulty}
+                    onSaveConfig={(patch) => void handleSaveHostConfig(patch)}
                   />
-                  <view className="gunny-lobby-player-meta">
-                    <text className="minigame-room-player-name" text-maxline="1">
-                      {p.displayName}
-                    </text>
-                    <text className="gunny-lobby-player-sub" text-maxline="1">
-                      {getWeaponName(p.weaponId, locale)} |{' '}
-                      {t('minigame.gunny.teamLabel', { team: p.team })}
-                    </text>
-                  </view>
-                  <view className="minigame-room-badges">
-                    {p.isHost && (
-                      <view className="minigame-role-pill minigame-role-pill--member">
-                        <text className="minigame-role-pill-text minigame-role-pill-text--member">
-                          {t('minigame.hostBadge')}
-                        </text>
-                      </view>
-                    )}
-                    {p.playerType === 'bot' && (
-                      <view className="minigame-role-pill minigame-role-pill--guest">
-                        <text className="minigame-role-pill-text minigame-role-pill-text--guest">
-                          {t('minigame.botBadge')}
-                        </text>
-                      </view>
-                    )}
-                  </view>
-                </view>
-              ))}
-            </view>
+                )}
 
-            <text className="muted-text minigame-lobby-hint">
-              {t('minigame.gunny.fillBotsHint')}
-            </text>
-
-            <view className="minigame-lobby-actions">
-              <view
-                className="btn-outline"
-                bindtap={() => {
-                  void handleSyncLoadout();
-                }}
-              >
-                <text className="btn-outline-text">{t('minigame.gunny.updateLoadout')}</text>
-              </view>
-
-              {activeRoom.status === 'playing' ? (
-                <view
-                  className="btn-primary gunny-play-primary"
-                  bindtap={() => launchRoom(activeRoom)}
-                >
-                  <text className="btn-primary-text">{t('minigame.gunny.enterArenaBtn')}</text>
-                </view>
-              ) : isHost ? (
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary gunny-play-primary btn-primary--disabled'
-                      : 'btn-primary gunny-play-primary'
-                  }
-                  bindtap={() => {
-                    void handleStartRoom();
-                  }}
-                >
-                  <text className="btn-primary-text">{t('minigame.gunny.startBattleBtn')}</text>
-                </view>
-              ) : null}
-
-              <view
-                className="btn-danger"
-                bindtap={() => {
-                  void handleLeaveRoom();
-                }}
-              >
-                <text className="btn-danger-text">{t('minigame.leaveRoomBtn')}</text>
-              </view>
-            </view>
-          </view>
-        ) : (
-          <view className="minigame-lobby-body">
-            <view className="minigame-seg-row">
-              <view
-                className={
-                  mode === 'create'
-                    ? 'minigame-seg-btn gunny-seg-btn--active'
-                    : 'minigame-seg-btn'
-                }
-                bindtap={() => setMode('create')}
-              >
-                <text
-                  className={
-                    mode === 'create'
-                      ? 'minigame-seg-text gunny-seg-text--active'
-                      : 'minigame-seg-text'
-                  }
-                >
-                  {t('minigame.createRoomBtn')}
-                </text>
-              </view>
-              <view
-                className={
-                  mode === 'join'
-                    ? 'minigame-seg-btn gunny-seg-btn--active'
-                    : 'minigame-seg-btn'
-                }
-                bindtap={() => setMode('join')}
-              >
-                <text
-                  className={
-                    mode === 'join'
-                      ? 'minigame-seg-text gunny-seg-text--active'
-                      : 'minigame-seg-text'
-                  }
-                >
-                  {t('minigame.joinRoomBtn')}
-                </text>
-              </view>
-            </view>
-
-            {mode === 'create' ? (
-              <view className="minigame-lobby-create-pane">
                 <text className="muted-text minigame-lobby-hint">
-                  {getRoomModeBadge({
-                    mode: gameMode === 'boss_raid' ? 'boss_raid' : 'online_pvp',
-                    pvpFormat,
-                    pveMode,
-                    maxPlayers:
-                      gameMode === 'boss_raid' ? Math.max(2, pveSquadSize) : pvpMaxPlayers,
-                  })}{' '}
-                  | {getMapName(mapId, locale)} | {getWeaponName(weaponId, locale)} |{' '}
                   {t('minigame.gunny.fillBotsHint')}
                 </text>
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary gunny-play-primary btn-primary--disabled'
-                      : 'btn-primary gunny-play-primary'
-                  }
-                  bindtap={() => {
-                    void handleCreateRoom();
-                  }}
-                >
-                  <text className="btn-primary-text">
-                    {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
-                  </text>
-                </view>
-              </view>
-            ) : (
-              <view className="minigame-lobby-join-pane">
-                <LynxInput
-                  label={t('minigame.roomCodeLabel')}
-                  placeholder={t('minigame.roomCodePlaceholder')}
-                  value={roomCodeInput}
-                  onChange={setRoomCodeInput}
-                  confirmType="done"
-                  onConfirm={() => {
-                    void handleJoinByCode();
-                  }}
-                />
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary gunny-play-primary btn-primary--disabled'
-                      : 'btn-primary gunny-play-primary'
-                  }
-                  bindtap={() => {
-                    void handleJoinByCode();
-                  }}
-                >
-                  <text className="btn-primary-text">
-                    {busy ? t('minigame.joiningRoom') : t('minigame.joinAction')}
-                  </text>
-                </view>
 
-                <text className="minigame-config-label">{t('minigame.openRoomsHeading')}</text>
-                {loadingRooms ? (
-                  <text className="muted-text">{t('common.loading')}</text>
-                ) : openRooms.length === 0 ? (
-                  <text className="muted-text">{t('minigame.gunny.noOpenRooms')}</text>
-                ) : (
-                  <scroll-view className="minigame-open-rooms-scroll" scroll-orientation="vertical">
-                    <view className="minigame-open-rooms-list">
-                      {openRooms.map((room) => (
-                        <view key={room.id} className="minigame-open-room-row">
-                          <view className="minigame-open-room-info">
-                            <text className="minigame-open-room-code" text-maxline="1">
-                              #{room.code}
-                            </text>
-                            <text className="minigame-open-room-meta" text-maxline="1">
-                              {getRoomModeBadge(room)} | {getMapName(room.mapId, locale)} |{' '}
-                              {room.players.length}/{room.maxPlayers}
-                            </text>
-                          </view>
-                          <view
-                            className="btn-outline minigame-join-small-btn"
-                            bindtap={() => {
-                              void handleJoinByCode(room.code);
-                            }}
-                          >
-                            <text className="btn-outline-text">{t('minigame.joinAction')}</text>
-                          </view>
-                        </view>
-                      ))}
+                <view className="minigame-lobby-actions">
+                  <view
+                    className="btn-outline"
+                    bindtap={() => {
+                      void handleSyncLoadout();
+                    }}
+                  >
+                    <text className="btn-outline-text">{t('minigame.gunny.updateLoadout')}</text>
+                  </view>
+
+                  {activeRoom.status === 'playing' ? (
+                    <view
+                      className="btn-primary gunny-play-primary"
+                      bindtap={() => launchRoom(activeRoom)}
+                    >
+                      <text className="btn-primary-text">{t('minigame.gunny.enterArenaBtn')}</text>
                     </view>
-                  </scroll-view>
-                )}
+                  ) : isHost ? (
+                    <view
+                      className={
+                        busy
+                          ? 'btn-primary gunny-play-primary btn-primary--disabled'
+                          : 'btn-primary gunny-play-primary'
+                      }
+                      bindtap={() => {
+                        void handleStartRoom();
+                      }}
+                    >
+                      <text className="btn-primary-text">{t('minigame.gunny.startBattleBtn')}</text>
+                    </view>
+                  ) : null}
+
+                  <view
+                    className="btn-danger"
+                    bindtap={() => {
+                      void handleLeaveRoom();
+                    }}
+                  >
+                    <text className="btn-danger-text">{t('minigame.leaveRoomBtn')}</text>
+                  </view>
+                </view>
               </view>
-            )}
-          </view>
-        )}
+            </view>
+          ) : (
+            <view className="minigame-lobby-body">
+              <view className="minigame-seg-row">
+                <view
+                  className={
+                    mode === 'create'
+                      ? 'minigame-seg-btn gunny-seg-btn--active'
+                      : 'minigame-seg-btn'
+                  }
+                  bindtap={() => {
+                    setMode('create');
+                    setErrorMsg('');
+                  }}
+                >
+                  <text
+                    className={
+                      mode === 'create'
+                        ? 'minigame-seg-text gunny-seg-text--active'
+                        : 'minigame-seg-text'
+                    }
+                  >
+                    {t('minigame.createRoomBtn')}
+                  </text>
+                </view>
+                <view
+                  className={
+                    mode === 'join'
+                      ? 'minigame-seg-btn gunny-seg-btn--active'
+                      : 'minigame-seg-btn'
+                  }
+                  bindtap={() => {
+                    setMode('join');
+                    setErrorMsg('');
+                  }}
+                >
+                  <text
+                    className={
+                      mode === 'join'
+                        ? 'minigame-seg-text gunny-seg-text--active'
+                        : 'minigame-seg-text'
+                    }
+                  >
+                    {t('minigame.joinRoomBtn')}
+                  </text>
+                </view>
+              </view>
+
+              {mode === 'create' ? (
+                <view className="unified-lobby-columns">
+                  <view className="unified-lobby-col-main">
+                    <LobbyCreateMetaFields
+                      t={t}
+                      roomName={roomNameInput}
+                      onChangeRoomName={setRoomNameInput}
+                      isPrivate={isPrivateRoom}
+                      onChangeIsPrivate={setIsPrivateRoom}
+                      password={createPasswordInput}
+                      onChangePassword={setCreatePasswordInput}
+                      modeLabel={t('minigame.gunny.modeLabel')}
+                      modeOptions={modeOptions}
+                      selectedMode={draftMode}
+                      onSelectMode={setDraftMode}
+                      seatOptions={GUNNY_SEAT_OPTIONS}
+                      selectedSeats={draftMaxPlayers}
+                      onSelectSeats={setDraftMaxPlayers}
+                      difficultyOptions={difficultyOptions}
+                      selectedDifficulty={draftDifficulty}
+                      onSelectDifficulty={(d) => setDraftDifficulty(d as GunnyBotDifficulty)}
+                    />
+                  </view>
+
+                  <view className="unified-lobby-col-side">
+                    <text className="muted-text minigame-lobby-hint">
+                      {`${getRoomModeBadge({
+                        mode: draftMode,
+                        pvpFormat,
+                        pveMode,
+                        maxPlayers: draftMaxPlayers,
+                      })} | ${getMapName(mapId, locale)} | ${getWeaponName(weaponId, locale)}`}
+                    </text>
+                    <view
+                      className={
+                        busy
+                          ? 'btn-primary gunny-play-primary btn-primary--disabled'
+                          : 'btn-primary gunny-play-primary'
+                      }
+                      bindtap={() => {
+                        void handleCreateRoom();
+                      }}
+                    >
+                      <text className="btn-primary-text">
+                        {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
+                      </text>
+                    </view>
+                  </view>
+                </view>
+              ) : (
+                <LobbyQuickJoinSection
+                  t={t}
+                  busy={busy}
+                  roomCodeInput={roomCodeInput}
+                  onChangeRoomCode={setRoomCodeInput}
+                  passwordInput={passwordInput}
+                  onChangePassword={setPasswordInput}
+                  passwordRequiredCode={passwordRequiredCode}
+                  onClearPasswordRequired={() => setPasswordRequiredCode(null)}
+                  onQuickJoin={() => void handleQuickJoin()}
+                  onJoinByCode={(code, pwd) => void handleJoinByCode(code, pwd)}
+                  onPromptRoomPassword={(code) => {
+                    setRoomCodeInput(code);
+                    setPasswordRequiredCode(code);
+                    setErrorMsg(t('minigame.lobby.passwordRequired'));
+                  }}
+                  openRooms={openRooms.map((room) => ({
+                    id: room.id,
+                    code: room.code,
+                    name: room.name,
+                    hasPassword: room.hasPassword,
+                    isPrivate: room.isPrivate,
+                    metaText: `${getRoomModeBadge(room)} | ${getMapName(room.mapId, locale)}`,
+                    playerCount: room.players.length,
+                    maxPlayers: room.maxPlayers,
+                  }))}
+                  loadingRooms={loadingRooms}
+                  emptyRoomsText={t('minigame.gunny.noOpenRooms')}
+                  onRefreshRooms={() => void refreshOpenRooms()}
+                  primaryBtnClass="btn-primary gunny-play-primary"
+                />
+              )}
+            </view>
+          )}
+        </scroll-view>
       </view>
     </view>
   );

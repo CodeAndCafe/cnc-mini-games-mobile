@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { acquireArcadeAudio } from '../../lib/arcadeAudio';
 import { verifyUnoResult, type GameResultEnvelope } from '../../lib/gameResultVerifier';
+import { RoomClosedNoticeBar } from '../shared/RoomClosedNoticeBar';
+import { formatRoomClosedNotice } from '../shared/roomPresenceGuard';
 import {
   chooseUnoAiColor,
   fetchUnoRoomSnapshot,
@@ -151,6 +153,7 @@ export function UnoGameOverlay({
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showEmoteBar, setShowEmoteBar] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [roomClosedNotice, setRoomClosedNotice] = useState<string | null>(null);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(config.turnTimeoutSec || 20);
   const [activeCallout, setActiveCallout] = useState<{ text: string; color: string | null } | null>(
     null,
@@ -341,6 +344,10 @@ export function UnoGameOverlay({
           roomCode: evt.room?.roomCode || evt.rematchRoomId.slice(0, 6).toUpperCase(),
           status: 'offered',
         });
+      },
+      (reason) => {
+        setIsOnline(false);
+        setRoomClosedNotice(formatRoomClosedNotice(reason));
       },
     );
   }, [isOnline, activeOnlineConfig, config]);
@@ -776,6 +783,7 @@ export function UnoGameOverlay({
         onPlayAgain={() => void handlePlayAgain()}
         onBackToHub={handleConfirmLeave}
       />
+      <RoomClosedNoticeBar notice={roomClosedNotice} onExit={handleConfirmLeave} />
     </div>
   );
 }

@@ -114,6 +114,7 @@ export interface GunnyLeaderboardResponse {
 
 export interface GunnyRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   playerType: 'user' | 'guest' | 'bot';
   playerId?: string | null;
   displayName: string;
@@ -128,6 +129,9 @@ export interface GunnyRoomPlayerSummary {
 export interface GunnyRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: GunnyGameMode;
   pvpFormat?: GunnyPvpFormat;
   pveMode?: GunnyPveMode;
@@ -146,6 +150,7 @@ export interface GunnyRoomSummary {
 }
 
 export interface CreateGunnyRoomPayload {
+  name?: string;
   mode: GunnyGameMode;
   mapId: GunnyMapId;
   bossId?: GunnyBossId;
@@ -158,6 +163,7 @@ export interface CreateGunnyRoomPayload {
   weaponId: GunnyWeaponId;
   avatarId: GunnyAvatarId;
   isPrivate?: boolean;
+  password?: string;
 }
 
 export interface OpenGunnyOverlayPayload {
@@ -343,7 +349,7 @@ function normalizeLeaderboardEntry(
   };
 }
 
-function normalizeGunnyRoom(raw: unknown): GunnyRoomSummary | null {
+export function normalizeGunnyRoom(raw: unknown): GunnyRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -375,6 +381,7 @@ function normalizeGunnyRoom(raw: unknown): GunnyRoomSummary | null {
     const pType = p.playerType === 'user' || p.playerType === 'guest' ? p.playerType : 'bot';
     players.push({
       id: asString(p.id),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       playerType: pType,
       playerId: asString(p.playerId) || null,
       displayName: asString(p.displayName, 'Gunner'),
@@ -391,6 +398,9 @@ function normalizeGunnyRoom(raw: unknown): GunnyRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     pvpFormat,
     pveMode,
@@ -590,7 +600,7 @@ export async function getGunnyRoom(
 
 export async function joinGunnyRoom(
   roomIdOrCode: string,
-  payload: { weaponId: GunnyWeaponId; avatarId: GunnyAvatarId; team?: number },
+  payload: { weaponId: GunnyWeaponId; avatarId: GunnyAvatarId; team?: number; password?: string },
   authToken?: string | null,
   guestToken?: string | null,
 ): Promise<GunnyRoomSummary> {
@@ -613,6 +623,10 @@ export async function joinGunnyRoom(
 export async function updateGunnyLoadout(
   roomId: string,
   payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
     weaponId?: GunnyWeaponId;
     avatarId?: GunnyAvatarId;
     mapId?: GunnyMapId;
@@ -620,8 +634,10 @@ export async function updateGunnyLoadout(
     pvpFormat?: GunnyPvpFormat;
     pveMode?: GunnyPveMode;
     bossRushCount?: 3 | 5;
+    botDifficulty?: GunnyBotDifficulty;
     maxPlayers?: number;
     team?: number;
+    ready?: boolean;
   },
   authToken?: string | null,
   guestToken?: string | null,

@@ -152,6 +152,7 @@ export interface UnoMatchHistoryItem {
 
 export interface UnoRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   seatIndex: number;
   playerType: 'user' | 'guest' | 'ai';
   playerId?: string | null;
@@ -167,6 +168,9 @@ export interface UnoRoomPlayerSummary {
 export interface UnoRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: UnoGameMode;
   status: 'waiting' | 'playing' | 'finished';
   rules: UnoRulesConfig;
@@ -184,6 +188,9 @@ export interface UnoRoomSummary {
 }
 
 export interface CreateUnoRoomPayload {
+  name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode: UnoGameMode;
   rules: UnoRulesConfig;
   maxPlayers: 2 | 3 | 4;
@@ -481,7 +488,7 @@ function normalizeUnoHistoryItem(raw: unknown): UnoMatchHistoryItem | null {
   };
 }
 
-function normalizeUnoRoom(raw: unknown): UnoRoomSummary | null {
+export function normalizeUnoRoom(raw: unknown): UnoRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -515,6 +522,7 @@ function normalizeUnoRoom(raw: unknown): UnoRoomSummary | null {
         : 'user';
     players.push({
       id: asString(p.id, `seat-${i}`),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       seatIndex: Math.max(0, asNumber(p.seatIndex, i)),
       playerType,
       playerId: asString(p.playerId) || null,
@@ -532,6 +540,9 @@ function normalizeUnoRoom(raw: unknown): UnoRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     status,
     rules: { ...rules, targetScore, turnTimeoutSec },
@@ -786,7 +797,7 @@ export async function getUnoRoom(
 
 export async function joinUnoRoom(
   roomIdOrCode: string,
-  payload: { avatarId?: UnoAvatarId } = {},
+  payload: { avatarId?: UnoAvatarId; password?: string } = {},
   authToken?: string | null,
   guestToken?: string | null,
 ): Promise<UnoRoomSummary> {
@@ -804,6 +815,11 @@ export async function joinUnoRoom(
 export async function updateUnoRoomConfig(
   roomId: string,
   payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
+    maxPlayers?: 2 | 3 | 4;
     mode?: UnoGameMode;
     rules?: Partial<UnoRulesConfig>;
     tableTheme?: UnoTableThemeId;

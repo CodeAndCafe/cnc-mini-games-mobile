@@ -1,3 +1,7 @@
+import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, resolveCardSentiment } from './boardData';
 import type {
   ActionPayload,
@@ -426,6 +430,7 @@ export async function postOnlineLeaveRoom(cfg: MonopolyLaunchConfig): Promise<vo
         method: 'POST',
         headers: buildHeaders(cfg),
         body: JSON.stringify({}),
+        keepalive: true,
       },
       5_000,
     );
@@ -581,6 +586,8 @@ export function subscribeOnlineRoomStream(
 
   let es: EventSource | null = null;
   let closed = false;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
   let reconnectTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   let degradedPollTimer: ReturnType<typeof globalThis.setInterval> | null = null;
   let backoffMs = SSE_INITIAL_BACKOFF_MS;
@@ -607,9 +614,16 @@ export function subscribeOnlineRoomStream(
     es = null;
   };
 
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${cfg.apiBaseUrl}/api/minigames/monopoly/rooms/${encodeURIComponent(cfg.roomId)}/leave`,
+    headers: buildHeaders(cfg),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
+
   const notifyClosed = (reason?: string) => {
     if (closed) return;
     closed = true;
+    detachPagehide();
     clearTimers();
     closeCurrentEs();
     callbacks.onRoomClosed?.(reason);
@@ -617,6 +631,8 @@ export function subscribeOnlineRoomStream(
 
   const dispatchSnapshot = (snap: MonopolyRoomSnapshot | null): boolean => {
     if (closed || !snap) return false;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
     if (snap.gameState) {
       callbacks.onState(snap.gameState, {
         verifiedResult: snap.verifiedResult,
@@ -778,6 +794,14 @@ export function subscribeOnlineRoomStream(
       nextEs.addEventListener('connected', handleConnected);
       nextEs.addEventListener('rematch', handleRematch);
       nextEs.addEventListener('room_closed', handleRoomClosed);
+      attachRoomKickedSseListener(
+        nextEs,
+        () => [latestMyActorId, cfg.playerId],
+        (reason) => {
+          if (closed || es !== nextEs) return;
+          notifyClosed(reason);
+        },
+      );
       nextEs.addEventListener('error', handleStreamError);
     } catch {
       es = null;
@@ -812,6 +836,7 @@ export function subscribeOnlineRoomStream(
 
   return () => {
     closed = true;
+    detachPagehide();
     clearTimers();
     closeCurrentEs();
     if (typeof document !== 'undefined') {

@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { acquireArcadeAudio } from '../../lib/arcadeAudio';
 import { verifyKittensResult, type GameResultEnvelope } from '../../lib/gameResultVerifier';
+import { RoomClosedNoticeBar } from '../shared/RoomClosedNoticeBar';
+import { formatRoomClosedNotice } from '../shared/roomPresenceGuard';
 import { stepKittensAiTurn } from './kittensAi';
 import {
   buildKittensScoreReport,
@@ -104,6 +106,7 @@ export function KittensGameOverlay({
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showEmoteBar, setShowEmoteBar] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [roomClosedNotice, setRoomClosedNotice] = useState<string | null>(null);
   const [showDiscardInspector, setShowDiscardInspector] = useState<boolean>(false);
   const [targetPicker, setTargetPicker] = useState<KittensTargetPickerContext | null>(null);
   const [tripleCodePicker, setTripleCodePicker] = useState<{
@@ -304,6 +307,10 @@ export function KittensGameOverlay({
           roomCode: evt.room?.roomCode || evt.rematchRoomId.slice(0, 6).toUpperCase(),
           status: 'offered',
         });
+      },
+      (reason) => {
+        setIsOnline(false);
+        setRoomClosedNotice(formatRoomClosedNotice(reason));
       },
     );
   }, [isOnline, activeOnlineConfig, config]);
@@ -762,6 +769,7 @@ export function KittensGameOverlay({
         onPlayAgain={() => void handlePlayAgain()}
         onBackToHub={handleConfirmLeave}
       />
+      <RoomClosedNoticeBar notice={roomClosedNotice} onExit={handleConfirmLeave} />
     </div>
   );
 }

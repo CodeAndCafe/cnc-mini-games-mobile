@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { acquireArcadeAudio } from '../../lib/arcadeAudio';
 import { verifyGunnyResult, type GameResultEnvelope } from '../../lib/gameResultVerifier';
+import { RoomClosedNoticeBar } from '../shared/RoomClosedNoticeBar';
+import { formatRoomClosedNotice } from '../shared/roomPresenceGuard';
 import {
   OnlineHttpError,
   buildBotTurnActions,
@@ -110,6 +112,7 @@ export function GunnyGameOverlay({
   const [overviewZoom, setOverviewZoom] = useState<boolean>(false);
   const [recenterSignal, setRecenterSignal] = useState<number>(0);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [roomClosedNotice, setRoomClosedNotice] = useState<string | null>(null);
 
   const activeConfig = useMemo<GunnyLaunchConfig>(
     () => ({
@@ -267,6 +270,10 @@ export function GunnyGameOverlay({
             roomCode: nextSnap.roomCode,
           });
         }
+      },
+      onRoomClosed: (reason) => {
+        setIsOnline(false);
+        setRoomClosedNotice(formatRoomClosedNotice(reason));
       },
     });
   }, [isOnline, activeConfig, resetUiForNewMatch]);
@@ -688,6 +695,7 @@ export function GunnyGameOverlay({
           void handleRematch();
         }}
       />
+      <RoomClosedNoticeBar notice={roomClosedNotice} onExit={handleConfirmLeave} />
     </div>
   );
 }

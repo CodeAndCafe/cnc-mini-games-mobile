@@ -137,6 +137,7 @@ export interface BomberMatchHistoryItem {
 
 export interface BomberRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   seatIndex: number;
   playerType: 'user' | 'guest' | 'ai';
   playerId?: string | null;
@@ -152,6 +153,9 @@ export interface BomberRoomPlayerSummary {
 export interface BomberRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: BomberGameMode;
   mapId: BomberMapId;
   status: 'waiting' | 'playing' | 'finished';
@@ -166,6 +170,9 @@ export interface BomberRoomSummary {
 }
 
 export interface CreateBomberRoomPayload {
+  name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode?: BomberGameMode;
   mapId: BomberMapId;
   characterId: BomberCharacterId;
@@ -539,7 +546,7 @@ function normalizeBomberHistoryItem(raw: unknown): BomberMatchHistoryItem | null
   };
 }
 
-function normalizeBomberRoom(raw: unknown): BomberRoomSummary | null {
+export function normalizeBomberRoom(raw: unknown): BomberRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -569,6 +576,7 @@ function normalizeBomberRoom(raw: unknown): BomberRoomSummary | null {
         : 'user';
     players.push({
       id: asString(p.id, `seat-${i}`),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       seatIndex: Math.max(0, asNumber(p.seatIndex, i)),
       playerType,
       playerId: asString(p.playerId) || null,
@@ -586,6 +594,9 @@ function normalizeBomberRoom(raw: unknown): BomberRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     mapId,
     status,
@@ -768,7 +779,7 @@ export async function getBomberRoom(
 
 export async function joinBomberRoom(
   roomIdOrCode: string,
-  payload: { characterId?: BomberCharacterId } = {},
+  payload: { characterId?: BomberCharacterId; password?: string } = {},
   authToken?: string | null,
   guestToken?: string | null,
 ): Promise<BomberRoomSummary> {
@@ -786,6 +797,11 @@ export async function joinBomberRoom(
 export async function updateBomberRoomConfig(
   roomId: string,
   payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
+    maxPlayers?: BomberPlayerCount;
     mapId?: BomberMapId;
     characterId?: BomberCharacterId;
     aiDifficulty?: BomberAiDifficulty;

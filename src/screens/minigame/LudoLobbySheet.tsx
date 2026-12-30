@@ -1,4 +1,4 @@
-import { memo, useCallback } from '@lynx-js/react';
+import { memo, useCallback, useEffect, useState } from '@lynx-js/react';
 
 import {
   LUDO_MODE_OPTIONS,
@@ -18,17 +18,51 @@ import {
   type LudoRoomSummary,
   type LudoSeatColor,
 } from '../../api/ludoMinigame';
-import { LynxInput } from '../../components/LynxInput';
+import {
+  getLobbyErrorKind,
+  kickGameRoomPlayer,
+  quickJoinGameRoom,
+  toggleGameRoomReady,
+} from '../../api/minigameLobbyShared';
 import { NavIcon } from '../../components/NavIcons';
 import type { LanguageCode } from '../../types/models';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LobbyCreateMetaFields,
+  LobbyHostConfigBar,
+  LobbyPlayerRoster,
+  LobbyQuickJoinSection,
+  LobbyWaitingHeader,
+  getDefaultDifficultyOptions,
+  resolveLobbyErrorMessage,
+  type LobbyHostConfigPatch,
+  type UnifiedChipOption,
+  type UnifiedRosterPlayer,
+} from './UnifiedLobbyControls';
 import { useLobbyRoomController } from './useLobbyRoomPolling';
 
 export type LudoLobbySheetMode = 'create' | 'join';
 
+const LUDO_SEAT_OPTIONS: readonly number[] = [2, 3, 4];
+
+const SEAT_COLOR_HEX: Record<LudoSeatColor, string> = {
+  red: '#dc2626',
+  yellow: '#d97706',
+  green: '#059669',
+  blue: '#2563eb',
+};
+
+const SEAT_COLOR_NAMES_VI: Record<LudoSeatColor, string> = {
+  red: 'Đỏ',
+  yellow: 'Vàng',
+  green: 'Xanh Lá',
+  blue: 'Xanh Dương',
+};
+
 export interface LudoLobbySheetProps {
   open: boolean;
   initialMode: LudoLobbySheetMode;
+  initialRoom?: LudoRoomSummary | null;
   t: TranslateFn;
   locale: LanguageCode;
   authToken: string | null;
@@ -43,13 +77,6 @@ export interface LudoLobbySheetProps {
   onClose: () => void;
 }
 
-const SEAT_COLOR_NAMES_VI: Record<LudoSeatColor, string> = {
-  red: 'Đỏ',
-  yellow: 'Vàng',
-  green: 'Xanh Lá',
-  blue: 'Xanh Dương',
-};
-
 function getModeName(mode: LudoGameMode): string {
   return LUDO_MODE_OPTIONS.find((m) => m.id === mode)?.nameVi ?? mode;
 }
@@ -61,6 +88,7 @@ function getThemeName(boardTheme: LudoBoardTheme): string {
 export const LudoLobbySheet = memo(function LudoLobbySheet({
   open,
   initialMode,
+  initialRoom = null,
   t,
   authToken,
   guestToken,
@@ -75,13 +103,36 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
 }: LudoLobbySheetProps) {
   if (__MAIN_THREAD__) return null;
 
+  const [draftMode, setDraftMode] = useState<LudoGameMode>(mode);
+  const [draftMaxPlayers, setDraftMaxPlayers] = useState<LudoPlayerCount>(maxPlayers);
+  const [draftDifficulty, setDraftDifficulty] = useState<LudoAiDifficulty>(aiDifficulty);
+
+  useEffect(() => {
+    if (open) {
+      setDraftMode(mode);
+      setDraftMaxPlayers(maxPlayers);
+      setDraftDifficulty(aiDifficulty);
+    }
+  }, [open, mode, maxPlayers, aiDifficulty]);
+
   const {
     sheetMode,
     setSheetMode,
     roomCodeInput,
     setRoomCodeInput,
+    passwordInput,
+    setPasswordInput,
+    passwordRequiredCode,
+    setPasswordRequiredCode,
+    roomNameInput,
+    setRoomNameInput,
+    isPrivateRoom,
+    setIsPrivateRoom,
+    createPasswordInput,
+    setCreatePasswordInput,
     openRooms,
     loadingRooms,
+    refreshOpenRooms,
     activeRoom,
     setActiveRoom,
     busy,
@@ -91,12 +142,17 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
     infoMsg,
     setInfoMsg,
     codeCopied,
+    linkCopied,
     launchRoom,
     handleLeaveAndClose: handleLeaveRoom,
     handleCopy,
+    handleCopyLink,
   } = useLobbyRoomController<LudoRoomSummary>({
     open,
     initialMode,
+    initialRoom,
+    selfPlayerId,
+    kickedMessage: t('minigame.lobby.kickedNotice'),
     listRooms: () => listLudoRooms(authToken, guestToken),
     getRoom: (roomId) => getLudoRoom(roomId, authToken, guestToken),
     leaveRoom: (roomId) => leaveLudoRoom(roomId, authToken, guestToken),
@@ -110,99 +166,37 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
     if (busy) return;
     setBusy(true);
     setErrorMsg('');
+    setInfoMsg('');
     try {
       const created = await createLudoRoom(
         {
-          mode,
+          ...(roomNameInput.trim() ? { name: roomNameInput.trim() } : {}),
+          isPrivate: isPrivateRoom,
+          ...(createPasswordInput.trim() ? { password: createPasswordInput.trim() } : {}),
+          mode: draftMode,
           boardTheme,
-          maxPlayers,
+          maxPlayers: draftMaxPlayers,
           isSoloAi: false,
-          aiDifficulty,
+          aiDifficulty: draftDifficulty,
         },
         authToken,
         guestToken,
       );
       setActiveRoom(created);
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
   }, [
     busy,
-    mode,
+    roomNameInput,
+    isPrivateRoom,
+    createPasswordInput,
+    draftMode,
     boardTheme,
-    maxPlayers,
-    aiDifficulty,
-    authToken,
-    guestToken,
-    setActiveRoom,
-    setBusy,
-    setErrorMsg,
-    t,
-  ]);
-
-  const handleJoinByCode = useCallback(
-    async (explicitCode?: string) => {
-      'background only';
-      if (busy) return;
-      const target = (explicitCode ?? roomCodeInput).trim().toUpperCase();
-      if (!target) {
-        setErrorMsg(t('minigame.roomCodeRequired'));
-        return;
-      }
-      setBusy(true);
-      setErrorMsg('');
-      try {
-        const joined = await joinLudoRoom(target, authToken, guestToken);
-        setActiveRoom(joined);
-        if (joined.status === 'playing') {
-          launchRoom(joined);
-        }
-      } catch {
-        setErrorMsg(t('minigame.roomErrorGeneric'));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [
-      busy,
-      roomCodeInput,
-      authToken,
-      guestToken,
-      launchRoom,
-      setActiveRoom,
-      setBusy,
-      setErrorMsg,
-      t,
-    ],
-  );
-
-  const handleSyncConfig = useCallback(async () => {
-    'background only';
-    if (!activeRoom || busy) return;
-    setBusy(true);
-    setErrorMsg('');
-    try {
-      const updated = await updateLudoRoomConfig(
-        activeRoom.id,
-        { mode, boardTheme, aiDifficulty },
-        authToken,
-        guestToken,
-      );
-      setActiveRoom(updated);
-      setInfoMsg(t('minigame.ludo.configUpdated'));
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
-    } finally {
-      setBusy(false);
-    }
-  }, [
-    activeRoom,
-    busy,
-    mode,
-    boardTheme,
-    aiDifficulty,
+    draftMaxPlayers,
+    draftDifficulty,
     authToken,
     guestToken,
     setActiveRoom,
@@ -212,6 +206,177 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
     t,
   ]);
 
+  const handleJoinByCode = useCallback(
+    async (explicitCode?: string, explicitPassword?: string) => {
+      'background only';
+      if (busy) return;
+      const target = (explicitCode ?? roomCodeInput).trim().toUpperCase();
+      if (!target) {
+        setErrorMsg(t('minigame.roomCodeRequired'));
+        return;
+      }
+      const pwd = (explicitPassword ?? passwordInput).trim() || undefined;
+      setBusy(true);
+      setErrorMsg('');
+      setInfoMsg('');
+      try {
+        const joined = await joinLudoRoom(target, authToken, guestToken, pwd);
+        setPasswordRequiredCode(null);
+        setActiveRoom(joined);
+        if (joined.status === 'playing') {
+          launchRoom(joined);
+        }
+      } catch (err) {
+        if (getLobbyErrorKind(err) === 'wrong_password') {
+          setRoomCodeInput(target);
+          setPasswordRequiredCode(target);
+        }
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [
+      busy,
+      roomCodeInput,
+      passwordInput,
+      authToken,
+      guestToken,
+      launchRoom,
+      setActiveRoom,
+      setBusy,
+      setErrorMsg,
+      setInfoMsg,
+      setPasswordRequiredCode,
+      setRoomCodeInput,
+      t,
+    ],
+  );
+
+  const handleQuickJoin = useCallback(async () => {
+    'background only';
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg('');
+    setInfoMsg('');
+    try {
+      const res = await quickJoinGameRoom(
+        'ludo',
+        { mode: draftMode, boardTheme, maxPlayers: draftMaxPlayers },
+        authToken,
+        guestToken,
+        {
+          listRooms: () => listLudoRooms(authToken, guestToken),
+          joinRoom: (code) => joinLudoRoom(code, authToken, guestToken),
+        },
+      );
+      setActiveRoom(res.room);
+      if (res.room.status === 'playing') {
+        launchRoom(res.room);
+      }
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    busy,
+    draftMode,
+    boardTheme,
+    draftMaxPlayers,
+    authToken,
+    guestToken,
+    launchRoom,
+    setActiveRoom,
+    setBusy,
+    setErrorMsg,
+    setInfoMsg,
+    t,
+  ]);
+
+  const handleToggleReady = useCallback(
+    async (nextReady: boolean) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await toggleGameRoomReady(
+          'ludo',
+          activeRoom.id,
+          nextReady,
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleKickPlayer = useCallback(
+    async (player: UnifiedRosterPlayer) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await kickGameRoomPlayer(
+          'ludo',
+          activeRoom.id,
+          player.actorId,
+          authToken,
+          guestToken,
+          player.playerId,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleSaveHostConfig = useCallback(
+    async (patch: LobbyHostConfigPatch) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      setInfoMsg('');
+      try {
+        const updated = await updateLudoRoomConfig(
+          activeRoom.id,
+          {
+            name: patch.name,
+            isPrivate: patch.isPrivate,
+            ...(patch.password ? { password: patch.password } : {}),
+            ...(patch.clearPassword ? { clearPassword: true } : {}),
+            ...(patch.maxPlayers ? { maxPlayers: patch.maxPlayers as LudoPlayerCount } : {}),
+            ...(patch.mode ? { mode: patch.mode as LudoGameMode } : {}),
+            boardTheme,
+            ...(patch.difficulty ? { aiDifficulty: patch.difficulty as LudoAiDifficulty } : {}),
+          },
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+        setInfoMsg(t('minigame.lobby.configSaved'));
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, boardTheme, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t],
+  );
+
   const handleStartRoom = useCallback(async () => {
     'background only';
     if (!activeRoom || busy) return;
@@ -220,8 +385,8 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
     try {
       const started = await startLudoRoom(activeRoom.id, authToken, guestToken, true);
       launchRoom(started);
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -236,8 +401,8 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
       await deleteLudoRoom(activeRoom.id, authToken, guestToken);
       setActiveRoom(null);
       onClose();
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -249,9 +414,32 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
     activeRoom &&
       (activeRoom.hostPlayerId === selfPlayerId ||
         activeRoom.players.some(
-          (p) => p.isHost && (p.playerId === selfPlayerId || p.id === selfPlayerId),
+          (p) =>
+            p.isHost &&
+            (p.playerId === selfPlayerId || p.id === selfPlayerId || p.actorId === selfPlayerId),
         )),
   );
+  const difficultyOptions = getDefaultDifficultyOptions(t);
+  const modeOptions: UnifiedChipOption<LudoGameMode>[] = LUDO_MODE_OPTIONS.map((m) => ({
+    value: m.id,
+    label: m.nameVi,
+  }));
+
+  const rosterPlayers: UnifiedRosterPlayer[] = activeRoom
+    ? activeRoom.players.map((p) => ({
+        id: p.id,
+        actorId: p.actorId || p.playerId || p.id,
+        playerId: p.playerId,
+        displayName: p.displayName,
+        subtext: t('minigame.ludo.seatLabel', {
+          color: SEAT_COLOR_NAMES_VI[p.seatColor] ?? p.seatColor,
+        }),
+        isHost: p.isHost,
+        isBot: p.isAi,
+        ready: p.ready,
+        dotColor: SEAT_COLOR_HEX[p.seatColor] ?? '#059669',
+      }))
+    : [];
 
   return (
     <view className="minigame-lobby-overlay">
@@ -268,7 +456,7 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
         <view className="minigame-lobby-header">
           <view className="minigame-lobby-title-row">
             <NavIcon name="knight" size={18} color="#059669" filled={true} />
-            <text className="minigame-lobby-title">
+            <text className="minigame-lobby-title" text-maxline="1">
               {activeRoom
                 ? t('minigame.ludo.lobbyRoomTitle', { code: activeRoom.code })
                 : sheetMode === 'create'
@@ -354,227 +542,180 @@ export const LudoLobbySheet = memo(function LudoLobbySheet({
           </view>
         ) : null}
 
-        {activeRoom ? (
-          <scroll-view className="minigame-lobby-scroll" scroll-orientation="vertical">
-            <view className="minigame-lobby-body">
-              <view className="minigame-code-box">
-                <view className="minigame-code-col">
-                  <text className="minigame-code-label">{t('minigame.roomCodeLabel')}</text>
-                  <text className="minigame-code-value">{activeRoom.code}</text>
-                </view>
-                <view
-                  className="btn-outline"
-                  accessibility-element={true}
-                  accessibility-label={t('minigame.copyCode')}
-                  accessibility-traits="button"
-                  bindtap={() => {
-                    void handleCopy();
-                  }}
-                >
-                  <NavIcon name="copy" size={14} color="var(--color-01)" />
-                  <text className="btn-outline-text">
-                    {codeCopied ? t('minigame.codeCopied') : t('minigame.copyCode')}
-                  </text>
-                </view>
-              </view>
-
-              <text className="minigame-lobby-meta">
-                {`${getModeName(activeRoom.mode)} | ${getThemeName(activeRoom.boardTheme)} | ${t(
-                  'minigame.waitingPlayers',
-                  {
-                    current: activeRoom.players.length,
-                    max: activeRoom.maxPlayers,
-                  },
-                )}`}
-              </text>
-
-              <view className="minigame-seat-list">
-                {activeRoom.players.map((p) => (
-                  <view key={p.id} className="minigame-seat-row">
-                    <view className="minigame-seat-info">
-                      <text className="minigame-seat-name" text-maxline="1">
-                        {p.displayName}
-                      </text>
-                      <text className="minigame-seat-sub">
-                        {t('minigame.ludo.seatLabel', {
-                          color: SEAT_COLOR_NAMES_VI[p.seatColor] ?? p.seatColor,
-                        })}
-                      </text>
-                    </view>
-                    <view className="minigame-seat-badges">
-                      {p.isHost && (
-                        <view className="minigame-role-pill minigame-role-pill--member">
-                          <text className="minigame-role-pill-text minigame-role-pill-text--member">
-                            {t('minigame.hostBadge')}
-                          </text>
-                        </view>
-                      )}
-                      {p.isAi && (
-                        <view className="minigame-role-pill minigame-role-pill--guest">
-                          <text className="minigame-role-pill-text minigame-role-pill-text--guest">
-                            {t('minigame.botBadge')}
-                          </text>
-                        </view>
-                      )}
-                    </view>
-                  </view>
-                ))}
-              </view>
-
-              <text className="muted-text">{t('minigame.ludo.fillAiHint')}</text>
-
-              <view className="minigame-lobby-actions">
-                {isHost && (
-                  <view
-                    className="btn-outline"
-                    accessibility-element={true}
-                    accessibility-label={t('minigame.ludo.updateConfig')}
-                    accessibility-traits="button"
-                    bindtap={() => {
-                      void handleSyncConfig();
-                    }}
-                  >
-                    <text className="btn-outline-text">{t('minigame.ludo.updateConfig')}</text>
-                  </view>
-                )}
-
-                {activeRoom.status === 'playing' ? (
-                  <view
-                    className="btn-primary ludo-primary-cta"
-                    accessibility-element={true}
-                    accessibility-label={t('minigame.ludo.enterBoardBtn')}
-                    accessibility-traits="button"
-                    bindtap={() => launchRoom(activeRoom)}
-                  >
-                    <text className="btn-primary-text">{t('minigame.ludo.enterBoardBtn')}</text>
-                  </view>
-                ) : isHost ? (
-                  <view
-                    className="btn-primary ludo-primary-cta"
-                    accessibility-element={true}
-                    accessibility-label={t('minigame.ludo.startMatchBtn')}
-                    accessibility-traits="button"
-                    bindtap={() => {
-                      void handleStartRoom();
-                    }}
-                  >
-                    <text className="btn-primary-text">{t('minigame.ludo.startMatchBtn')}</text>
-                  </view>
-                ) : null}
-
-                {isHost ? (
-                  <view
-                    className="btn-outline"
-                    accessibility-element={true}
-                    accessibility-label={t('minigame.ludo.deleteRoomBtn')}
-                    accessibility-traits="button"
-                    bindtap={() => {
-                      void handleDeleteRoom();
-                    }}
-                  >
-                    <text className="btn-outline-text">{t('minigame.ludo.deleteRoomBtn')}</text>
-                  </view>
-                ) : (
-                  <view
-                    className="btn-outline"
-                    accessibility-element={true}
-                    accessibility-label={t('minigame.leaveRoomBtn')}
-                    accessibility-traits="button"
-                    bindtap={() => {
-                      void handleLeaveRoom();
-                    }}
-                  >
-                    <text className="btn-outline-text">{t('minigame.leaveRoomBtn')}</text>
-                  </view>
-                )}
-              </view>
-            </view>
-          </scroll-view>
-        ) : sheetMode === 'create' ? (
-          <view className="minigame-lobby-body">
-            <text className="minigame-lobby-meta">
-              {`${getModeName(mode)} | ${getThemeName(boardTheme)} | ${t(
-                'minigame.ludo.playersValue',
-                { count: maxPlayers },
-              )}`}
-            </text>
-            <text className="muted-text">{t('minigame.ludo.fillAiHint')}</text>
-            <view
-              className="btn-primary ludo-primary-cta"
-              accessibility-element={true}
-              accessibility-label={t('minigame.createAction')}
-              accessibility-traits="button"
-              bindtap={() => {
-                void handleCreateRoom();
-              }}
-            >
-              <text className="btn-primary-text">
-                {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
-              </text>
-            </view>
-          </view>
-        ) : (
-          <scroll-view className="minigame-lobby-scroll" scroll-orientation="vertical">
-            <view className="minigame-lobby-body">
-              <view className="minigame-join-row">
-                <LynxInput
-                  label={t('minigame.roomCodeLabel')}
-                  value={roomCodeInput}
-                  placeholder={t('minigame.roomCodePlaceholder')}
-                  onChange={setRoomCodeInput}
-                  confirmType="done"
-                  onConfirm={() => {
-                    void handleJoinByCode();
-                  }}
+        <scroll-view className="unified-lobby-scroll" scroll-orientation="vertical">
+          {activeRoom ? (
+            <view className="minigame-lobby-body unified-lobby-columns">
+              <view className="unified-lobby-col-main">
+                <LobbyWaitingHeader
+                  t={t}
+                  game="ludo"
+                  roomCode={activeRoom.code}
+                  roomName={activeRoom.name}
+                  isPrivate={activeRoom.isPrivate}
+                  hasPassword={activeRoom.hasPassword}
+                  codeCopied={codeCopied}
+                  linkCopied={linkCopied}
+                  onCopyCode={() => void handleCopy()}
+                  onCopyInviteLink={(url) => void handleCopyLink(url)}
                 />
+
+                <text className="minigame-lobby-meta">
+                  {`${getModeName(activeRoom.mode)} | ${getThemeName(activeRoom.boardTheme)} | ${t(
+                    'minigame.waitingPlayers',
+                    {
+                      current: activeRoom.players.length,
+                      max: activeRoom.maxPlayers,
+                    },
+                  )}`}
+                </text>
+
+                <LobbyPlayerRoster
+                  t={t}
+                  players={rosterPlayers}
+                  selfPlayerId={selfPlayerId}
+                  isHost={isHost}
+                  busy={busy}
+                  onToggleReady={(next) => void handleToggleReady(next)}
+                  onKickPlayer={(player) => void handleKickPlayer(player)}
+                />
+              </view>
+
+              <view className="unified-lobby-col-side">
+                {isHost && activeRoom.status === 'waiting' && (
+                  <LobbyHostConfigBar
+                    t={t}
+                    busy={busy}
+                    initialName={activeRoom.name}
+                    initialIsPrivate={activeRoom.isPrivate}
+                    initialHasPassword={activeRoom.hasPassword}
+                    modeLabel={t('minigame.ludo.modeLabel')}
+                    modeOptions={modeOptions}
+                    initialMode={activeRoom.mode}
+                    seatOptions={LUDO_SEAT_OPTIONS}
+                    initialSeats={activeRoom.maxPlayers}
+                    difficultyOptions={difficultyOptions}
+                    initialDifficulty={activeRoom.aiDifficulty}
+                    onSaveConfig={(patch) => void handleSaveHostConfig(patch)}
+                  />
+                )}
+
+                <text className="muted-text">{t('minigame.ludo.fillAiHint')}</text>
+
+                <view className="minigame-lobby-actions">
+                  {activeRoom.status === 'playing' ? (
+                    <view
+                      className="btn-primary ludo-primary-cta"
+                      bindtap={() => launchRoom(activeRoom)}
+                    >
+                      <text className="btn-primary-text">{t('minigame.ludo.enterBoardBtn')}</text>
+                    </view>
+                  ) : isHost ? (
+                    <view
+                      className={
+                        busy
+                          ? 'btn-primary ludo-primary-cta btn-primary--disabled'
+                          : 'btn-primary ludo-primary-cta'
+                      }
+                      bindtap={() => void handleStartRoom()}
+                    >
+                      <text className="btn-primary-text">{t('minigame.ludo.startMatchBtn')}</text>
+                    </view>
+                  ) : null}
+
+                  {isHost ? (
+                    <view className="btn-danger" bindtap={() => void handleDeleteRoom()}>
+                      <text className="btn-danger-text">{t('minigame.ludo.deleteRoomBtn')}</text>
+                    </view>
+                  ) : (
+                    <view className="btn-danger" bindtap={() => void handleLeaveRoom()}>
+                      <text className="btn-danger-text">{t('minigame.leaveRoomBtn')}</text>
+                    </view>
+                  )}
+                </view>
+              </view>
+            </view>
+          ) : sheetMode === 'create' ? (
+            <view className="minigame-lobby-body unified-lobby-columns">
+              <view className="unified-lobby-col-main">
+                <LobbyCreateMetaFields
+                  t={t}
+                  roomName={roomNameInput}
+                  onChangeRoomName={setRoomNameInput}
+                  isPrivate={isPrivateRoom}
+                  onChangeIsPrivate={setIsPrivateRoom}
+                  password={createPasswordInput}
+                  onChangePassword={setCreatePasswordInput}
+                  modeLabel={t('minigame.ludo.modeLabel')}
+                  modeOptions={modeOptions}
+                  selectedMode={draftMode}
+                  onSelectMode={setDraftMode}
+                  seatOptions={LUDO_SEAT_OPTIONS}
+                  selectedSeats={draftMaxPlayers}
+                  onSelectSeats={(n) => setDraftMaxPlayers(n as LudoPlayerCount)}
+                  difficultyOptions={difficultyOptions}
+                  selectedDifficulty={draftDifficulty}
+                  onSelectDifficulty={(d) => setDraftDifficulty(d as LudoAiDifficulty)}
+                />
+              </view>
+
+              <view className="unified-lobby-col-side">
+                <text className="minigame-lobby-meta">
+                  {`${getModeName(draftMode)} | ${getThemeName(boardTheme)} | ${t(
+                    'minigame.ludo.playersValue',
+                    { count: draftMaxPlayers },
+                  )}`}
+                </text>
+                <text className="muted-text">{t('minigame.ludo.fillAiHint')}</text>
                 <view
-                  className="btn-primary ludo-primary-cta"
-                  accessibility-element={true}
-                  accessibility-label={t('minigame.joinAction')}
-                  accessibility-traits="button"
-                  bindtap={() => {
-                    void handleJoinByCode();
-                  }}
+                  className={
+                    busy
+                      ? 'btn-primary ludo-primary-cta btn-primary--disabled'
+                      : 'btn-primary ludo-primary-cta'
+                  }
+                  bindtap={() => void handleCreateRoom()}
                 >
                   <text className="btn-primary-text">
-                    {busy ? t('minigame.joiningRoom') : t('minigame.joinAction')}
+                    {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
                   </text>
                 </view>
               </view>
-
-              <text className="minigame-config-label">{t('minigame.openRoomsHeading')}</text>
-              {loadingRooms ? (
-                <view className="skeleton-block minigame-lb-skel-row" />
-              ) : openRooms.length === 0 ? (
-                <text className="muted-text">{t('minigame.ludo.noOpenRooms')}</text>
-              ) : (
-                <view className="minigame-room-list">
-                  {openRooms.map((r) => (
-                    <view key={r.id} className="minigame-room-item">
-                      <view className="minigame-room-item-info">
-                        <text className="minigame-room-code">#{r.code}</text>
-                        <text className="minigame-room-sub">
-                          {`${getModeName(r.mode)} | ${r.players.length}/${r.maxPlayers}`}
-                        </text>
-                      </view>
-                      <view
-                        className="btn-outline"
-                        accessibility-element={true}
-                        accessibility-label={t('minigame.joinAction')}
-                        accessibility-traits="button"
-                        bindtap={() => {
-                          void handleJoinByCode(r.code);
-                        }}
-                      >
-                        <text className="btn-outline-text">{t('minigame.joinAction')}</text>
-                      </view>
-                    </view>
-                  ))}
-                </view>
-              )}
             </view>
-          </scroll-view>
-        )}
+          ) : (
+            <view className="minigame-lobby-body">
+              <LobbyQuickJoinSection
+                t={t}
+                busy={busy}
+                roomCodeInput={roomCodeInput}
+                onChangeRoomCode={setRoomCodeInput}
+                passwordInput={passwordInput}
+                onChangePassword={setPasswordInput}
+                passwordRequiredCode={passwordRequiredCode}
+                onClearPasswordRequired={() => setPasswordRequiredCode(null)}
+                onQuickJoin={() => void handleQuickJoin()}
+                onJoinByCode={(code, pwd) => void handleJoinByCode(code, pwd)}
+                onPromptRoomPassword={(code) => {
+                  setRoomCodeInput(code);
+                  setPasswordRequiredCode(code);
+                  setErrorMsg(t('minigame.lobby.passwordRequired'));
+                }}
+                openRooms={openRooms.map((r) => ({
+                  id: r.id,
+                  code: r.code,
+                  name: r.name,
+                  hasPassword: r.hasPassword,
+                  isPrivate: r.isPrivate,
+                  metaText: `${getModeName(r.mode)} | ${getThemeName(r.boardTheme)}`,
+                  playerCount: r.players.length,
+                  maxPlayers: r.maxPlayers,
+                }))}
+                loadingRooms={loadingRooms}
+                emptyRoomsText={t('minigame.ludo.noOpenRooms')}
+                onRefreshRooms={() => void refreshOpenRooms()}
+                primaryBtnClass="btn-primary ludo-primary-cta"
+              />
+            </view>
+          )}
+        </scroll-view>
       </view>
     </view>
   );

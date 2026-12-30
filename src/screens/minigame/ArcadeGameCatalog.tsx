@@ -1,5 +1,6 @@
 import { memo, useState } from '@lynx-js/react';
 
+import type { ArcadeLobbySummary } from '../../api/minigameLobbyShared';
 import { NavIcon, type NavIconName } from '../../components/NavIcons';
 import type { TranslateFn } from '../../utils/time';
 
@@ -135,11 +136,13 @@ export function getCatalogGameMeta(id: ActiveHubGame): ArcadeCatalogGameMeta {
 
 export interface ArcadeGameCatalogProps {
   t: TranslateFn;
+  lobbySummary?: ArcadeLobbySummary | null;
   onSelectGame: (game: ActiveHubGame) => void;
 }
 
 export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
   t,
+  lobbySummary,
   onSelectGame,
 }: ArcadeGameCatalogProps) {
   if (__MAIN_THREAD__) return null;
@@ -162,6 +165,16 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
               {t('minigame.catalog.countBadge', { count: ARCADE_CATALOG_GAMES.length })}
             </text>
           </view>
+          {(lobbySummary?.totalOpenRooms ?? 0) > 0 && (
+            <view className="arcade-catalog-live-total">
+              <view className="quick-rejoin-dot" />
+              <text className="arcade-catalog-live-total-text">
+                {t('minigame.lobby.totalOpenRooms', {
+                  count: lobbySummary?.totalOpenRooms ?? 0,
+                })}
+              </text>
+            </view>
+          )}
         </view>
         <text className="arcade-catalog-title">{t('minigame.catalog.title')}</text>
         <text className="arcade-catalog-subtitle">{t('minigame.catalog.subtitle')}</text>
@@ -203,6 +216,7 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
           const catLabel = t(game.categoryLabelKey);
           const modeTag = t(game.modeTagKey);
           const showFallback = Boolean(failedBanners[game.id]);
+          const openRoomsCount = lobbySummary?.games?.[game.id]?.openRooms ?? 0;
 
           return (
             <view
@@ -232,6 +246,14 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
                   </view>
                 )}
                 <view className="arcade-game-cover-scrim" />
+                {openRoomsCount > 0 && (
+                  <view className="arcade-live-rooms-pill">
+                    <view className="arcade-live-rooms-dot" />
+                    <text className="arcade-live-rooms-text">
+                      {t('minigame.lobby.openRoomsBadge', { count: openRoomsCount })}
+                    </text>
+                  </view>
+                )}
                 <view className="arcade-game-cover-pills">
                   <view className="arcade-game-genre-pill" style={{ backgroundColor: game.accentHex }}>
                     <text className="arcade-game-genre-text">{catLabel}</text>

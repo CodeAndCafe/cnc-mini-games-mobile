@@ -1,4 +1,4 @@
-import { memo, useCallback } from '@lynx-js/react';
+import { memo, useCallback, useEffect, useState } from '@lynx-js/react';
 
 import {
   KITTENS_AVATAR_OPTIONS,
@@ -19,17 +19,37 @@ import {
   type KittensTableThemeId,
   type KittensTurnTimeoutSec,
 } from '../../api/kittensMinigame';
-import { LynxInput } from '../../components/LynxInput';
+import {
+  getLobbyErrorKind,
+  kickGameRoomPlayer,
+  quickJoinGameRoom,
+  toggleGameRoomReady,
+} from '../../api/minigameLobbyShared';
 import { NavIcon } from '../../components/NavIcons';
 import type { LanguageCode } from '../../types/models';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LobbyCreateMetaFields,
+  LobbyHostConfigBar,
+  LobbyPlayerRoster,
+  LobbyQuickJoinSection,
+  LobbyWaitingHeader,
+  getDefaultDifficultyOptions,
+  resolveLobbyErrorMessage,
+  type LobbyHostConfigPatch,
+  type UnifiedChipOption,
+  type UnifiedRosterPlayer,
+} from './UnifiedLobbyControls';
 import { useLobbyRoomController } from './useLobbyRoomPolling';
 
 export type KittensLobbySheetMode = 'create' | 'join';
 
+const KITTENS_SEAT_OPTIONS: readonly number[] = [2, 3, 4, 5, 6, 8, 10];
+
 export interface KittensLobbySheetProps {
   open: boolean;
   initialMode: KittensLobbySheetMode;
+  initialRoom?: KittensRoomSummary | null;
   t: TranslateFn;
   locale: LanguageCode;
   authToken: string | null;
@@ -64,6 +84,7 @@ function getThemeName(themeId: KittensTableThemeId, _locale: LanguageCode): stri
 export const KittensLobbySheet = memo(function KittensLobbySheet({
   open,
   initialMode,
+  initialRoom = null,
   t,
   locale,
   authToken,
@@ -81,13 +102,36 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
 }: KittensLobbySheetProps) {
   if (__MAIN_THREAD__) return null;
 
+  const [draftMode, setDraftMode] = useState<KittensGameMode>(gameMode);
+  const [draftMaxPlayers, setDraftMaxPlayers] = useState<KittensPlayerCount>(maxPlayers);
+  const [draftDifficulty, setDraftDifficulty] = useState<KittensAiDifficulty>(aiDifficulty);
+
+  useEffect(() => {
+    if (open) {
+      setDraftMode(gameMode);
+      setDraftMaxPlayers(maxPlayers);
+      setDraftDifficulty(aiDifficulty);
+    }
+  }, [open, gameMode, maxPlayers, aiDifficulty]);
+
   const {
     sheetMode,
     setSheetMode,
     roomCodeInput,
     setRoomCodeInput,
+    passwordInput,
+    setPasswordInput,
+    passwordRequiredCode,
+    setPasswordRequiredCode,
+    roomNameInput,
+    setRoomNameInput,
+    isPrivateRoom,
+    setIsPrivateRoom,
+    createPasswordInput,
+    setCreatePasswordInput,
     openRooms,
     loadingRooms,
+    refreshOpenRooms,
     activeRoom,
     setActiveRoom,
     busy,
@@ -97,12 +141,17 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
     infoMsg,
     setInfoMsg,
     codeCopied,
+    linkCopied,
     launchRoom,
     handleLeaveAndClose: handleLeaveRoom,
     handleCopy,
+    handleCopyLink,
   } = useLobbyRoomController<KittensRoomSummary>({
     open,
     initialMode,
+    initialRoom,
+    selfPlayerId,
+    kickedMessage: t('minigame.lobby.kickedNotice'),
     listRooms: () => listKittensRooms(authToken, guestToken),
     getRoom: (roomId) => getKittensRoom(roomId, authToken, guestToken),
     leaveRoom: (roomId) => leaveKittensRoom(roomId, authToken, guestToken),
@@ -116,41 +165,52 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
     if (busy) return;
     setBusy(true);
     setErrorMsg('');
+    setInfoMsg('');
     try {
       const created = await createKittensRoom(
         {
-          mode: gameMode,
-          maxPlayers,
+          ...(roomNameInput.trim() ? { name: roomNameInput.trim() } : {}),
+          isPrivate: isPrivateRoom,
+          ...(createPasswordInput.trim() ? { password: createPasswordInput.trim() } : {}),
+          mode: draftMode,
+          maxPlayers: draftMaxPlayers,
           tableTheme,
           avatarId,
           isSoloAi: false,
-          aiDifficulty,
+          aiDifficulty: draftDifficulty,
           turnTimeoutSec,
         },
         authToken,
         guestToken,
       );
       setActiveRoom(created);
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
   }, [
     busy,
-    gameMode,
-    maxPlayers,
+    roomNameInput,
+    isPrivateRoom,
+    createPasswordInput,
+    draftMode,
+    draftMaxPlayers,
     tableTheme,
     avatarId,
-    aiDifficulty,
+    draftDifficulty,
     turnTimeoutSec,
     authToken,
     guestToken,
+    setActiveRoom,
+    setBusy,
+    setErrorMsg,
+    setInfoMsg,
     t,
   ]);
 
   const handleJoinByCode = useCallback(
-    async (explicitCode?: string) => {
+    async (explicitCode?: string, explicitPassword?: string) => {
       'background only';
       if (busy) return;
       const target = (explicitCode ?? roomCodeInput).trim().toUpperCase();
@@ -158,22 +218,91 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
         setErrorMsg(t('minigame.roomCodeRequired'));
         return;
       }
+      const pwd = (explicitPassword ?? passwordInput).trim() || undefined;
       setBusy(true);
       setErrorMsg('');
+      setInfoMsg('');
       try {
-        const joined = await joinKittensRoom(target, { avatarId }, authToken, guestToken);
+        const joined = await joinKittensRoom(
+          target,
+          { avatarId, ...(pwd ? { password: pwd } : {}) },
+          authToken,
+          guestToken,
+        );
+        setPasswordRequiredCode(null);
         setActiveRoom(joined);
         if (joined.status === 'playing') {
           launchRoom(joined);
         }
-      } catch {
-        setErrorMsg(t('minigame.roomErrorGeneric'));
+      } catch (err) {
+        if (getLobbyErrorKind(err) === 'wrong_password') {
+          setRoomCodeInput(target);
+          setPasswordRequiredCode(target);
+        }
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
       } finally {
         setBusy(false);
       }
     },
-    [busy, roomCodeInput, avatarId, authToken, guestToken, launchRoom, setActiveRoom, setBusy, setErrorMsg, t],
+    [
+      busy,
+      roomCodeInput,
+      passwordInput,
+      avatarId,
+      authToken,
+      guestToken,
+      launchRoom,
+      setActiveRoom,
+      setBusy,
+      setErrorMsg,
+      setInfoMsg,
+      setPasswordRequiredCode,
+      setRoomCodeInput,
+      t,
+    ],
   );
+
+  const handleQuickJoin = useCallback(async () => {
+    'background only';
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg('');
+    setInfoMsg('');
+    try {
+      const res = await quickJoinGameRoom(
+        'kittens',
+        { mode: draftMode, maxPlayers: draftMaxPlayers, avatarId, tableTheme },
+        authToken,
+        guestToken,
+        {
+          listRooms: () => listKittensRooms(authToken, guestToken),
+          joinRoom: (code) => joinKittensRoom(code, { avatarId }, authToken, guestToken),
+        },
+      );
+      setActiveRoom(res.room);
+      if (res.room.status === 'playing') {
+        launchRoom(res.room);
+      }
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    busy,
+    draftMode,
+    draftMaxPlayers,
+    avatarId,
+    tableTheme,
+    authToken,
+    guestToken,
+    launchRoom,
+    setActiveRoom,
+    setBusy,
+    setErrorMsg,
+    setInfoMsg,
+    t,
+  ]);
 
   const handleSyncAvatar = useCallback(async () => {
     'background only';
@@ -189,12 +318,96 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
       );
       setActiveRoom(updated);
       setInfoMsg(t('minigame.kittens.avatarUpdated'));
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
   }, [activeRoom, busy, avatarId, tableTheme, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t]);
+
+  const handleToggleReady = useCallback(
+    async (nextReady: boolean) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await toggleGameRoomReady(
+          'kittens',
+          activeRoom.id,
+          nextReady,
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleKickPlayer = useCallback(
+    async (player: UnifiedRosterPlayer) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      try {
+        const updated = await kickGameRoomPlayer(
+          'kittens',
+          activeRoom.id,
+          player.actorId,
+          authToken,
+          guestToken,
+          player.playerId,
+        );
+        setActiveRoom(updated);
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, t],
+  );
+
+  const handleSaveHostConfig = useCallback(
+    async (patch: LobbyHostConfigPatch) => {
+      'background only';
+      if (!activeRoom || busy) return;
+      setBusy(true);
+      setErrorMsg('');
+      setInfoMsg('');
+      try {
+        const updated = await updateKittensRoomConfig(
+          activeRoom.id,
+          {
+            name: patch.name,
+            isPrivate: patch.isPrivate,
+            ...(patch.password ? { password: patch.password } : {}),
+            ...(patch.clearPassword ? { clearPassword: true } : {}),
+            ...(patch.maxPlayers ? { maxPlayers: patch.maxPlayers as KittensPlayerCount } : {}),
+            ...(patch.mode ? { mode: patch.mode as KittensGameMode } : {}),
+            ...(patch.difficulty
+              ? { aiDifficulty: patch.difficulty as KittensAiDifficulty }
+              : {}),
+          },
+          authToken,
+          guestToken,
+        );
+        setActiveRoom(updated);
+        setInfoMsg(t('minigame.lobby.configSaved'));
+      } catch (err) {
+        setErrorMsg(resolveLobbyErrorMessage(err, t));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeRoom, busy, authToken, guestToken, setActiveRoom, setBusy, setErrorMsg, setInfoMsg, t],
+  );
 
   const handleStartRoom = useCallback(async () => {
     'background only';
@@ -204,8 +417,8 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
     try {
       const started = await startKittensRoom(activeRoom.id, authToken, guestToken, true);
       launchRoom(started);
-    } catch {
-      setErrorMsg(t('minigame.roomErrorGeneric'));
+    } catch (err) {
+      setErrorMsg(resolveLobbyErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -217,9 +430,31 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
     activeRoom &&
       (activeRoom.hostPlayerId === selfPlayerId ||
         activeRoom.players.some(
-          (p) => p.isHost && (p.playerId === selfPlayerId || p.id === selfPlayerId),
+          (p) =>
+            p.isHost &&
+            (p.playerId === selfPlayerId || p.id === selfPlayerId || p.actorId === selfPlayerId),
         )),
   );
+  const difficultyOptions = getDefaultDifficultyOptions(t);
+  const modeOptions: UnifiedChipOption<KittensGameMode>[] = KITTENS_MODE_OPTIONS.map((m) => ({
+    value: m.id,
+    label: m.nameVi,
+  }));
+
+  const rosterPlayers: UnifiedRosterPlayer[] = activeRoom
+    ? activeRoom.players.map((p) => ({
+        id: p.id,
+        actorId: p.actorId || p.playerId || p.id,
+        playerId: p.playerId,
+        displayName: p.displayName,
+        subtext: `${t('minigame.kittens.seatLabel', {
+          seat: p.seatIndex + 1,
+        })} | ${getAvatarName(p.avatarId, locale)}`,
+        isHost: p.isHost,
+        isBot: p.isAi,
+        ready: p.ready,
+      }))
+    : [];
 
   return (
     <view className="minigame-lobby-overlay">
@@ -266,240 +501,235 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
           </view>
         )}
 
-        {activeRoom ? (
-          <view className="minigame-lobby-body">
-            <view className="minigame-code-banner">
-              <view className="minigame-code-meta">
-                <text className="minigame-config-label">{t('minigame.roomCodeLabel')}</text>
-                <text className="minigame-code-value">{activeRoom.code}</text>
-              </view>
-              <view
-                className="btn-outline minigame-copy-code-btn"
-                accessibility-element={true}
-                accessibility-label={t('minigame.copyCode')}
-                accessibility-traits="button"
-                bindtap={() => {
-                  void handleCopy();
-                }}
-              >
-                <NavIcon name="copy" size={15} color="var(--color-01)" />
-                <text className="btn-outline-text">
-                  {codeCopied ? t('minigame.codeCopied') : t('minigame.copyCode')}
-                </text>
-              </view>
-            </view>
+        <scroll-view className="unified-lobby-scroll" scroll-orientation="vertical">
+          {activeRoom ? (
+            <view className="minigame-lobby-body unified-lobby-columns">
+              <view className="unified-lobby-col-main">
+                <LobbyWaitingHeader
+                  t={t}
+                  game="kittens"
+                  roomCode={activeRoom.code}
+                  roomName={activeRoom.name}
+                  isPrivate={activeRoom.isPrivate}
+                  hasPassword={activeRoom.hasPassword}
+                  codeCopied={codeCopied}
+                  linkCopied={linkCopied}
+                  onCopyCode={() => void handleCopy()}
+                  onCopyInviteLink={(url) => void handleCopyLink(url)}
+                />
 
-            <view className="kittens-lobby-summary-box">
-              <view className="kittens-lobby-badges">
-                <view className="kittens-lobby-tag">
-                  <text className="kittens-lobby-tag-text">
-                    {getModeName(activeRoom.mode, locale)}
-                  </text>
-                </view>
-                <view className="kittens-lobby-tag">
-                  <text className="kittens-lobby-tag-text">
-                    {getThemeName(activeRoom.tableTheme, locale)}
-                  </text>
-                </view>
-                <view className="kittens-lobby-tag">
-                  <text className="kittens-lobby-tag-text">
-                    {t('minigame.kittens.turnTimerVal', { sec: activeRoom.turnTimeoutSec })}
-                  </text>
-                </view>
-                <view className="kittens-lobby-tag">
-                  <text className="kittens-lobby-tag-text">
-                    {t('minigame.kittens.nopeWindowInfo')}
-                  </text>
-                </view>
-                {activeRoom.maxPlayers >= 6 && (
-                  <view className="kittens-lobby-tag kittens-lobby-tag--party">
-                    <text className="kittens-lobby-tag-text kittens-lobby-tag-text--party">
-                      {t('minigame.kittens.partyPackBadge')}
-                    </text>
+                <view className="kittens-lobby-summary-box">
+                  <view className="kittens-lobby-badges">
+                    <view className="kittens-lobby-tag">
+                      <text className="kittens-lobby-tag-text">
+                        {getModeName(activeRoom.mode, locale)}
+                      </text>
+                    </view>
+                    <view className="kittens-lobby-tag">
+                      <text className="kittens-lobby-tag-text">
+                        {getThemeName(activeRoom.tableTheme, locale)}
+                      </text>
+                    </view>
+                    <view className="kittens-lobby-tag">
+                      <text className="kittens-lobby-tag-text">
+                        {t('minigame.kittens.turnTimerVal', { sec: activeRoom.turnTimeoutSec })}
+                      </text>
+                    </view>
+                    {activeRoom.maxPlayers >= 6 && (
+                      <view className="kittens-lobby-tag kittens-lobby-tag--party">
+                        <text className="kittens-lobby-tag-text kittens-lobby-tag-text--party">
+                          {t('minigame.kittens.partyPackBadge')}
+                        </text>
+                      </view>
+                    )}
                   </view>
+                </view>
+
+                <text className="minigame-config-label">
+                  {t('minigame.waitingPlayers', {
+                    current: activeRoom.players.length,
+                    max: activeRoom.maxPlayers,
+                  })}
+                </text>
+
+                <LobbyPlayerRoster
+                  t={t}
+                  players={rosterPlayers}
+                  selfPlayerId={selfPlayerId}
+                  isHost={isHost}
+                  busy={busy}
+                  onToggleReady={(next) => void handleToggleReady(next)}
+                  onKickPlayer={(player) => void handleKickPlayer(player)}
+                />
+              </view>
+
+              <view className="unified-lobby-col-side">
+                {isHost && activeRoom.status === 'waiting' && (
+                  <LobbyHostConfigBar
+                    t={t}
+                    busy={busy}
+                    initialName={activeRoom.name}
+                    initialIsPrivate={activeRoom.isPrivate}
+                    initialHasPassword={activeRoom.hasPassword}
+                    modeLabel={t('minigame.kittens.modeLabel')}
+                    modeOptions={modeOptions}
+                    initialMode={activeRoom.mode}
+                    seatOptions={KITTENS_SEAT_OPTIONS}
+                    initialSeats={activeRoom.maxPlayers}
+                    difficultyOptions={difficultyOptions}
+                    initialDifficulty={activeRoom.aiDifficulty}
+                    onSaveConfig={(patch) => void handleSaveHostConfig(patch)}
+                  />
                 )}
+
+                <text className="muted-text minigame-lobby-hint">
+                  {t('minigame.kittens.fillAiHint')}
+                </text>
+
+                <view className="minigame-lobby-actions">
+                  <view className="btn-outline" bindtap={() => void handleSyncAvatar()}>
+                    <text className="btn-outline-text">{t('minigame.kittens.updateAvatar')}</text>
+                  </view>
+
+                  {activeRoom.status === 'playing' ? (
+                    <view
+                      className="btn-primary kittens-play-primary"
+                      bindtap={() => launchRoom(activeRoom)}
+                    >
+                      <text className="btn-primary-text">{t('minigame.kittens.enterTableBtn')}</text>
+                    </view>
+                  ) : isHost ? (
+                    <view
+                      className={
+                        busy
+                          ? 'btn-primary kittens-play-primary btn-primary--disabled'
+                          : 'btn-primary kittens-play-primary'
+                      }
+                      bindtap={() => void handleStartRoom()}
+                    >
+                      <text className="btn-primary-text">{t('minigame.kittens.startMatchBtn')}</text>
+                    </view>
+                  ) : null}
+
+                  <view className="btn-danger" bindtap={() => void handleLeaveRoom()}>
+                    <text className="btn-danger-text">{t('minigame.leaveRoomBtn')}</text>
+                  </view>
+                </view>
               </view>
             </view>
-
-            <text className="minigame-config-label">
-              {t('minigame.waitingPlayers', {
-                current: activeRoom.players.length,
-                max: activeRoom.maxPlayers,
-              })}
-            </text>
-
-            <scroll-view className="kittens-lobby-players-scroll" scroll-orientation="vertical">
-              <view className="minigame-room-players">
-                {activeRoom.players.map((p, idx) => (
-                  <view key={p.id || `seat-${idx}`} className="minigame-room-player-row">
-                    <view className="kittens-lobby-player-meta">
-                      <text className="minigame-room-player-name" text-maxline="1">
-                        {p.displayName}
-                      </text>
-                      <text className="kittens-lobby-player-sub" text-maxline="1">
-                        {`${t('minigame.kittens.seatLabel', {
-                          seat: p.seatIndex + 1,
-                        })} | ${getAvatarName(p.avatarId, locale)}`}
-                      </text>
-                    </view>
-                    <view className="minigame-room-badges">
-                      {p.isHost && (
-                        <view className="minigame-role-pill minigame-role-pill--member">
-                          <text className="minigame-role-pill-text minigame-role-pill-text--member">
-                            {t('minigame.hostBadge')}
-                          </text>
-                        </view>
-                      )}
-                      {p.isAi && (
-                        <view className="minigame-role-pill minigame-role-pill--guest">
-                          <text className="minigame-role-pill-text minigame-role-pill-text--guest">
-                            {t('minigame.botBadge')}
-                          </text>
-                        </view>
-                      )}
-                    </view>
+          ) : (
+            <view className="minigame-lobby-body">
+              <view className="minigame-seg-row">
+                {(['create', 'join'] as const).map((tab) => (
+                  <view
+                    key={tab}
+                    className={
+                      sheetMode === tab
+                        ? 'minigame-seg-btn kittens-seg-btn--active'
+                        : 'minigame-seg-btn'
+                    }
+                    bindtap={() => {
+                      setSheetMode(tab);
+                      setErrorMsg('');
+                    }}
+                  >
+                    <text
+                      className={
+                        sheetMode === tab
+                          ? 'minigame-seg-text kittens-seg-text--active'
+                          : 'minigame-seg-text'
+                      }
+                    >
+                      {tab === 'create' ? t('minigame.createRoomBtn') : t('minigame.joinRoomBtn')}
+                    </text>
                   </view>
                 ))}
               </view>
-            </scroll-view>
 
-            <text className="muted-text minigame-lobby-hint">
-              {t('minigame.kittens.fillAiHint')}
-            </text>
+              {sheetMode === 'create' ? (
+                <view className="unified-lobby-columns">
+                  <view className="unified-lobby-col-main">
+                    <LobbyCreateMetaFields
+                      t={t}
+                      roomName={roomNameInput}
+                      onChangeRoomName={setRoomNameInput}
+                      isPrivate={isPrivateRoom}
+                      onChangeIsPrivate={setIsPrivateRoom}
+                      password={createPasswordInput}
+                      onChangePassword={setCreatePasswordInput}
+                      modeLabel={t('minigame.kittens.modeLabel')}
+                      modeOptions={modeOptions}
+                      selectedMode={draftMode}
+                      onSelectMode={setDraftMode}
+                      seatOptions={KITTENS_SEAT_OPTIONS}
+                      selectedSeats={draftMaxPlayers}
+                      onSelectSeats={(n) => setDraftMaxPlayers(n as KittensPlayerCount)}
+                      difficultyOptions={difficultyOptions}
+                      selectedDifficulty={draftDifficulty}
+                      onSelectDifficulty={(d) => setDraftDifficulty(d as KittensAiDifficulty)}
+                    />
+                  </view>
 
-            <view className="minigame-lobby-actions">
-              <view className="btn-outline" bindtap={() => { void handleSyncAvatar(); }}>
-                <text className="btn-outline-text">{t('minigame.kittens.updateAvatar')}</text>
-              </view>
-
-              {activeRoom.status === 'playing' ? (
-                <view
-                  className="btn-primary kittens-play-primary"
-                  bindtap={() => launchRoom(activeRoom)}
-                >
-                  <text className="btn-primary-text">{t('minigame.kittens.enterTableBtn')}</text>
-                </view>
-              ) : isHost ? (
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary kittens-play-primary btn-primary--disabled'
-                      : 'btn-primary kittens-play-primary'
-                  }
-                  bindtap={() => { void handleStartRoom(); }}
-                >
-                  <text className="btn-primary-text">{t('minigame.kittens.startMatchBtn')}</text>
-                </view>
-              ) : null}
-
-              <view className="btn-danger" bindtap={() => { void handleLeaveRoom(); }}>
-                <text className="btn-danger-text">{t('minigame.leaveRoomBtn')}</text>
-              </view>
-            </view>
-          </view>
-        ) : (
-          <view className="minigame-lobby-body">
-            <view className="minigame-seg-row">
-              {(['create', 'join'] as const).map((tab) => (
-                <view
-                  key={tab}
-                  className={
-                    sheetMode === tab
-                      ? 'minigame-seg-btn kittens-seg-btn--active'
-                      : 'minigame-seg-btn'
-                  }
-                  bindtap={() => setSheetMode(tab)}
-                >
-                  <text
-                    className={
-                      sheetMode === tab
-                        ? 'minigame-seg-text kittens-seg-text--active'
-                        : 'minigame-seg-text'
-                    }
-                  >
-                    {tab === 'create' ? t('minigame.createRoomBtn') : t('minigame.joinRoomBtn')}
-                  </text>
-                </view>
-              ))}
-            </view>
-
-            {sheetMode === 'create' ? (
-              <view className="minigame-lobby-create-pane">
-                <text className="muted-text minigame-lobby-hint">
-                  {`${getModeName(gameMode, locale)} | ${getThemeName(tableTheme, locale)} | ${t(
-                    'minigame.kittens.playersValue',
-                    { count: maxPlayers },
-                  )} | ${t('minigame.kittens.turnTimerVal', { sec: turnTimeoutSec })}`}
-                </text>
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary kittens-play-primary btn-primary--disabled'
-                      : 'btn-primary kittens-play-primary'
-                  }
-                  bindtap={() => { void handleCreateRoom(); }}
-                >
-                  <text className="btn-primary-text">
-                    {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
-                  </text>
-                </view>
-              </view>
-            ) : (
-              <view className="minigame-lobby-join-pane">
-                <LynxInput
-                  label={t('minigame.roomCodeLabel')}
-                  placeholder={t('minigame.roomCodePlaceholder')}
-                  value={roomCodeInput}
-                  onChange={setRoomCodeInput}
-                  confirmType="done"
-                  onConfirm={() => { void handleJoinByCode(); }}
-                />
-                <view
-                  className={
-                    busy
-                      ? 'btn-primary kittens-play-primary btn-primary--disabled'
-                      : 'btn-primary kittens-play-primary'
-                  }
-                  bindtap={() => { void handleJoinByCode(); }}
-                >
-                  <text className="btn-primary-text">
-                    {busy ? t('minigame.joiningRoom') : t('minigame.joinAction')}
-                  </text>
-                </view>
-
-                <text className="minigame-config-label">{t('minigame.openRoomsHeading')}</text>
-                {loadingRooms ? (
-                  <text className="muted-text">{t('common.loading')}</text>
-                ) : openRooms.length === 0 ? (
-                  <text className="muted-text">{t('minigame.kittens.noOpenRooms')}</text>
-                ) : (
-                  <scroll-view className="minigame-open-rooms-scroll" scroll-orientation="vertical">
-                    <view className="minigame-open-rooms-list">
-                      {openRooms.map((room) => (
-                        <view key={room.id} className="minigame-open-room-row">
-                          <view className="minigame-open-room-info">
-                            <text className="minigame-open-room-code" text-maxline="1">
-                              #{room.code}
-                            </text>
-                            <text className="minigame-open-room-meta" text-maxline="1">
-                              {`${getModeName(room.mode, locale)} | ${room.players.length}/${room.maxPlayers}`}
-                            </text>
-                          </view>
-                          <view
-                            className="btn-outline minigame-join-small-btn"
-                            bindtap={() => { void handleJoinByCode(room.code); }}
-                          >
-                            <text className="btn-outline-text">{t('minigame.joinAction')}</text>
-                          </view>
-                        </view>
-                      ))}
+                  <view className="unified-lobby-col-side">
+                    <text className="muted-text minigame-lobby-hint">
+                      {`${getModeName(draftMode, locale)} | ${getThemeName(tableTheme, locale)} | ${t(
+                        'minigame.kittens.playersValue',
+                        { count: draftMaxPlayers },
+                      )} | ${t('minigame.kittens.turnTimerVal', { sec: turnTimeoutSec })}`}
+                    </text>
+                    <view
+                      className={
+                        busy
+                          ? 'btn-primary kittens-play-primary btn-primary--disabled'
+                          : 'btn-primary kittens-play-primary'
+                      }
+                      bindtap={() => void handleCreateRoom()}
+                    >
+                      <text className="btn-primary-text">
+                        {busy ? t('minigame.creatingRoom') : t('minigame.createAction')}
+                      </text>
                     </view>
-                  </scroll-view>
-                )}
-              </view>
-            )}
-          </view>
-        )}
+                  </view>
+                </view>
+              ) : (
+                <LobbyQuickJoinSection
+                  t={t}
+                  busy={busy}
+                  roomCodeInput={roomCodeInput}
+                  onChangeRoomCode={setRoomCodeInput}
+                  passwordInput={passwordInput}
+                  onChangePassword={setPasswordInput}
+                  passwordRequiredCode={passwordRequiredCode}
+                  onClearPasswordRequired={() => setPasswordRequiredCode(null)}
+                  onQuickJoin={() => void handleQuickJoin()}
+                  onJoinByCode={(code, pwd) => void handleJoinByCode(code, pwd)}
+                  onPromptRoomPassword={(code) => {
+                    setRoomCodeInput(code);
+                    setPasswordRequiredCode(code);
+                    setErrorMsg(t('minigame.lobby.passwordRequired'));
+                  }}
+                  openRooms={openRooms.map((room) => ({
+                    id: room.id,
+                    code: room.code,
+                    name: room.name,
+                    hasPassword: room.hasPassword,
+                    isPrivate: room.isPrivate,
+                    metaText: `${getModeName(room.mode, locale)} | ${getThemeName(
+                      room.tableTheme,
+                      locale,
+                    )}`,
+                    playerCount: room.players.length,
+                    maxPlayers: room.maxPlayers,
+                  }))}
+                  loadingRooms={loadingRooms}
+                  emptyRoomsText={t('minigame.kittens.noOpenRooms')}
+                  onRefreshRooms={() => void refreshOpenRooms()}
+                  primaryBtnClass="btn-primary kittens-play-primary"
+                />
+              )}
+            </view>
+          )}
+        </scroll-view>
       </view>
     </view>
   );

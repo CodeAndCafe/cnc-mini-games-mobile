@@ -1,4 +1,5 @@
 import type { LocaleCode } from '../../shell/shellTypes';
+import { ROOM_KICKED_NOTICE_VI, ROOM_KICKED_REASON } from '../shared/roomPresenceGuard';
 import { formatVndK, getTileShortName, getTileSpec } from './boardData';
 import type { BoardCameraMode } from './MonopolyHudComponents';
 import type { MonopolyUiStrings } from './monopolyStrings';
@@ -310,7 +311,9 @@ export function MonopolyStatusBanners({
     <div className="mp-status-banners">
       {roomClosedReason && (
         <div className="mp-status-banner mp-status-banner--danger" data-testid="mp-room-closed-banner">
-          <span className="mp-status-banner-text">{str.roomClosedBanner}</span>
+          <span className="mp-status-banner-text">
+            {roomClosedReason === ROOM_KICKED_REASON ? ROOM_KICKED_NOTICE_VI : str.roomClosedBanner}
+          </span>
           <button type="button" className="mp-status-banner-btn" onClick={onExitClosedRoom}>
             {str.roomClosedExitBtn}
           </button>

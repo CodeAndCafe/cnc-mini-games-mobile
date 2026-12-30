@@ -1,6 +1,6 @@
 {
   "name": "cnc-mini-games-mobile",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "CNC Mini Games standalone mobile application built with Lynx (ReactLynx + Rspeedy + React 19 WebView Shell + Android SDK 35)",

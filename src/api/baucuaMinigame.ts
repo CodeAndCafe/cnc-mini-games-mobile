@@ -129,6 +129,7 @@ export interface BauCuaMatchHistoryItem {
 
 export interface BauCuaRoomPlayerSummary {
   id: string;
+  actorId?: string | null;
   seatIndex: number;
   playerType: 'user' | 'guest' | 'ai';
   playerId: string | null;
@@ -143,6 +144,9 @@ export interface BauCuaRoomPlayerSummary {
 export interface BauCuaRoomSummary {
   id: string;
   code: string;
+  name?: string;
+  isPrivate?: boolean;
+  hasPassword?: boolean;
   mode: BauCuaGameMode;
   status: 'waiting' | 'playing' | 'finished';
   maxPlayers: BauCuaPlayerCount;
@@ -156,6 +160,9 @@ export interface BauCuaRoomSummary {
 }
 
 export interface CreateBauCuaRoomPayload {
+  name?: string;
+  isPrivate?: boolean;
+  password?: string;
   mode: BauCuaGameMode;
   maxPlayers: BauCuaPlayerCount;
   isSoloAi?: boolean;
@@ -389,7 +396,7 @@ function normalizeBauCuaHistoryItem(raw: unknown): BauCuaMatchHistoryItem | null
   };
 }
 
-function normalizeBauCuaRoom(raw: unknown): BauCuaRoomSummary | null {
+export function normalizeBauCuaRoom(raw: unknown): BauCuaRoomSummary | null {
   const root = asRecord(raw);
   if (!root) return null;
   const rec = asRecord(root.room) ?? root;
@@ -418,6 +425,7 @@ function normalizeBauCuaRoom(raw: unknown): BauCuaRoomSummary | null {
         : 'user';
     players.push({
       id: asString(p.id, `seat-${i}`),
+      actorId: asString(p.actorId || p.playerId || p.id) || null,
       seatIndex: Math.max(0, asNumber(p.seatIndex, i)),
       playerType,
       playerId: asString(p.playerId) || null,
@@ -434,6 +442,9 @@ function normalizeBauCuaRoom(raw: unknown): BauCuaRoomSummary | null {
   return {
     id: id || code,
     code: code || id.slice(0, 6).toUpperCase(),
+    name: asString(rec.name) || undefined,
+    isPrivate: asBoolean(rec.isPrivate, false),
+    hasPassword: asBoolean(rec.hasPassword, false),
     mode,
     status,
     maxPlayers,
@@ -582,6 +593,9 @@ export async function createBauCuaRoom(
     '',
     'POST',
     {
+      ...(payload.name?.trim() ? { name: payload.name.trim() } : {}),
+      ...(payload.isPrivate !== undefined ? { isPrivate: payload.isPrivate } : {}),
+      ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
       mode: payload.mode,
       maxPlayers: payload.maxPlayers,
       isSoloAi: Boolean(payload.isSoloAi),
@@ -617,11 +631,13 @@ export async function joinBauCuaRoom(
   roomIdOrCode: string,
   authToken?: string | null,
   guestToken?: string | null,
+  password?: string,
 ): Promise<BauCuaRoomSummary> {
+  const trimmedPass = password?.trim();
   return baucuaRoomRequest(
     `/${encodeURIComponent(roomIdOrCode.trim())}/join`,
     'POST',
-    {},
+    trimmedPass ? { password: trimmedPass } : {},
     authToken,
     guestToken,
     8_000,
@@ -653,7 +669,16 @@ export async function leaveBauCuaRoom(
 
 export async function updateBauCuaRoomConfig(
   roomIdOrCode: string,
-  payload: { mode?: BauCuaGameMode; maxPlayers?: BauCuaPlayerCount; aiDifficulty?: BauCuaAiDifficulty },
+  payload: {
+    name?: string;
+    isPrivate?: boolean;
+    password?: string;
+    clearPassword?: boolean;
+    mode?: BauCuaGameMode;
+    maxPlayers?: BauCuaPlayerCount;
+    aiDifficulty?: BauCuaAiDifficulty;
+    ready?: boolean;
+  },
   authToken?: string | null,
   guestToken?: string | null,
 ): Promise<BauCuaRoomSummary> {

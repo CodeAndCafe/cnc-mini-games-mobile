@@ -1,4 +1,8 @@
 import {
+  attachRoomKickedSseListener,
+  attachRoomPagehideLeave,
+} from '../shared/roomPresenceGuard';
+import {
   getCardDrawPenalty,
   getCardPoints,
   getDefaultThemeForMode,
@@ -466,7 +470,7 @@ export async function postUnoLeaveRoom(config: UnoOverlayConfig): Promise<void> 
   try {
     await fetch(
       `${config.apiBaseUrl}/api/minigames/uno/rooms/${encodeURIComponent(config.roomId)}/leave`,
-      { method: 'POST', headers: buildAuthHeaders(config), body: '{}' },
+      { method: 'POST', headers: buildAuthHeaders(config), body: '{}', keepalive: true },
     );
   } catch {
     // Non-fatal leave request
@@ -496,10 +500,23 @@ export function subscribeUnoRoomStream(
 
   let closed = false;
   let es: EventSource | null = null;
+  let currentStatus = 'playing';
+  let latestMyActorId: string | null = null;
+  const detachPagehide = attachRoomPagehideLeave({
+    url: `${config.apiBaseUrl}/api/minigames/uno/rooms/${encodeURIComponent(config.roomId)}/leave`,
+    headers: buildAuthHeaders(config),
+    shouldLeave: () => currentStatus === 'waiting',
+  });
+  const trackSnap = (snap: UnoRoomSnapshot | null) => {
+    if (!snap) return;
+    if (snap.status) currentStatus = snap.status;
+    if (snap.myActorId) latestMyActorId = snap.myActorId;
+  };
   const handlePacket = (evt: MessageEvent) => {
     if (closed) return;
     try {
       const snap = normalizeServerUnoSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap && snap.gameState) onSnapshot(snap);
     } catch {
       // Ignore malformed SSE packet
@@ -509,6 +526,7 @@ export function subscribeUnoRoomStream(
     if (closed) return;
     try {
       const snap = normalizeServerUnoSnapshot(JSON.parse(String(evt.data ?? '{}')) as unknown);
+      trackSnap(snap);
       if (snap && snap.gameState) {
         onSnapshot(snap);
         return;
@@ -518,6 +536,7 @@ export function subscribeUnoRoomStream(
     }
     void fetchUnoRoomSnapshot(config)
       .then((snap) => {
+        trackSnap(snap);
         if (!closed && snap && snap.gameState) onSnapshot(snap);
       })
       .catch(() => {});
@@ -544,6 +563,7 @@ export function subscribeUnoRoomStream(
   const handleRoomClosed = (evt: MessageEvent) => {
     if (closed) return;
     closed = true;
+    detachPagehide();
     let reason: string | undefined;
     try {
       const parsed = asRec(JSON.parse(String(evt.data ?? '{}')) as unknown);
@@ -568,12 +588,27 @@ export function subscribeUnoRoomStream(
     es.addEventListener('resync', handleResync);
     es.addEventListener('rematch', handleRematch);
     es.addEventListener('room_closed', handleRoomClosed);
+    attachRoomKickedSseListener(
+      es,
+      () => [latestMyActorId, config.myPlayerId, config.playerId],
+      (reason) => {
+      if (closed) return;
+      closed = true;
+      detachPagehide();
+      try {
+        es?.close();
+      } catch {
+        // Ignore close error
+      }
+      onRoomClosed?.(reason);
+    });
   } catch {
     es = null;
   }
 
   return () => {
     closed = true;
+    detachPagehide();
     try {
       es?.close();
     } catch {

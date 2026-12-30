@@ -8,6 +8,7 @@ import {
   type MutableRefObject,
 } from 'react';
 import { acquireArcadeAudio } from '../../lib/arcadeAudio';
+import { formatRoomClosedNotice } from '../shared/roomPresenceGuard';
 import { verifyBauCuaResult, type GameResultEnvelope } from '../../lib/gameResultVerifier';
 import { BauCuaDiceStage } from './BauCuaDiceStage';
 import { BauCuaModals } from './BauCuaModals';
@@ -161,8 +162,8 @@ export default function BauCuaGameOverlay({
           setServerVerifiedResult(snap.verifiedResult);
         }
       },
-      onRoomClosed: () => {
-        setBannerNote('Phòng chơi đã kết thúc hoặc đóng.');
+      onRoomClosed: (reason) => {
+        setBannerNote(formatRoomClosedNotice(reason));
       },
     });
   }, [activeConfig, isOnline]);

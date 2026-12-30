@@ -8,6 +8,7 @@ import {
   type MutableRefObject,
 } from 'react';
 import { acquireArcadeAudio, isDocumentHidden } from '../../lib/arcadeAudio';
+import { formatRoomClosedNotice } from '../shared/roomPresenceGuard';
 import {
   verifyBomberResult,
   type GameResultEnvelope,
@@ -287,7 +288,7 @@ export function BomberGameOverlay({
         }
       },
       (reason) => {
-        setRoomClosedBanner(reason ? `Phòng đã đóng: ${reason}` : 'Phòng trực tuyến đã đóng.');
+        setRoomClosedBanner(formatRoomClosedNotice(reason));
         setIsOnline(false);
       },
     );
