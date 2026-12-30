@@ -20,10 +20,12 @@ import {
 import { NavIcon } from '../components/NavIcons';
 import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useThemeLocale } from '../store/AppContext';
+import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
+import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
@@ -31,6 +33,7 @@ import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
 import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
+import './minigame/BomberHub.scss';
 
 const LEADERBOARD_TABS = [
   {
@@ -69,6 +72,15 @@ const LEADERBOARD_TABS = [
     activeIconColor: '#fef08a',
     filled: false,
   },
+  {
+    id: 'bomber' as const,
+    labelKey: 'minigame.switchBomber',
+    icon: 'bomb' as const,
+    activeTabCls: 'minigame-game-tab minigame-game-tab--bomber',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--bomber',
+    activeIconColor: '#fef08a',
+    filled: true,
+  },
 ];
 
 export function ArcadeLeaderboardScreen() {
@@ -78,7 +90,7 @@ export function ArcadeLeaderboardScreen() {
   const { t, locale, theme, themePreset } = useThemeLocale();
   const auth = useAuth();
 
-  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens'>('monopoly');
+  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber'>('monopoly');
   const [guestProfile, setGuestProfile] = useState<MiniGameGuestProfile | null>(() =>
     auth.isLoggedIn ? null : readStoredGuestProfile() ?? createFallbackGuestProfile(),
   );
@@ -147,6 +159,7 @@ export function ArcadeLeaderboardScreen() {
   const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeGame === 'gunny' });
   const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
   const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
+  const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
 
   const fetchMonopolyLeaderboard = useCallback(async () => {
     'background only';
@@ -193,6 +206,10 @@ export function ArcadeLeaderboardScreen() {
           kittens.handleClosedEvent();
           return;
         }
+        if (payload?.game === 'bomber') {
+          bomber.handleClosedEvent();
+          return;
+        }
         setLocalStats(readLocalMonopolyStats());
         void fetchMonopolyLeaderboard();
       },
@@ -209,6 +226,10 @@ export function ArcadeLeaderboardScreen() {
           kittens.handleScoreEvent(evt);
           return;
         }
+        if (evt.game === 'bomber') {
+          bomber.handleScoreEvent(evt);
+          return;
+        }
         setLocalStats(recordLocalMonopolyResult(evt));
         void fetchMonopolyLeaderboard();
       },
@@ -221,6 +242,8 @@ export function ArcadeLeaderboardScreen() {
     uno.handleScoreEvent,
     kittens.handleClosedEvent,
     kittens.handleScoreEvent,
+    bomber.handleClosedEvent,
+    bomber.handleScoreEvent,
   ]);
 
   const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
@@ -308,7 +331,7 @@ export function ArcadeLeaderboardScreen() {
               void uno.fetchLeaderboardAndHistory();
             }}
           />
-        ) : (
+        ) : activeGame === 'kittens' ? (
           <KittensLeaderboardSection
             {...commonLbProps}
             entries={kittens.lbEntries}
@@ -322,6 +345,22 @@ export function ArcadeLeaderboardScreen() {
             error={kittens.lbError}
             onRefresh={() => {
               void kittens.fetchLeaderboardAndHistory();
+            }}
+          />
+        ) : (
+          <BomberLeaderboardSection
+            {...commonLbProps}
+            entries={bomber.lbEntries}
+            myEntry={bomber.lbMyEntry}
+            localStats={bomber.localStats}
+            history={bomber.history}
+            historyLoading={bomber.historyLoading}
+            modeFilter={bomber.lbMode}
+            onChangeModeFilter={bomber.setLbMode}
+            loading={bomber.lbLoading}
+            error={bomber.lbError}
+            onRefresh={() => {
+              void bomber.fetchLeaderboardAndHistory();
             }}
           />
         )}

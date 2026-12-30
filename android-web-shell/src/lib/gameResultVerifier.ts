@@ -4,6 +4,12 @@ import type { MonopolyGameState } from '../components/monopoly/monopolyTypes';
 import type { UnoCard, UnoMatchState } from '../components/uno/unoTypes';
 import type { LocaleCode } from '../shell/shellTypes';
 import {
+  verifyBomberResult,
+  type BomberVerifiableMode,
+  type BomberVerifiablePlayer,
+  type BomberVerifiableState,
+} from './bomberResultVerifier';
+import {
   buildMatchDedupeKey,
   computeCanonicalDigest,
   generateFreshLocalMatchId,
@@ -25,6 +31,10 @@ export {
   generateFreshLocalMatchId,
   normalizeServerVerifiedResult,
   sha256Hex,
+  verifyBomberResult,
+  type BomberVerifiableMode,
+  type BomberVerifiablePlayer,
+  type BomberVerifiableState,
   type GameOutcome,
   type GameResultEnvelope,
   type MinigameSlug,

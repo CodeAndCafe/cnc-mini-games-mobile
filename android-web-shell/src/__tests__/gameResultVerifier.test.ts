@@ -24,6 +24,7 @@ import {
   normalizeServerVerifiedResult,
   resolveVerifiedBadgeMeta,
   sha256Hex,
+  verifyBomberResult,
   verifyGunnyResult,
   verifyKittensResult,
   verifyMonopolyResult,
@@ -395,6 +396,177 @@ describe('gameResultVerifier: SHA-256, 4-game valid/tampered verification, serve
     const bad = verifyKittensResult(tampered, { localActorId: 'p-ek', isOnline: false });
     expect(bad.integrityPassed).toBe(false);
     expect(bad.violations.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('verifies Bomber HD valid campaign victory, PvP draw/loss, and rejects tampered stage/stats/phase states', () => {
+    const winEnv = verifyBomberResult(
+      {
+        matchId: 'bm-local-1',
+        mode: 'campaign',
+        stage: 5,
+        phase: 'victory',
+        winnerId: 'p-bm',
+        isDraw: false,
+        ticks: 1800,
+        durationSec: 45,
+        bossKilled: true,
+        easterEggsFound: ['phin_coffee_rush', 'domino_oppenheimer'],
+        players: [
+          {
+            id: 'p-bm',
+            displayName: 'Bomber Hero',
+            isBot: false,
+            alive: true,
+            score: 4200,
+            kills: 0,
+            monstersKilled: 9,
+            cratesBroken: 18,
+            powerupsCollected: 5,
+          },
+        ],
+      },
+      { localActorId: 'p-bm', isOnline: false },
+    );
+    expect(winEnv.integrityPassed).toBe(true);
+    expect(winEnv.gameSlug).toBe('bomber');
+    expect(winEnv.outcome).toBe('win');
+    expect(winEnv.digest).toHaveLength(64);
+
+    const drawEnv = verifyBomberResult(
+      {
+        matchId: 'bm-pvp-draw',
+        mode: 'ai_battle',
+        stage: 0,
+        phase: 'draw',
+        winnerId: null,
+        isDraw: true,
+        ticks: 2400,
+        durationSec: 60,
+        players: [
+          {
+            id: 'p-bm',
+            displayName: 'Bomber Hero',
+            isBot: false,
+            alive: false,
+            score: 1200,
+            kills: 1,
+            monstersKilled: 0,
+            cratesBroken: 8,
+            powerupsCollected: 2,
+          },
+          {
+            id: 'bot-1',
+            displayName: 'Bot 1',
+            isBot: true,
+            alive: false,
+            score: 1200,
+            kills: 1,
+            monstersKilled: 0,
+            cratesBroken: 6,
+            powerupsCollected: 2,
+          },
+        ],
+      },
+      { localActorId: 'p-bm', isOnline: false },
+    );
+    expect(drawEnv.integrityPassed).toBe(true);
+    expect(drawEnv.isDraw).toBe(true);
+    expect(drawEnv.outcome).toBe('draw');
+
+    const badEnv = verifyBomberResult(
+      {
+        matchId: 'bm-tampered',
+        mode: 'campaign',
+        stage: 99,
+        phase: 'playing',
+        winnerId: 'p-bm',
+        isDraw: false,
+        ticks: -5,
+        durationSec: -10,
+        players: [
+          {
+            id: 'p-bm',
+            displayName: 'Cheater',
+            isBot: false,
+            alive: false,
+            score: -50,
+            kills: -1,
+            monstersKilled: 0,
+            cratesBroken: 0,
+            powerupsCollected: 0,
+          },
+        ],
+      },
+      { localActorId: 'p-bm', isOnline: false },
+    );
+    expect(badEnv.integrityPassed).toBe(false);
+    expect(badEnv.violations.length).toBeGreaterThanOrEqual(4);
+
+    // Solo Campaign /runs/{id}/complete serverVerifiedResult must be preserved even with isOnline: false
+    const srvRunEnv = verifyBomberResult(
+      {
+        matchId: 'bm-run-1',
+        mode: 'campaign',
+        stage: 3,
+        phase: 'victory',
+        winnerId: 'p-bm',
+        isDraw: false,
+        ticks: 1200,
+        durationSec: 30,
+        players: [
+          {
+            id: 'p-bm',
+            displayName: 'Bomber Hero',
+            isBot: false,
+            alive: true,
+            score: 2600,
+            kills: 0,
+            monstersKilled: 7,
+            cratesBroken: 14,
+            powerupsCollected: 4,
+          },
+        ],
+      },
+      {
+        localActorId: 'p-bm',
+        isOnline: false,
+        serverVerifiedResult: {
+          schemaVersion: 1,
+          gameSlug: 'bomber',
+          matchId: 'bm-run-1',
+          mode: 'campaign',
+          outcome: 'win',
+          winnerId: 'p-bm',
+          winnerTeam: null,
+          isDraw: false,
+          turns: 30,
+          durationSec: 30,
+          rankedEligible: true,
+          integrityPassed: true,
+          verificationSource: 'server_verified',
+          digest: 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+          verifiedAt: '2026-12-30T01:00:00Z',
+          checks: [{ code: 'duration_plausible', passed: true, detail: 'ok' }],
+          violations: [],
+          standings: [
+            {
+              playerId: 'p-bm',
+              displayName: 'Bomber Hero',
+              rank: 1,
+              outcome: 'win',
+              score: 2600,
+              eloDelta: 15,
+              isBot: false,
+            },
+          ],
+        },
+      },
+    );
+    expect(srvRunEnv.verificationSource).toBe('server_verified');
+    expect(srvRunEnv.rankedEligible).toBe(true);
+    expect(srvRunEnv.digest).toBe(
+      'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+    );
   });
 
   it('normalizes server_verified envelopes safely and resolves vi/en/ja badge metadata', () => {

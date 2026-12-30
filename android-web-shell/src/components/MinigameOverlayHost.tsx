@@ -8,6 +8,8 @@ import type {
   MonopolyScoreReport,
 } from './monopoly/monopolyTypes';
 import type {
+  BomberOverlayConfig,
+  BomberOverlayScoreReport,
   KittensOverlayConfig,
   KittensOverlayScoreReport,
   UnoOverlayConfig,
@@ -23,6 +25,9 @@ const UnoGameOverlay = lazy(
 );
 const KittensGameOverlay = lazy(
   () => import(/* webpackChunkName: "kittens-game" */ './kittens/KittensGameOverlay'),
+);
+const BomberGameOverlay = lazy(
+  () => import(/* webpackChunkName: "bomber-game" */ './bomber/BomberGameOverlay'),
 );
 
 export interface MinigameOverlayHostProps {
@@ -45,10 +50,14 @@ export interface MinigameOverlayHostProps {
   kittensBackHandlerRef: MutableRefObject<(() => boolean) | null>;
   onKittensScoreUpdated: (report: KittensOverlayScoreReport) => void;
   onCloseKittens: () => void;
+  bomberConfig: BomberOverlayConfig | null;
+  bomberBackHandlerRef: MutableRefObject<(() => boolean) | null>;
+  onBomberScoreUpdated: (report: BomberOverlayScoreReport) => void;
+  onCloseBomber: () => void;
 }
 
 /**
- * Shared lazy-loaded overlay host for all 4 playable React 19 mini-games,
+ * Shared lazy-loaded overlay host for all 5 playable React 19 mini-games,
  * mounted identically by both `android-web-shell` and `web-preview`.
  */
 export function MinigameOverlayHost({
@@ -71,6 +80,10 @@ export function MinigameOverlayHost({
   kittensBackHandlerRef,
   onKittensScoreUpdated,
   onCloseKittens,
+  bomberConfig,
+  bomberBackHandlerRef,
+  onBomberScoreUpdated,
+  onCloseBomber,
 }: MinigameOverlayHostProps) {
   return (
     <>
@@ -126,6 +139,20 @@ export function MinigameOverlayHost({
             backHandlerRef={kittensBackHandlerRef}
             onScoreUpdated={onKittensScoreUpdated}
             onClose={onCloseKittens}
+          />
+        </Suspense>
+      )}
+
+      {bomberConfig && (
+        <Suspense fallback={null}>
+          <BomberGameOverlay
+            config={bomberConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={bomberBackHandlerRef}
+            onScoreUpdated={onBomberScoreUpdated}
+            onClose={onCloseBomber}
           />
         </Suspense>
       )}

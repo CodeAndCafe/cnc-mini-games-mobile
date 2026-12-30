@@ -66,7 +66,8 @@ export type NavIconName =
   | 'backspace'
   | 'trophy'
   | 'crown'
-  | 'dice';
+  | 'dice'
+  | 'bomb';
 
 export interface NavIconProps {
   name: NavIconName;
@@ -201,6 +202,7 @@ const EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         trophy: '<path d="M7.5 4.25h9v5.25a4.5 4.5 0 0 1-9 0V4.25Z" ~S/><path d="M7.5 6.25H4.25a1.75 1.75 0 0 0 0 3.5h1.5A3.25 3.25 0 0 0 7.5 9.2M16.5 6.25h3.25a1.75 1.75 0 0 1 0 3.5h-1.5a3.25 3.25 0 0 1-1.75-.55" ~S/><path d="M12 14v4.25M8.5 19.75h7" ~S/>',
         crown: `<path d="${CROWN_PATH}" ~S/><path d="M4.5 20.25h15" ~S/>`,
         dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5" ~S/><circle cx="8.5" cy="8.5" r="1.15" fill="~C"/><circle cx="15.5" cy="8.5" r="1.15" fill="~C"/><circle cx="12" cy="12" r="1.15" fill="~C"/><circle cx="8.5" cy="15.5" r="1.15" fill="~C"/><circle cx="15.5" cy="15.5" r="1.15" fill="~C"/>',
+        bomb: '<circle cx="10.5" cy="14" r="6.75" ~S/><path d="M14.75 9.25l2-2M17 4.25l.75 1.5M20.25 7.5l-1.5.75M19.5 4.5l-1.25 1.25" ~S/>',
       };
 
 const FILLED_COLD_ICONS: Partial<Record<NavIconName, string>> = {
@@ -223,6 +225,7 @@ const FILLED_EXTRA_ICONS: Partial<Record<NavIconName, string>> =
         video: '<rect x="2.5" y="6" width="13.5" height="12" rx="2.5" ~F/><path d="M16 10.1l5.25-3.1a.75.75 0 0 1 1.15.64v8.72a.75.75 0 0 1-1.15.64L16 13.9v-3.8Z" ~F/>',
         star: `<path d="${STAR_PATH}" ~F/>`,
         crown: `<path d="${CROWN_PATH}" ~F/><path d="M4.5 20.25h15" ~S/>`,
+        bomb: '<circle cx="10.5" cy="14" r="6.75" ~F/><path d="M14.75 9.25l2-2M17 4.25l.75 1.5M20.25 7.5l-1.5.75M19.5 4.5l-1.25 1.25" ~S/>',
       };
 
 function getSvgInnerMarkup(name: NavIconName, color: string, filled: boolean): string {

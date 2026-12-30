@@ -33,8 +33,10 @@ import {
   resolveTheme,
 } from './themeSurface';
 import {
+  parseBomberOverlayConfig,
   parseKittensOverlayConfig,
   parseUnoOverlayConfig,
+  type BomberOverlayConfig,
   type KittensOverlayConfig,
   type UnoOverlayConfig,
 } from './useMinigameOverlayState';
@@ -425,7 +427,9 @@ export function applyOverlayBridgeAction(params: {
     | 'minigame.openUno'
     | 'minigame.closeUno'
     | 'minigame.openKittens'
-    | 'minigame.closeKittens';
+    | 'minigame.closeKittens'
+    | 'minigame.openBomber'
+    | 'minigame.closeBomber';
   data: Record<string, unknown> | undefined;
   activeLocaleRef: MutableRefObject<LocaleCode>;
   activeThemeRef: MutableRefObject<ThemeMode>;
@@ -441,6 +445,8 @@ export function applyOverlayBridgeAction(params: {
     setUnoConfig: (cfg: UnoOverlayConfig | null) => void;
     kittensConfigRef: MutableRefObject<KittensOverlayConfig | null>;
     setKittensConfig: (cfg: KittensOverlayConfig | null) => void;
+    bomberConfigRef: MutableRefObject<BomberOverlayConfig | null>;
+    setBomberConfig: (cfg: BomberOverlayConfig | null) => void;
   };
   syncCanGoBack: () => void;
 }) {
@@ -499,10 +505,24 @@ export function applyOverlayBridgeAction(params: {
     params.syncCanGoBack();
     return { ok: true };
   }
-  params.minigame.kittensConfigRef.current = null;
-  params.minigame.setKittensConfig(null);
+  if (params.name === 'minigame.closeKittens') {
+    params.minigame.kittensConfigRef.current = null;
+    params.minigame.setKittensConfig(null);
+    params.syncCanGoBack();
+    params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'kittens' }]);
+    return { ok: true };
+  }
+  if (params.name === 'minigame.openBomber') {
+    const parsed = parseBomberOverlayConfig(params.data, defaults);
+    params.minigame.bomberConfigRef.current = parsed;
+    params.minigame.setBomberConfig(parsed);
+    params.syncCanGoBack();
+    return { ok: true };
+  }
+  params.minigame.bomberConfigRef.current = null;
+  params.minigame.setBomberConfig(null);
   params.syncCanGoBack();
-  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'kittens' }]);
+  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'bomber' }]);
   return { ok: true };
 }
 

@@ -1,6 +1,6 @@
 import { getLynxRuntime } from './runtime';
 
-export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens';
+export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber';
 
 export interface MinigameScoreUpdatedEvent {
   game?: MinigameKind;
@@ -21,6 +21,13 @@ export interface MinigameScoreUpdatedEvent {
   combosPlayed?: number;
   cardsDrawn?: number;
   survived?: boolean;
+  kills?: number;
+  monstersKilled?: number;
+  cratesBroken?: number;
+  powerupsCollected?: number;
+  stage?: number;
+  bossKilled?: boolean;
+  easterEggsFound?: string[];
   myRank?: number;
   won?: boolean;
   isDraw?: boolean;
@@ -39,7 +46,10 @@ export interface MinigameScoreUpdatedEvent {
     | 'party'
     | 'no_mercy'
     | 'imploding'
-    | 'chaos';
+    | 'chaos'
+    | 'campaign'
+    | 'survival'
+    | 'ai_battle';
   isOfflineLocal?: boolean;
 }
 
@@ -63,6 +73,7 @@ function parseMinigameKind(raw: unknown): MinigameKind {
   if (raw === 'gunny') return 'gunny';
   if (raw === 'uno') return 'uno';
   if (raw === 'kittens') return 'kittens';
+  if (raw === 'bomber') return 'bomber';
   return 'monopoly';
 }
 
@@ -115,11 +126,19 @@ export function subscribeMinigameHostEvents(handlers: {
         rawMode === 'party' ||
         rawMode === 'no_mercy' ||
         rawMode === 'imploding' ||
-        rawMode === 'chaos'
+        rawMode === 'chaos' ||
+        rawMode === 'campaign' ||
+        rawMode === 'survival' ||
+        rawMode === 'ai_battle'
           ? rawMode
-          : game === 'uno' || game === 'kittens'
-            ? 'classic'
-            : 'solo_ai';
+          : game === 'bomber'
+            ? 'campaign'
+            : game === 'uno' || game === 'kittens'
+              ? 'classic'
+              : 'solo_ai';
+      const rawEggs = Array.isArray(rec.easterEggsFound)
+        ? rec.easterEggsFound.filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
+        : undefined;
       handlers.onScoreUpdated?.({
         game,
         winnerId: asString(rec.winnerId) || undefined,
@@ -139,6 +158,13 @@ export function subscribeMinigameHostEvents(handlers: {
         combosPlayed: asNumber(rec.combosPlayed, 0),
         cardsDrawn: asNumber(rec.cardsDrawn, 0),
         survived: asBoolean(rec.survived, asBoolean(rec.won, false)),
+        kills: asNumber(rec.kills, 0),
+        monstersKilled: asNumber(rec.monstersKilled, 0),
+        cratesBroken: asNumber(rec.cratesBroken, 0),
+        powerupsCollected: asNumber(rec.powerupsCollected, 0),
+        stage: asNumber(rec.stage, 0),
+        bossKilled: asBoolean(rec.bossKilled, false),
+        easterEggsFound: rawEggs,
         myRank: asNumber(rec.myRank, 0),
         won: asBoolean(rec.won, false),
         isDraw: asBoolean(rec.isDraw, false),

@@ -178,10 +178,11 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       </AppProvider>,
     );
 
-    // All 4 game switcher tabs are present
+    // All 5 game switcher tabs are present
     const tabs = container.querySelectorAll('.minigame-game-tab');
-    expect(tabs.length).toBe(4);
+    expect(tabs.length).toBe(5);
     expect(getByText('Mèo Nổ')).toBeTruthy();
+    expect(getByText('Đặt Boom HD')).toBeTruthy();
 
     fireEvent.tap(getByText('Mèo Nổ'));
 
@@ -386,9 +387,10 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
     expect(parsedVi.minigame.switchGunny).toBe('Gunny II');
     expect(parsedVi.minigame.switchMonopoly).toBe('Ai Là Tỷ Phú');
     expect(parsedVi.minigame.switchKittens).toBe('Mèo Nổ');
-    for (const key of ['switchMonopoly', 'switchGunny', 'switchUno', 'switchKittens'] as const) {
+    expect(parsedVi.minigame.switchBomber).toBe('Đặt Boom HD');
+    for (const key of ['switchMonopoly', 'switchGunny', 'switchUno', 'switchKittens', 'switchBomber'] as const) {
       const label = String(parsedVi.minigame[key] ?? '');
-      expect(label.length, `vi.json ${key} too long for 2x2 390px tab: ${label}`).toBeLessThanOrEqual(17);
+      expect(label.length, `vi.json ${key} too long for switcher tab: ${label}`).toBeLessThanOrEqual(17);
     }
 
     const viKittensKeys = Object.keys(

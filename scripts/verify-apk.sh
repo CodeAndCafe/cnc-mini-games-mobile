@@ -149,10 +149,10 @@ else
 fi
 
 WEBP_COUNT="$(grep -cE "assets/mobile/minigames/.*\.webp" <<<"$ZIP_LIST" || true)"
-if [[ "$WEBP_COUNT" -ge 83 ]]; then
+if [[ "$WEBP_COUNT" -ge 85 ]]; then
   pass "All ${WEBP_COUNT} mini-game .webp art assets bundled offline"
 else
-  fail "Expected >= 83 mini-game .webp assets, found ${WEBP_COUNT}"
+  fail "Expected >= 85 mini-game .webp assets, found ${WEBP_COUNT}"
 fi
 
 if grep -q "assets/mobile/main.lynx.bundle" <<<"$ZIP_LIST"; then

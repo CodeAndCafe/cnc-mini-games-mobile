@@ -11,6 +11,7 @@ import { resetNativeStorageForTest } from '../lib/nativeStorage';
 import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
 import { AppearanceLanguageSheet } from '../screens/auth/AppearanceLanguageSheet';
 import { RAUTHY_ACCOUNT_PORTAL_URL } from '../screens/auth/authValidation';
+import { BomberLobbySheet } from '../screens/minigame/BomberLobbySheet';
 import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
 import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
 import { RoomLobbySheet } from '../screens/minigame/RoomLobbySheet';
@@ -97,13 +98,14 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
     });
 
-    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 4 games
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 5 games
     fireEvent.tap(getByText('Xếp hạng'));
     await waitFor(() => {
       expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
       expect(getByText('Gunny II')).toBeTruthy();
       expect(getByText('UNO HD')).toBeTruthy();
       expect(getByText('Mèo Nổ')).toBeTruthy();
+      expect(getByText('Đặt Boom HD')).toBeTruthy();
     });
 
     // Switch to Account tab -> renders Guest Login/Profile & Theme/Language Settings
@@ -171,6 +173,13 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       if (url.endsWith('/api/minigames/kittens/rooms') && method === 'POST') {
         return Promise.resolve(
           new Response(JSON.stringify({ room: makeWaitingRoom('ek-room-1', 'EK111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/bomber/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('bm-room-1', 'BM111') }), {
             status: 200,
           }),
         );
@@ -368,6 +377,39 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     // Leave active room works for KittensLobbySheet too
     expect(ekOnClose).toHaveBeenCalledTimes(1);
     ekView.unmount();
+
+    // 5. BomberLobbySheet: create waiting room -> tap backdrop calls /leave
+    const bmOnClose = vi.fn();
+    const bmView = render(
+      <BomberLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        mapId="cafe_plaza"
+        characterId="classic"
+        maxPlayers={4}
+        aiDifficulty="medium"
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={bmOnClose}
+      />,
+    );
+    fireEvent.tap(bmView.getByText('minigame.createAction'));
+    await flush();
+    expect(bmView.getByText('BM111')).toBeTruthy();
+    fireEvent.tap(bmView.container.querySelector('.minigame-lobby-backdrop')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/bomber/rooms/bm-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(bmOnClose).toHaveBeenCalledTimes(1);
+    bmView.unmount();
   });
 
   it('launches Rauthy OIDC SSO from ProfileScreen to api-mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {

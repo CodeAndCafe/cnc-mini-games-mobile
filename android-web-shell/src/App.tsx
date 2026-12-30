@@ -237,6 +237,10 @@ export function App() {
         kittensBackHandlerRef={host.kittensBackHandlerRef}
         onKittensScoreUpdated={host.handleKittensScoreUpdated}
         onCloseKittens={host.handleCloseKittens}
+        bomberConfig={host.bomberConfig}
+        bomberBackHandlerRef={host.bomberBackHandlerRef}
+        onBomberScoreUpdated={host.handleBomberScoreUpdated}
+        onCloseBomber={host.handleCloseBomber}
       />
     </div>
   );

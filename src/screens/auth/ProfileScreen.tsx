@@ -6,6 +6,7 @@ import {
   ensureGuestSession,
   hydrateStoredGuestSession,
   logoutAuth,
+  readLocalBomberStats,
   readLocalGunnyStats,
   readLocalKittensStats,
   readLocalMonopolyStats,
@@ -224,13 +225,15 @@ export function ProfileScreen() {
   const gunnyLocal = readLocalGunnyStats();
   const unoLocal = readLocalUnoStats();
   const kittensLocal = readLocalKittensStats();
+  const bomberLocal = readLocalBomberStats();
   const totalLocalMatches =
     monopolyLocal.gamesPlayed +
     gunnyLocal.gamesPlayed +
     unoLocal.matchesPlayed +
-    kittensLocal.matchesPlayed;
+    kittensLocal.matchesPlayed +
+    bomberLocal.matchesPlayed;
   const totalLocalWins =
-    monopolyLocal.wins + gunnyLocal.wins + unoLocal.wins + kittensLocal.wins;
+    monopolyLocal.wins + gunnyLocal.wins + unoLocal.wins + kittensLocal.wins + bomberLocal.wins;
 
   const cleanUsername = auth.user?.username?.trim() || '';
   const displayName = auth.isLoggedIn

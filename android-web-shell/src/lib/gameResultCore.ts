@@ -1,4 +1,4 @@
-export type MinigameSlug = 'monopoly' | 'gunny' | 'uno' | 'kittens';
+export type MinigameSlug = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber';
 export type GameOutcome = 'win' | 'loss' | 'draw';
 export type VerificationSource = 'server_verified' | 'local_verified';
 
@@ -251,7 +251,8 @@ export function normalizeServerVerifiedResult(
     rec.gameSlug === 'monopoly' ||
     rec.gameSlug === 'gunny' ||
     rec.gameSlug === 'uno' ||
-    rec.gameSlug === 'kittens'
+    rec.gameSlug === 'kittens' ||
+    rec.gameSlug === 'bomber'
       ? rec.gameSlug
       : opts.expectedGameSlug;
 

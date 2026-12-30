@@ -121,6 +121,68 @@ export interface KittensOverlayScoreReport {
   verifiedResult?: GameResultEnvelope;
 }
 
+export type BomberOverlayMode = 'campaign' | 'survival' | 'ai_battle' | 'online_pvp';
+export type BomberMapId =
+  | 'cafe_plaza'
+  | 'ice_cavern'
+  | 'conveyor_factory'
+  | 'portal_lab'
+  | 'lava_forge'
+  | 'neon_cyber'
+  | 'server_404';
+export type BomberCharacterId =
+  | 'classic'
+  | 'cyber'
+  | 'ninja'
+  | 'barista'
+  | 'golden'
+  | 'glitch';
+export type BomberAiDifficulty = 'easy' | 'medium' | 'hard';
+
+export interface BomberOverlayConfig {
+  mode: BomberOverlayMode;
+  stage: number;
+  mapId: BomberMapId;
+  characterId: BomberCharacterId;
+  maxPlayers: 2 | 3 | 4;
+  aiDifficulty: BomberAiDifficulty;
+  isSoloAi: boolean;
+  playerType: 'user' | 'guest';
+  playerId: string;
+  playerName: string;
+  isGuest: boolean;
+  accessToken?: string | null;
+  guestToken?: string | null;
+  apiBaseUrl: string;
+  roomId?: string;
+  roomCode?: string;
+  myPlayerId?: string;
+  initialState?: Record<string, unknown> | null;
+  locale: LocaleCode;
+  theme: ThemeMode;
+  themePreset: ThemePresetId;
+}
+
+export interface BomberOverlayScoreReport {
+  game?: 'bomber';
+  mode?: BomberOverlayMode;
+  stage?: number;
+  won: boolean;
+  isDraw?: boolean;
+  myRank?: number;
+  score: number;
+  eloDelta: number;
+  kills?: number;
+  monstersKilled?: number;
+  cratesBroken?: number;
+  powerupsCollected?: number;
+  bossKilled?: boolean;
+  easterEggsFound?: string[];
+  isOfflineLocal?: boolean;
+  dedupeKey?: string;
+  verifiedResult?: GameResultEnvelope;
+}
+
 const DEFAULT_UNO_RULES_BY_MODE: Record<UnoOverlayMode, UnoOverlayRulesConfig> = {
   classic: {
     mode: 'classic',
@@ -391,6 +453,102 @@ export function parseKittensOverlayConfig(
   };
 }
 
+export function parseBomberOverlayConfig(
+  data: Record<string, unknown> | undefined,
+  defaults: {
+    locale: LocaleCode;
+    theme: ThemeMode;
+    themePreset: ThemePresetId;
+    apiBaseUrl: string;
+  },
+): BomberOverlayConfig {
+  const rec = data ?? {};
+  const rawMode = typeof rec.mode === 'string' ? rec.mode : 'campaign';
+  const mode: BomberOverlayMode =
+    rawMode === 'survival' || rawMode === 'ai_battle' || rawMode === 'online_pvp'
+      ? rawMode
+      : 'campaign';
+  const rawStage = typeof rec.stage === 'number' && Number.isFinite(rec.stage) ? Math.round(rec.stage) : 1;
+  const stage = Math.max(1, Math.min(11, rawStage));
+  const rawMap = typeof rec.mapId === 'string' ? rec.mapId : 'cafe_plaza';
+  const mapId: BomberMapId =
+    rawMap === 'ice_cavern' ||
+    rawMap === 'conveyor_factory' ||
+    rawMap === 'portal_lab' ||
+    rawMap === 'lava_forge' ||
+    rawMap === 'neon_cyber' ||
+    rawMap === 'server_404'
+      ? rawMap
+      : 'cafe_plaza';
+  const rawChar = typeof rec.characterId === 'string' ? rec.characterId : 'classic';
+  const characterId: BomberCharacterId =
+    rawChar === 'cyber' ||
+    rawChar === 'ninja' ||
+    rawChar === 'barista' ||
+    rawChar === 'golden' ||
+    rawChar === 'glitch'
+      ? rawChar
+      : 'classic';
+  const rawMax = typeof rec.maxPlayers === 'number' ? Math.round(rec.maxPlayers) : 4;
+  const maxPlayers: 2 | 3 | 4 = rawMax <= 2 ? 2 : rawMax === 3 ? 3 : 4;
+  const rawDiff = typeof rec.aiDifficulty === 'string' ? rec.aiDifficulty : 'medium';
+  const aiDifficulty: BomberAiDifficulty =
+    rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
+  const locale: LocaleCode = 'vi';
+  const theme: ThemeMode =
+    rec.theme === 'light' || rec.theme === 'dark' ? rec.theme : defaults.theme;
+  const themePreset: ThemePresetId =
+    typeof rec.themePreset === 'string' && rec.themePreset.trim()
+      ? (rec.themePreset as ThemePresetId)
+      : defaults.themePreset;
+  const playerType: 'user' | 'guest' = rec.playerType === 'user' ? 'user' : 'guest';
+  const isGuest = typeof rec.isGuest === 'boolean' ? rec.isGuest : playerType === 'guest';
+
+  return {
+    mode,
+    stage,
+    mapId,
+    characterId,
+    maxPlayers,
+    aiDifficulty,
+    isSoloAi: typeof rec.isSoloAi === 'boolean' ? rec.isSoloAi : !rec.roomId,
+    playerType,
+    playerId:
+      typeof rec.playerId === 'string' && rec.playerId.trim()
+        ? rec.playerId.trim()
+        : 'bomber-self',
+    playerName:
+      typeof rec.playerName === 'string' && rec.playerName.trim()
+        ? rec.playerName.trim()
+        : 'Bomber Player',
+    isGuest,
+    accessToken:
+      typeof rec.accessToken === 'string' && rec.accessToken.trim()
+        ? rec.accessToken.trim()
+        : null,
+    guestToken:
+      typeof rec.guestToken === 'string' && rec.guestToken.trim() ? rec.guestToken.trim() : null,
+    apiBaseUrl:
+      typeof rec.apiBaseUrl === 'string' && rec.apiBaseUrl.trim()
+        ? rec.apiBaseUrl.trim().replace(/\/+$/, '')
+        : defaults.apiBaseUrl,
+    ...(typeof rec.roomId === 'string' && rec.roomId.trim() ? { roomId: rec.roomId.trim() } : {}),
+    ...(typeof rec.roomCode === 'string' && rec.roomCode.trim()
+      ? { roomCode: rec.roomCode.trim() }
+      : {}),
+    ...(typeof rec.myPlayerId === 'string' && rec.myPlayerId.trim()
+      ? { myPlayerId: rec.myPlayerId.trim() }
+      : {}),
+    initialState:
+      rec.initialState && typeof rec.initialState === 'object'
+        ? (rec.initialState as Record<string, unknown>)
+        : null,
+    locale,
+    theme,
+    themePreset,
+  };
+}
+
 export interface UseMinigameOverlayStateParams {
   lynxViewRef: MutableRefObject<LynxViewElement | null>;
   syncCanGoBackRef: MutableRefObject<() => void>;
@@ -404,6 +562,7 @@ export function useMinigameOverlayState({
   const [gunnyConfig, setGunnyConfig] = useState<GunnyLaunchConfig | null>(null);
   const [unoConfig, setUnoConfig] = useState<UnoOverlayConfig | null>(null);
   const [kittensConfig, setKittensConfig] = useState<KittensOverlayConfig | null>(null);
+  const [bomberConfig, setBomberConfig] = useState<BomberOverlayConfig | null>(null);
 
   const monopolyConfigRef = useRef<MonopolyLaunchConfig | null>(monopolyConfig);
   monopolyConfigRef.current = monopolyConfig;
@@ -420,6 +579,10 @@ export function useMinigameOverlayState({
   const kittensConfigRef = useRef<KittensOverlayConfig | null>(kittensConfig);
   kittensConfigRef.current = kittensConfig;
   const kittensBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const bomberConfigRef = useRef<BomberOverlayConfig | null>(bomberConfig);
+  bomberConfigRef.current = bomberConfig;
+  const bomberBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   const handleCloseMonopoly = useCallback(() => {
     monopolyConfigRef.current = null;
@@ -485,18 +648,41 @@ export function useMinigameOverlayState({
     [lynxViewRef],
   );
 
+  const handleCloseBomber = useCallback(() => {
+    bomberConfigRef.current = null;
+    setBomberConfig(null);
+    syncCanGoBackRef.current();
+    lynxViewRef.current?.sendGlobalEvent('minigameClosed', [{ game: 'bomber' }]);
+  }, [lynxViewRef, syncCanGoBackRef]);
+
+  const handleBomberScoreUpdated = useCallback(
+    (report: BomberOverlayScoreReport) => {
+      lynxViewRef.current?.sendGlobalEvent('minigameScoreUpdated', [
+        { ...report, game: 'bomber' } as unknown as Record<string, never>,
+      ]);
+    },
+    [lynxViewRef],
+  );
+
   const isAnyOverlayActive = useCallback(
     (): boolean =>
       Boolean(
         monopolyConfigRef.current ||
           gunnyConfigRef.current ||
           unoConfigRef.current ||
-          kittensConfigRef.current,
+          kittensConfigRef.current ||
+          bomberConfigRef.current,
       ),
     [],
   );
 
   const handleMinigameBack = useCallback((): boolean => {
+    if (bomberConfigRef.current) {
+      if (!bomberBackHandlerRef.current?.()) {
+        handleCloseBomber();
+      }
+      return true;
+    }
     if (kittensConfigRef.current) {
       if (!kittensBackHandlerRef.current?.()) {
         handleCloseKittens();
@@ -522,9 +708,17 @@ export function useMinigameOverlayState({
       return true;
     }
     return false;
-  }, [handleCloseGunny, handleCloseKittens, handleCloseMonopoly, handleCloseUno]);
+  }, [
+    handleCloseBomber,
+    handleCloseGunny,
+    handleCloseKittens,
+    handleCloseMonopoly,
+    handleCloseUno,
+  ]);
 
-  const hasActiveOverlay = Boolean(monopolyConfig || gunnyConfig || unoConfig || kittensConfig);
+  const hasActiveOverlay = Boolean(
+    monopolyConfig || gunnyConfig || unoConfig || kittensConfig || bomberConfig,
+  );
 
   return {
     monopolyConfig,
@@ -543,6 +737,10 @@ export function useMinigameOverlayState({
     setKittensConfig,
     kittensConfigRef,
     kittensBackHandlerRef,
+    bomberConfig,
+    setBomberConfig,
+    bomberConfigRef,
+    bomberBackHandlerRef,
     hasActiveOverlay,
     isAnyOverlayActive,
     handleCloseMonopoly,
@@ -553,6 +751,8 @@ export function useMinigameOverlayState({
     handleUnoScoreUpdated,
     handleCloseKittens,
     handleKittensScoreUpdated,
+    handleCloseBomber,
+    handleBomberScoreUpdated,
     handleMinigameBack,
   };
 }

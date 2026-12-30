@@ -33,6 +33,9 @@ import {
 import { NavIcon } from '../components/NavIcons';
 import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useNavigation, useThemeLocale } from '../store/AppContext';
+import { BomberHubCard } from './minigame/BomberHubCard';
+import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
+import { BomberLobbySheet } from './minigame/BomberLobbySheet';
 import { GunnyHubCard } from './minigame/GunnyHubCard';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
 import { GunnyLobbySheet } from './minigame/GunnyLobbySheet';
@@ -46,6 +49,7 @@ import { RoomLobbySheet, type RoomLobbyMode } from './minigame/RoomLobbySheet';
 import { UnoHubCard } from './minigame/UnoHubCard';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import { UnoLobbySheet } from './minigame/UnoLobbySheet';
+import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
@@ -53,6 +57,7 @@ import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
 import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
+import './minigame/BomberHub.scss';
 
 const GAME_SWITCHER_TABS = [
   {
@@ -90,6 +95,15 @@ const GAME_SWITCHER_TABS = [
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--kittens',
     activeIconColor: '#fef08a',
     filled: false,
+  },
+  {
+    id: 'bomber' as const,
+    labelKey: 'minigame.switchBomber',
+    icon: 'bomb' as const,
+    activeTabCls: 'minigame-game-tab minigame-game-tab--bomber',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--bomber',
+    activeIconColor: '#fef08a',
+    filled: true,
   },
 ];
 
@@ -133,7 +147,7 @@ export function MiniGameScreen() {
 
   const [lobbyOpen, setLobbyOpen] = useState(false);
   const [lobbyMode, setLobbyMode] = useState<RoomLobbyMode>('create');
-  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens'>('monopoly');
+  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber'>('monopoly');
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -196,6 +210,7 @@ export function MiniGameScreen() {
   const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeGame === 'gunny' });
   const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
   const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
+  const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
 
   const fetchLeaderboard = useCallback(async () => {
     'background only';
@@ -244,6 +259,10 @@ export function MiniGameScreen() {
           kittens.handleClosedEvent();
           return;
         }
+        if (payload?.game === 'bomber') {
+          bomber.handleClosedEvent();
+          return;
+        }
         setLocalStats(readLocalMonopolyStats());
         void fetchLeaderboard();
       },
@@ -260,6 +279,10 @@ export function MiniGameScreen() {
           kittens.handleScoreEvent(evt);
           return;
         }
+        if (evt.game === 'bomber') {
+          bomber.handleScoreEvent(evt);
+          return;
+        }
         const updated = recordLocalMonopolyResult(evt);
         setLocalStats(updated);
         void fetchLeaderboard();
@@ -273,16 +296,19 @@ export function MiniGameScreen() {
     uno.handleScoreEvent,
     kittens.handleClosedEvent,
     kittens.handleScoreEvent,
+    bomber.handleClosedEvent,
+    bomber.handleScoreEvent,
   ]);
 
   // Register Android back button when lobby sheet is open
   useEffect(() => {
-    if (!lobbyOpen && !gunny.lobbyOpen && !uno.lobbyOpen && !kittens.lobbyOpen) return;
+    if (!lobbyOpen && !gunny.lobbyOpen && !uno.lobbyOpen && !kittens.lobbyOpen && !bomber.lobbyOpen) return;
     return registerBackHandler('minigame-lobby-sheet', 45, () => {
       setLobbyOpen(false);
       gunny.setLobbyOpen(false);
       uno.setLobbyOpen(false);
       kittens.setLobbyOpen(false);
+      bomber.setLobbyOpen(false);
       return true;
     });
   }, [
@@ -293,6 +319,8 @@ export function MiniGameScreen() {
     uno.setLobbyOpen,
     kittens.lobbyOpen,
     kittens.setLobbyOpen,
+    bomber.lobbyOpen,
+    bomber.setLobbyOpen,
     registerBackHandler,
   ]);
 
@@ -731,7 +759,7 @@ export function MiniGameScreen() {
                 onRefresh={() => { void uno.fetchLeaderboardAndHistory(); }}
               />
             </>
-          ) : (
+          ) : activeGame === 'kittens' ? (
             <>
               <KittensHubCard
                 t={t}
@@ -766,6 +794,49 @@ export function MiniGameScreen() {
                 loading={kittens.lbLoading}
                 error={kittens.lbError}
                 onRefresh={() => { void kittens.fetchLeaderboardAndHistory(); }}
+              />
+            </>
+          ) : (
+            <>
+              <BomberHubCard
+                t={t}
+                locale={locale}
+                mode={bomber.mode}
+                onSelectMode={bomber.setMode}
+                stage={bomber.stage}
+                onSelectStage={bomber.setStage}
+                campaignBestStage={bomber.localStats.campaignBestStage}
+                freeStageMode={bomber.freeStageMode}
+                onToggleFreeStageMode={() => bomber.setFreeStageMode((prev) => !prev)}
+                secretStageUnlocked={bomber.secretStageUnlocked}
+                onTapHeroBadge={bomber.handleTapHeroBadge}
+                mapId={bomber.mapId}
+                onSelectMap={bomber.setMapId}
+                characterId={bomber.characterId}
+                onSelectCharacter={bomber.setCharacterId}
+                maxPlayers={bomber.maxPlayers}
+                onSelectMaxPlayers={bomber.setMaxPlayers}
+                aiDifficulty={bomber.aiDifficulty}
+                onSelectDifficulty={bomber.setAiDifficulty}
+                unlockedEggs={bomber.unlockedEggs}
+                launching={bomber.launching}
+                onLaunchGame={() => { void bomber.handleLaunchGame(); }}
+                onOpenCreateRoom={() => { bomber.setLobbyMode('create'); bomber.setLobbyOpen(true); }}
+                onOpenJoinRoom={() => { bomber.setLobbyMode('join'); bomber.setLobbyOpen(true); }}
+              />
+
+              <BomberLeaderboardSection
+                {...commonLbProps}
+                entries={bomber.lbEntries}
+                myEntry={bomber.lbMyEntry}
+                localStats={bomber.localStats}
+                history={bomber.history}
+                historyLoading={bomber.historyLoading}
+                modeFilter={bomber.lbMode}
+                onChangeModeFilter={bomber.setLbMode}
+                loading={bomber.lbLoading}
+                error={bomber.lbError}
+                onRefresh={() => { void bomber.fetchLeaderboardAndHistory(); }}
               />
             </>
           )}
@@ -833,6 +904,18 @@ export function MiniGameScreen() {
         avatarId={kittens.avatarId}
         onLaunchOnlineRoom={(room) => { void kittens.handleLaunchOnlineRoom(room); }}
         onClose={() => kittens.setLobbyOpen(false)}
+      />
+
+      <BomberLobbySheet
+        {...commonSheetProps}
+        open={bomber.lobbyOpen}
+        initialMode={bomber.lobbyMode}
+        mapId={bomber.mapId}
+        characterId={bomber.characterId}
+        maxPlayers={bomber.maxPlayers}
+        aiDifficulty={bomber.aiDifficulty}
+        onLaunchOnlineRoom={(room) => { void bomber.handleLaunchOnlineRoom(room); }}
+        onClose={() => bomber.setLobbyOpen(false)}
       />
     </>
   );

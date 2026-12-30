@@ -353,6 +353,8 @@ export function useLynxHostBridge<TProps extends LynxHostBridgeBaseProps>(
         case 'minigame.closeUno':
         case 'minigame.openKittens':
         case 'minigame.closeKittens':
+        case 'minigame.openBomber':
+        case 'minigame.closeBomber':
           return applyOverlayBridgeAction({
             name,
             data,
@@ -619,5 +621,9 @@ export function useLynxHostBridge<TProps extends LynxHostBridgeBaseProps>(
     kittensBackHandlerRef: minigame.kittensBackHandlerRef,
     handleCloseKittens: minigame.handleCloseKittens,
     handleKittensScoreUpdated: minigame.handleKittensScoreUpdated,
+    bomberConfig: minigame.bomberConfig,
+    bomberBackHandlerRef: minigame.bomberBackHandlerRef,
+    handleCloseBomber: minigame.handleCloseBomber,
+    handleBomberScoreUpdated: minigame.handleBomberScoreUpdated,
   };
 }
