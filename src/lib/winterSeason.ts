@@ -7,19 +7,15 @@ const MAX_MIDNIGHT_DELAY_MS = 24 * 60 * 60 * 1000;
 const MIN_MIDNIGHT_DELAY_MS = 1_000;
 
 /**
- * Returns true when the given local date falls inside the annual winter
- * snowfall schedule: December 10 through January 6 (inclusive), every year.
+ * Returns true year-round for any valid local date so ambient snowfall is
+ * available whenever the user has not disabled it via the Snowfall toggle.
+ * Live 2D/3D game arenas still pause/suppress snowfall to preserve 60 FPS.
  */
 export function isWinterSnowSeason(date: Date = new Date()): boolean {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return false;
   }
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  return (
-    (month === WINTER_SNOW_START_MONTH && day >= WINTER_SNOW_START_DAY) ||
-    (month === WINTER_SNOW_END_MONTH && day <= WINTER_SNOW_END_DAY)
-  );
+  return true;
 }
 
 /**

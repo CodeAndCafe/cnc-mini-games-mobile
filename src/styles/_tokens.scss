@@ -5,7 +5,7 @@
   --canvas-bg: #f2f2f7;
   --canvas-ambient: none;
   --surface-card: #ffffff;
-  --surface-elevated: #ffffff;
+  --surface-elevated: #f3f4f8;
   --surface-input: rgba(118, 118, 128, 0.10);
   --code-bg: #ebebf0;
   --color-11-opacity: rgba(242, 242, 247, 0.92);
@@ -36,8 +36,8 @@
   --info-ink: #0066cc;
   --warning-ink: #9a4408;
   --border-color-01: rgba(28, 28, 30, 0.34);
-  --border-subtle: rgba(60, 60, 67, 0.10);
-  --border-strong: rgba(60, 60, 67, 0.20);
+  --border-subtle: rgba(60, 60, 67, 0.14);
+  --border-strong: rgba(60, 60, 67, 0.22);
   --surface-pill: rgba(0, 113, 227, 0.10);
   --surface-control-tonal: rgba(118, 118, 128, 0.11);
   --danger-bg: rgba(255, 59, 48, 0.10);
@@ -54,14 +54,15 @@
   --surface-glass: var(--surface-glass-regular);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.28) 52%, rgba(255, 255, 255, 0.40) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(246, 246, 250, 0.66) 100%);
-  --surface-tab-active: rgba(255, 255, 255, 0.68);
-  --surface-tab-lens: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.46) 100%);
+  --surface-tab-active: rgba(28, 28, 30, 0.10);
+  --surface-tab-lens: linear-gradient(180deg, rgba(28, 28, 30, 0.11) 0%, rgba(28, 28, 30, 0.06) 100%);
   --glass-specular-inset: inset 0 1.25px 0.75px rgba(255, 255, 255, 0.95), inset 0 6px 14px rgba(255, 255, 255, 0.26), inset 0 -1.25px 2.5px rgba(0, 0, 0, 0.07);
   --glass-active-glow: inset 0 1.5px 1.5px rgba(255, 255, 255, 1), inset 0 0 18px rgba(255, 255, 255, 0.52), 0 6px 18px rgba(0, 0, 0, 0.08);
-  --tab-lens-shadow: inset 0 1.25px 0.75px rgba(255, 255, 255, 0.98), inset 0 -1px 2px rgba(0, 0, 0, 0.05), 0 2px 10px rgba(0, 0, 0, 0.06);
+  --tab-lens-shadow: inset 0 1px 0.75px rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(28, 28, 30, 0.14), 0 2px 8px rgba(0, 0, 0, 0.07);
   --tonal-specular-inset: inset 0 1px 0.5px rgba(255, 255, 255, 0.78);
   --tonal-active-glow: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 0 14px rgba(255, 255, 255, 0.45);
   --prominent-fill: #0071e3;
+  --accent: #0071e3;
   --prominent-fg: #ffffff;
   --prominent-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 58%);
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.50), 0 6px 18px rgba(0, 113, 227, 0.24);
@@ -151,6 +152,7 @@
   --tonal-specular-inset: inset 0 1px 0.5px rgba(255, 255, 255, 0.15);
   --tonal-active-glow: inset 0 1px 1px rgba(255, 255, 255, 0.34), inset 0 0 14px rgba(255, 255, 255, 0.14);
   --prominent-fill: #0a84ff;
+  --accent: #0a84ff;
   --prominent-fg: #ffffff;
   --prominent-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 58%);
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.44), 0 6px 20px rgba(10, 132, 255, 0.28);
@@ -190,7 +192,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #5e4434, #261b14);
   --glass-gradient: linear-gradient(180deg, rgba(255, 253, 249, 0.62) 0%, rgba(246, 241, 234, 0.32) 52%, rgba(255, 251, 245, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 253, 249, 0.80) 0%, rgba(246, 241, 234, 0.70) 100%);
-  --prominent-fill: #b45318; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(180, 83, 24, 0.24);
+  --prominent-fill: #b45318; --accent: #b45318; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(180, 83, 24, 0.24);
   --pill-selected-bg: #261b14; --pill-selected-fg: #fffdf9;
   --scroll-edge-top: linear-gradient(to bottom, rgba(246, 241, 234, 0.24) 0%, rgba(246, 241, 234, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(246, 241, 234, 0.24) 0%, rgba(246, 241, 234, 0) 60%);
@@ -207,7 +209,7 @@
   --focus-ring: rgba(240, 163, 94, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #543e31, #2c201a);
   --glass-gradient: linear-gradient(180deg, rgba(255, 240, 224, 0.13) 0%, rgba(36, 27, 22, 0.36) 52%, rgba(24, 18, 15, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(38, 29, 24, 0.80) 0%, rgba(22, 17, 14, 0.72) 100%);
-  --prominent-fill: #c4621d; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), 0 6px 20px rgba(196, 98, 29, 0.30);
+  --prominent-fill: #c4621d; --accent: #c4621d; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), 0 6px 20px rgba(196, 98, 29, 0.30);
   --pill-selected-bg: #f5ede4; --pill-selected-fg: #140f0c;
   --scroll-edge-top: linear-gradient(to bottom, rgba(17, 13, 11, 0.26) 0%, rgba(17, 13, 11, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(17, 13, 11, 0.26) 0%, rgba(17, 13, 11, 0) 60%);
@@ -224,7 +226,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #4b31bd, #1a2140);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.60) 0%, rgba(244, 245, 251, 0.30) 52%, rgba(250, 251, 255, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 245, 251, 0.68) 100%);
-  --prominent-fill: #6344e6; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.46), 0 6px 18px rgba(99, 68, 230, 0.24);
+  --prominent-fill: #6344e6; --accent: #6344e6; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.46), 0 6px 18px rgba(99, 68, 230, 0.24);
   --pill-selected-bg: #111322; --pill-selected-fg: #ffffff;
   --scroll-edge-top: linear-gradient(to bottom, rgba(244, 245, 251, 0.24) 0%, rgba(244, 245, 251, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(244, 245, 251, 0.24) 0%, rgba(244, 245, 251, 0) 60%);
@@ -241,7 +243,7 @@
   --focus-ring: rgba(167, 139, 250, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #4b31bd, #1a2140);
   --glass-gradient: linear-gradient(180deg, rgba(224, 231, 255, 0.14) 0%, rgba(22, 29, 58, 0.36) 52%, rgba(13, 18, 40, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(24, 31, 62, 0.80) 0%, rgba(13, 18, 40, 0.72) 100%);
-  --prominent-fill: #7c5cff; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(124, 92, 255, 0.30);
+  --prominent-fill: #7c5cff; --accent: #7c5cff; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(124, 92, 255, 0.30);
   --pill-selected-bg: #f4f6ff; --pill-selected-fg: #090d1f;
   --scroll-edge-top: linear-gradient(to bottom, rgba(9, 13, 31, 0.26) 0%, rgba(9, 13, 31, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(9, 13, 31, 0.26) 0%, rgba(9, 13, 31, 0) 60%);
@@ -258,7 +260,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #2e7d5b, #19241b);
   --glass-gradient: linear-gradient(180deg, rgba(251, 253, 249, 0.62) 0%, rgba(242, 245, 240, 0.32) 52%, rgba(248, 251, 246, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(251, 253, 249, 0.80) 0%, rgba(242, 245, 240, 0.70) 100%);
-  --prominent-fill: #2e7d5b; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.44), 0 6px 18px rgba(46, 125, 91, 0.24);
+  --prominent-fill: #2e7d5b; --accent: #2e7d5b; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.44), 0 6px 18px rgba(46, 125, 91, 0.24);
   --pill-selected-bg: #19241b; --pill-selected-fg: #fbfdf9;
   --scroll-edge-top: linear-gradient(to bottom, rgba(242, 245, 240, 0.24) 0%, rgba(242, 245, 240, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(242, 245, 240, 0.24) 0%, rgba(242, 245, 240, 0) 60%);
@@ -275,7 +277,7 @@
   --focus-ring: rgba(74, 222, 128, 0.28); --avatar-fallback-bg: linear-gradient(145deg, #1f8a5f, #131e18);
   --glass-gradient: linear-gradient(180deg, rgba(220, 250, 232, 0.13) 0%, rgba(22, 36, 28, 0.36) 52%, rgba(14, 23, 18, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(24, 38, 30, 0.80) 0%, rgba(14, 23, 18, 0.72) 100%);
-  --prominent-fill: #1f8a5f; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), 0 6px 20px rgba(31, 138, 95, 0.30);
+  --prominent-fill: #1f8a5f; --accent: #1f8a5f; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), 0 6px 20px rgba(31, 138, 95, 0.30);
   --pill-selected-bg: #ecf4ee; --pill-selected-fg: #0b120e;
   --scroll-edge-top: linear-gradient(to bottom, rgba(11, 18, 14, 0.26) 0%, rgba(11, 18, 14, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(11, 18, 14, 0.26) 0%, rgba(11, 18, 14, 0) 60%);
@@ -292,7 +294,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #0277b5, #14202e);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.60) 0%, rgba(238, 243, 248, 0.30) 52%, rgba(246, 250, 253, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(238, 243, 248, 0.68) 100%);
-  --prominent-fill: #0277b5; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(2, 119, 181, 0.24);
+  --prominent-fill: #0277b5; --accent: #0277b5; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(2, 119, 181, 0.24);
   --pill-selected-bg: #14202e; --pill-selected-fg: #ffffff;
   --scroll-edge-top: linear-gradient(to bottom, rgba(238, 243, 248, 0.24) 0%, rgba(238, 243, 248, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(238, 243, 248, 0.24) 0%, rgba(238, 243, 248, 0) 60%);
@@ -309,7 +311,7 @@
   --focus-ring: rgba(125, 211, 252, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #0284c7, #15202e);
   --glass-gradient: linear-gradient(180deg, rgba(220, 240, 255, 0.14) 0%, rgba(24, 37, 54, 0.36) 52%, rgba(16, 25, 38, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(26, 40, 58, 0.80) 0%, rgba(16, 25, 38, 0.72) 100%);
-  --prominent-fill: #0284c7; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(2, 132, 199, 0.30);
+  --prominent-fill: #0284c7; --accent: #0284c7; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(2, 132, 199, 0.30);
   --pill-selected-bg: #edf4fb; --pill-selected-fg: #0c131d;
   --scroll-edge-top: linear-gradient(to bottom, rgba(12, 19, 29, 0.26) 0%, rgba(12, 19, 29, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(12, 19, 29, 0.26) 0%, rgba(12, 19, 29, 0) 60%);
@@ -326,7 +328,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #be2b60, #281820);
   --glass-gradient: linear-gradient(180deg, rgba(255, 252, 253, 0.62) 0%, rgba(250, 242, 244, 0.32) 52%, rgba(255, 248, 250, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 252, 253, 0.80) 0%, rgba(250, 242, 244, 0.70) 100%);
-  --prominent-fill: #be2b60; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(190, 43, 96, 0.24);
+  --prominent-fill: #be2b60; --accent: #be2b60; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(190, 43, 96, 0.24);
   --pill-selected-bg: #281820; --pill-selected-fg: #fffcfd;
   --scroll-edge-top: linear-gradient(to bottom, rgba(250, 242, 244, 0.24) 0%, rgba(250, 242, 244, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(250, 242, 244, 0.24) 0%, rgba(250, 242, 244, 0) 60%);
@@ -343,7 +345,7 @@
   --focus-ring: rgba(249, 168, 212, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #db3d78, #2a2235);
   --glass-gradient: linear-gradient(180deg, rgba(255, 228, 242, 0.13) 0%, rgba(38, 30, 48, 0.36) 52%, rgba(26, 20, 34, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(40, 32, 52, 0.80) 0%, rgba(24, 19, 32, 0.72) 100%);
-  --prominent-fill: #db3d78; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(219, 61, 120, 0.30);
+  --prominent-fill: #db3d78; --accent: #db3d78; --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(219, 61, 120, 0.30);
   --pill-selected-bg: #f7eef3; --pill-selected-fg: #141019;
   --scroll-edge-top: linear-gradient(to bottom, rgba(20, 16, 25, 0.26) 0%, rgba(20, 16, 25, 0) 60%);
   --scroll-edge-bottom: linear-gradient(to top, rgba(20, 16, 25, 0.26) 0%, rgba(20, 16, 25, 0) 60%);
@@ -361,7 +363,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #8839ef, #353852);
   --glass-gradient: linear-gradient(180deg, rgba(250, 251, 254, 0.62) 0%, rgba(239, 241, 245, 0.32) 52%, rgba(245, 247, 252, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(250, 251, 254, 0.80) 0%, rgba(239, 241, 245, 0.70) 100%);
-  --prominent-fill: #8839ef; --prominent-fg: #ffffff;
+  --prominent-fill: #8839ef; --accent: #8839ef; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(136, 57, 239, 0.24);
   --pill-selected-bg: #353852; --pill-selected-fg: #fafbfe;
   --scroll-edge-top: linear-gradient(to bottom, rgba(239, 241, 245, 0.24) 0%, rgba(239, 241, 245, 0) 60%);
@@ -380,7 +382,7 @@
   --focus-ring: rgba(203, 166, 247, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #8f44f5, #313244);
   --glass-gradient: linear-gradient(180deg, rgba(205, 214, 244, 0.14) 0%, rgba(30, 30, 46, 0.38) 52%, rgba(24, 24, 37, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(38, 38, 58, 0.82) 0%, rgba(24, 24, 37, 0.74) 100%);
-  --prominent-fill: #8f44f5; --prominent-fg: #ffffff;
+  --prominent-fill: #8f44f5; --accent: #8f44f5; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(143, 68, 245, 0.30);
   --pill-selected-bg: #cdd6f4; --pill-selected-fg: #181825;
   --scroll-edge-top: linear-gradient(to bottom, rgba(24, 24, 37, 0.26) 0%, rgba(24, 24, 37, 0) 60%);
@@ -399,7 +401,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #2260c4, #1f2c52);
   --glass-gradient: linear-gradient(180deg, rgba(248, 249, 252, 0.62) 0%, rgba(236, 238, 245, 0.32) 52%, rgba(244, 246, 252, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(248, 249, 252, 0.80) 0%, rgba(236, 238, 245, 0.70) 100%);
-  --prominent-fill: #2260c4; --prominent-fg: #ffffff;
+  --prominent-fill: #2260c4; --accent: #2260c4; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(34, 96, 196, 0.24);
   --pill-selected-bg: #1f2c52; --pill-selected-fg: #f8f9fc;
   --scroll-edge-top: linear-gradient(to bottom, rgba(236, 238, 245, 0.24) 0%, rgba(236, 238, 245, 0) 60%);
@@ -418,7 +420,7 @@
   --focus-ring: rgba(122, 162, 247, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #396ce0, #24283b);
   --glass-gradient: linear-gradient(180deg, rgba(192, 202, 245, 0.14) 0%, rgba(36, 40, 59, 0.38) 52%, rgba(26, 27, 38, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(40, 46, 68, 0.82) 0%, rgba(26, 27, 38, 0.74) 100%);
-  --prominent-fill: #396ce0; --prominent-fg: #ffffff;
+  --prominent-fill: #396ce0; --accent: #396ce0; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(57, 108, 224, 0.30);
   --pill-selected-bg: #c0caf5; --pill-selected-fg: #1a1b26;
   --scroll-edge-top: linear-gradient(to bottom, rgba(26, 27, 38, 0.26) 0%, rgba(26, 27, 38, 0) 60%);
@@ -437,7 +439,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #644ac9, #1f1f1f);
   --glass-gradient: linear-gradient(180deg, rgba(255, 251, 235, 0.64) 0%, rgba(245, 240, 220, 0.34) 52%, rgba(252, 247, 228, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 251, 235, 0.82) 0%, rgba(245, 240, 220, 0.72) 100%);
-  --prominent-fill: #644ac9; --prominent-fg: #ffffff;
+  --prominent-fill: #644ac9; --accent: #644ac9; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(100, 74, 201, 0.24);
   --pill-selected-bg: #1f1f1f; --pill-selected-fg: #fffbeb;
   --scroll-edge-top: linear-gradient(to bottom, rgba(245, 240, 220, 0.24) 0%, rgba(245, 240, 220, 0) 60%);
@@ -456,7 +458,7 @@
   --focus-ring: rgba(189, 147, 249, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #8558e6, #282a36);
   --glass-gradient: linear-gradient(180deg, rgba(248, 248, 242, 0.13) 0%, rgba(40, 42, 54, 0.38) 52%, rgba(33, 34, 44, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(48, 50, 66, 0.82) 0%, rgba(33, 34, 44, 0.74) 100%);
-  --prominent-fill: #8558e6; --prominent-fg: #ffffff;
+  --prominent-fill: #8558e6; --accent: #8558e6; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(133, 88, 230, 0.30);
   --pill-selected-bg: #f8f8f2; --pill-selected-fg: #21222c;
   --scroll-edge-top: linear-gradient(to bottom, rgba(33, 34, 44, 0.26) 0%, rgba(33, 34, 44, 0) 60%);
@@ -475,7 +477,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #af3a03, #282828);
   --glass-gradient: linear-gradient(180deg, rgba(251, 245, 217, 0.64) 0%, rgba(245, 237, 204, 0.34) 52%, rgba(249, 241, 210, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(251, 245, 217, 0.82) 0%, rgba(245, 237, 204, 0.72) 100%);
-  --prominent-fill: #af3a03; --prominent-fg: #ffffff;
+  --prominent-fill: #af3a03; --accent: #af3a03; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 18px rgba(175, 58, 3, 0.24); --pill-selected-bg: #282828;
   --pill-selected-fg: #fbf5d9;
   --scroll-edge-top: linear-gradient(to bottom, rgba(245, 237, 204, 0.24) 0%, rgba(245, 237, 204, 0) 60%);
@@ -494,7 +496,7 @@
   --focus-ring: rgba(254, 128, 25, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #c74e0e, #3c3836);
   --glass-gradient: linear-gradient(180deg, rgba(235, 219, 178, 0.12) 0%, rgba(40, 40, 40, 0.38) 52%, rgba(29, 32, 33, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(50, 48, 47, 0.82) 0%, rgba(29, 32, 33, 0.74) 100%);
-  --prominent-fill: #c74e0e; --prominent-fg: #ffffff;
+  --prominent-fill: #c74e0e; --accent: #c74e0e; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.40), 0 6px 20px rgba(199, 78, 14, 0.30);
   --pill-selected-bg: #ebdbb2; --pill-selected-fg: #1d2021;
   --scroll-edge-top: linear-gradient(to bottom, rgba(29, 32, 33, 0.26) 0%, rgba(29, 32, 33, 0) 60%);
@@ -513,7 +515,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #1a6fa8, #173c47);
   --glass-gradient: linear-gradient(180deg, rgba(253, 246, 227, 0.66) 0%, rgba(244, 238, 219, 0.36) 52%, rgba(250, 243, 224, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(253, 246, 227, 0.84) 0%, rgba(244, 238, 219, 0.74) 100%);
-  --prominent-fill: #1a6fa8; --prominent-fg: #ffffff;
+  --prominent-fill: #1a6fa8; --accent: #1a6fa8; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(26, 111, 168, 0.24);
   --pill-selected-bg: #173c47; --pill-selected-fg: #fdf6e3;
   --scroll-edge-top: linear-gradient(to bottom, rgba(253, 246, 227, 0.24) 0%, rgba(253, 246, 227, 0) 60%);
@@ -532,7 +534,7 @@
   --focus-ring: rgba(73, 180, 242, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #1b7cb8, #05313d);
   --glass-gradient: linear-gradient(180deg, rgba(228, 236, 234, 0.12) 0%, rgba(7, 54, 66, 0.40) 52%, rgba(0, 43, 54, 0.50) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(10, 62, 76, 0.82) 0%, rgba(0, 43, 54, 0.74) 100%);
-  --prominent-fill: #1b7cb8; --prominent-fg: #ffffff;
+  --prominent-fill: #1b7cb8; --accent: #1b7cb8; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(27, 124, 184, 0.30);
   --pill-selected-bg: #e4ecea; --pill-selected-fg: #002b36;
   --scroll-edge-top: linear-gradient(to bottom, rgba(0, 43, 54, 0.26) 0%, rgba(0, 43, 54, 0) 60%);
@@ -551,7 +553,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #445f91, #2d2d3d);
   --glass-gradient: linear-gradient(180deg, rgba(250, 246, 220, 0.64) 0%, rgba(242, 236, 188, 0.34) 52%, rgba(248, 242, 206, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(250, 246, 220, 0.82) 0%, rgba(242, 236, 188, 0.72) 100%);
-  --prominent-fill: #445f91; --prominent-fg: #ffffff;
+  --prominent-fill: #445f91; --accent: #445f91; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.44), 0 6px 18px rgba(68, 95, 145, 0.24);
   --pill-selected-bg: #2d2d3d; --pill-selected-fg: #faf6dc;
   --scroll-edge-top: linear-gradient(to bottom, rgba(242, 236, 188, 0.24) 0%, rgba(242, 236, 188, 0) 60%);
@@ -570,7 +572,7 @@
   --focus-ring: rgba(126, 156, 216, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #5073b5, #2a2a37);
   --glass-gradient: linear-gradient(180deg, rgba(220, 215, 186, 0.13) 0%, rgba(42, 42, 55, 0.38) 52%, rgba(31, 31, 40, 0.48) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(46, 46, 62, 0.82) 0%, rgba(31, 31, 40, 0.74) 100%);
-  --prominent-fill: #5073b5; --prominent-fg: #ffffff;
+  --prominent-fill: #5073b5; --accent: #5073b5; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(80, 115, 181, 0.30);
   --pill-selected-bg: #dcd7ba; --pill-selected-fg: #1f1f28;
   --scroll-edge-top: linear-gradient(to bottom, rgba(31, 31, 40, 0.26) 0%, rgba(31, 31, 40, 0) 60%);
@@ -589,7 +591,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #c72857, #29242a);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(245, 239, 236, 0.32) 52%, rgba(252, 248, 246, 0.44) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(245, 239, 236, 0.70) 100%);
-  --prominent-fill: #c72857; --prominent-fg: #ffffff;
+  --prominent-fill: #c72857; --accent: #c72857; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(199, 40, 87, 0.24);
   --pill-selected-bg: #29242a; --pill-selected-fg: #ffffff;
   --scroll-edge-top: linear-gradient(to bottom, rgba(245, 239, 236, 0.24) 0%, rgba(245, 239, 236, 0) 60%);
@@ -608,7 +610,7 @@
   --focus-ring: rgba(255, 97, 136, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #d63363, #3a373c);
   --glass-gradient: linear-gradient(180deg, rgba(252, 252, 250, 0.13) 0%, rgba(45, 42, 46, 0.40) 52%, rgba(34, 31, 34, 0.50) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(56, 52, 58, 0.82) 0%, rgba(34, 31, 34, 0.74) 100%);
-  --prominent-fill: #d63363; --prominent-fg: #ffffff;
+  --prominent-fill: #d63363; --accent: #d63363; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), 0 6px 20px rgba(214, 51, 99, 0.30);
   --pill-selected-bg: #fcfcfa; --pill-selected-fg: #221f22;
   --scroll-edge-top: linear-gradient(to bottom, rgba(45, 42, 46, 0.26) 0%, rgba(45, 42, 46, 0) 60%);
@@ -627,7 +629,7 @@
   --avatar-fallback-bg: linear-gradient(145deg, #404040, #171717);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(250, 250, 250, 0.34) 52%, rgba(255, 255, 255, 0.46) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(246, 246, 246, 0.74) 100%);
-  --prominent-fill: #171717; --prominent-fg: #ffffff;
+  --prominent-fill: #171717; --accent: #171717; --prominent-fg: #ffffff;
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.30), 0 6px 18px rgba(0, 0, 0, 0.20); --pill-selected-bg: #171717;
   --pill-selected-fg: #ffffff;
   --scroll-edge-top: linear-gradient(to bottom, rgba(250, 250, 250, 0.24) 0%, rgba(250, 250, 250, 0) 60%);
@@ -646,7 +648,7 @@
   --focus-ring: rgba(245, 245, 245, 0.30); --avatar-fallback-bg: linear-gradient(145deg, #333333, #121212);
   --glass-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(18, 18, 18, 0.42) 52%, rgba(8, 8, 8, 0.54) 100%);
   --glass-sheet-gradient: linear-gradient(180deg, rgba(24, 24, 24, 0.86) 0%, rgba(10, 10, 10, 0.78) 100%);
-  --prominent-fill: #f5f5f5; --prominent-fg: #0a0a0a;
+  --prominent-fill: #f5f5f5; --accent: #f5f5f5; --prominent-fg: #0a0a0a;
   --prominent-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 58%);
   --prominent-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.90), 0 6px 20px rgba(255, 255, 255, 0.14);
   --pill-selected-bg: #f5f5f5; --pill-selected-fg: #0a0a0a;

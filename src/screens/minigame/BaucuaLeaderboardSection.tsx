@@ -228,6 +228,7 @@ export const BaucuaLeaderboardSection = memo(function BaucuaLeaderboardSection({
         error={error}
         emptyText={t('minigame.baucua.leaderboardEmpty')}
         initialsFallback="BC"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

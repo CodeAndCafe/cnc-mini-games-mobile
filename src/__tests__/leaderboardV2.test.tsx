@@ -25,8 +25,10 @@ import {
 } from '../api/client';
 import { resetNativeStorageForTest } from '../lib/nativeStorage';
 import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
+import { isWinterSnowSeason } from '../lib/winterSeason';
 import { ArcadeLeaderboardScreen } from '../screens/ArcadeLeaderboardScreen';
 import { MiniGameScreen } from '../screens/MiniGameScreen';
+import { AppearanceLanguageSheet } from '../screens/auth/AppearanceLanguageSheet';
 import { ProfileScreen } from '../screens/auth/ProfileScreen';
 import { AppProvider } from '../store/AppContext';
 
@@ -472,6 +474,27 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
       expect(getByText('Thắng 67%')).toBeTruthy();
     });
 
+    // Reorganized layout assertions: single-row horizontal game rail, Olympic/hero podium,
+    // dedicated name/badge lines, expandable search toggle, and 7-game breakdown BELOW rankings
+    expect(container.querySelector('.lb-game-rail-scroll')).not.toBeNull();
+    expect(container.querySelectorAll('.lb-rail-tab')).toHaveLength(8);
+    expect(container.querySelector('.lb-search-toggle-btn')).not.toBeNull();
+    expect(container.querySelector('.lb-podium-grid')).not.toBeNull();
+    expect(container.querySelector('.lb-podium-slot--gold')).not.toBeNull();
+    expect(container.querySelector('.lb-row-name-line')).not.toBeNull();
+    expect(container.querySelector('.lb-row-badges-line')).not.toBeNull();
+    const lbContentNode = container.querySelector('.minigame-lb-content');
+    const sixGameNode = container.querySelector('.lb-six-game-section');
+    expect(lbContentNode).not.toBeNull();
+    expect(sixGameNode).not.toBeNull();
+    expect(
+      Boolean(
+        lbContentNode &&
+          sixGameNode &&
+          (lbContentNode.compareDocumentPosition(sixGameNode) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ),
+    ).toBe(true);
+
     // Jump to Bomber via game tab -> verify mode-aware metric & zero .kittens-history-* classes
     fireEvent.tap(getAllByText('Đặt Boom HD')[0]);
     await waitFor(() => {
@@ -609,5 +632,55 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
       'utf8',
     );
     expect(lbScss.toLowerCase()).not.toContain('backdrop-filter');
+  });
+
+  it('guarantees Light Mode contrast tokens (--accent, separated --surface-elevated, active pills) and year-round Snowfall toggle', () => {
+    const tokensScss = fs.readFileSync(path.join(PROJECT_ROOT, 'src/styles/_tokens.scss'), 'utf8');
+    // Default .theme-light MUST define --accent and separate --surface-elevated from --surface-card
+    const lightBlock = tokensScss.slice(
+      tokensScss.indexOf('.theme-light {'),
+      tokensScss.indexOf('.theme-dark {'),
+    );
+    expect(lightBlock).toContain('--surface-card: #ffffff;');
+    expect(lightBlock).toContain('--surface-elevated: #f3f4f8;');
+    expect(lightBlock).toContain('--accent: #0071e3;');
+
+    // Every --prominent-fill definition across all 14 light/dark presets pairs with --accent
+    const prominentCount = (tokensScss.match(/--prominent-fill:/g) ?? []).length;
+    const accentCount = (tokensScss.match(/--accent:/g) ?? []).length;
+    expect(accentCount).toBe(prominentCount);
+
+    // Active catalog/lobby/monopoly pills never fall back to white-on-white
+    const catalogScss = fs.readFileSync(
+      path.join(PROJECT_ROOT, 'src/screens/minigame/ArcadeCatalog.scss'),
+      'utf8',
+    );
+    expect(catalogScss).toContain('var(--accent, var(--prominent-fill');
+    expect(catalogScss).not.toMatch(/\.arcade-quick-chip--active\s*\{[^}]*var\(--surface-card\)/);
+
+    const lobbyScss = fs.readFileSync(
+      path.join(PROJECT_ROOT, 'src/screens/minigame/UnifiedLobbySheet.scss'),
+      'utf8',
+    );
+    expect(lobbyScss).toContain('.minigame-preset-chip--active');
+    expect(lobbyScss).toContain('.minigame-preset-text--active');
+
+    const gunnyHubScss = fs.readFileSync(
+      path.join(PROJECT_ROOT, 'src/screens/minigame/GunnyHub.scss'),
+      'utf8',
+    );
+    expect(gunnyHubScss).not.toMatch(/\.minigame-game-tab--active\s*\{[^}]*var\(--surface-card\)/);
+
+    // Year-round snowfall season + always-visible toggle in AppearanceLanguageSheet
+    expect(isWinterSnowSeason(new Date(2026, 6, 15))).toBe(true);
+    expect(isWinterSnowSeason(new Date(2026, 11, 25))).toBe(true);
+
+    const sheet = render(
+      <AppProvider initialTheme="light" initialLocale="vi">
+        <AppearanceLanguageSheet open={true} onClose={() => {}} />
+      </AppProvider>,
+    );
+    expect(sheet.container.querySelector('.account-snowfall-switch')).not.toBeNull();
+    sheet.unmount();
   });
 });

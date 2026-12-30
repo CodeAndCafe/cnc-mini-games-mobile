@@ -9,7 +9,7 @@ import {
 import { LynxInput } from '../../components/LynxInput';
 import { NavIcon } from '../../components/NavIcons';
 import { useApp } from '../../store/AppContext';
-import { AccountScrollFrame, useSuppressSnowfallOnSurface } from './AccountPrimitives';
+import { AccountScrollFrame } from './AccountPrimitives';
 import {
   AVATAR_PRESETS,
   DEFAULT_ACTIVATION_EXPIRY_HOURS,
@@ -46,7 +46,6 @@ interface PendingActivationState {
 
 export function CreateAccountScreen() {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('auth');
   const { t, locale, navigateReplace } = useApp();
 
   const [username, setUsername] = useState('');

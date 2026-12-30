@@ -4,10 +4,12 @@ export const CHAT_SUPPRESSED_SURFACE_SELECTOR =
 export const ACCOUNT_SUPPRESSED_SURFACE_SELECTOR =
   '.account-hub, .account-screen, .profile-screen, .auth-screen, .account-sheet-overlay, .account-sheet-backdrop, .account-sheet, .account-hero-card, .auth-card';
 
+/* Only active full-screen live game arenas suppress snowfall so Catalog, Hubs,
+ * Leaderboard, Lobby, Profile, and Auth screens enjoy ambient snow at 0 gameplay FPS cost. */
 export const MINIGAME_SUPPRESSED_SURFACE_SELECTOR =
-  '.minigame-screen, .minigame-hub-card, .minigame-lobby-sheet, .monopoly-overlay, .gunny-overlay, .uno-overlay, .kittens-overlay, .bomber-overlay, .ludo-overlay, .baucua-overlay';
+  '.monopoly-overlay, .gunny-overlay, .uno-overlay, .kittens-overlay, .bomber-overlay, .ludo-overlay, .baucua-overlay';
 
-export const ALL_SUPPRESSED_SURFACE_SELECTOR = `${CHAT_SUPPRESSED_SURFACE_SELECTOR}, ${ACCOUNT_SUPPRESSED_SURFACE_SELECTOR}, ${MINIGAME_SUPPRESSED_SURFACE_SELECTOR}`;
+export const ALL_SUPPRESSED_SURFACE_SELECTOR = `${CHAT_SUPPRESSED_SURFACE_SELECTOR}, ${MINIGAME_SUPPRESSED_SURFACE_SELECTOR}`;
 
 export function isChatSurfacePresent(root: ParentNode | null | undefined): boolean {
   if (!root || typeof root.querySelector !== 'function') {

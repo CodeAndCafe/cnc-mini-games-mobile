@@ -232,6 +232,7 @@ export const GunnyLeaderboardSection = memo(function GunnyLeaderboardSection({
         error={error}
         emptyText={t('minigame.gunny.leaderboardEmpty')}
         initialsFallback="GN"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

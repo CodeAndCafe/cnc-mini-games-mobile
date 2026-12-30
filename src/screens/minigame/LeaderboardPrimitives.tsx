@@ -189,108 +189,87 @@ export const LeaderboardFilterBar = memo(function LeaderboardFilterBar<
   t: TranslateFn;
 }) {
   const [draft, setDraft] = useState(searchQuery ?? '');
+  const [searchOpen, setSearchOpen] = useState<boolean>(() => Boolean((searchQuery ?? '').trim()));
 
   useEffect(() => {
     setDraft(searchQuery ?? '');
+    if ((searchQuery ?? '').trim()) {
+      setSearchOpen(true);
+    }
   }, [searchQuery]);
 
-  const activeChipClass = `minigame-chip-btn lb-chip-active--${accent}`;
+  const activeChipClass = `minigame-chip-btn lb-compact-chip lb-chip-active--${accent}`;
+  const inactiveChipClass = 'minigame-chip-btn lb-compact-chip';
+  const showSearchInput = Boolean(onSubmitSearch && (searchOpen || (searchQuery ?? '').trim().length > 0));
 
   return (
-    <>
-      {playerFilters && playerFilters.length > 0 && onChangePlayerFilter && (
-        <view className="minigame-seg-row">
-          {playerFilters.map((f) => {
-            const active = activePlayerFilter === f.id;
-            return (
-              <view
-                key={`pf-${f.id}`}
-                className={
-                  active ? `minigame-seg-btn lb-chip-active--${accent}` : 'minigame-seg-btn'
-                }
-                accessibility-element={true}
-                accessibility-label={f.label}
-                accessibility-traits={active ? 'selected' : 'button'}
-                bindtap={() => onChangePlayerFilter(f.id)}
-              >
-                <text
-                  className={
-                    active ? 'minigame-seg-text lb-chip-text--active' : 'minigame-seg-text'
-                  }
-                  text-maxline="1"
-                >
-                  {f.label}
-                </text>
-              </view>
-            );
-          })}
-        </view>
-      )}
-
-      {modeOptions && modeOptions.length > 0 && onChangeMode && (
-        <scroll-view className="lb-mode-scroll" scroll-orientation="horizontal">
-          <view className="lb-mode-strip">
-            {modeOptions.map((m) => {
-              const active = activeMode === m.id;
-              return (
-                <view
-                  key={`mode-${m.id}`}
-                  className={active ? activeChipClass : 'minigame-chip-btn'}
-                  accessibility-element={true}
-                  accessibility-label={m.label}
-                  accessibility-traits={active ? 'selected' : 'button'}
-                  bindtap={() => onChangeMode(m.id)}
-                >
-                  <text
+    <view className="lb-filter-stack">
+      {(playerFilters && playerFilters.length > 0 && onChangePlayerFilter) || onSubmitSearch ? (
+        <view className="lb-filter-top-row">
+          {playerFilters && playerFilters.length > 0 && onChangePlayerFilter && (
+            <view className="minigame-seg-row lb-filter-seg-row">
+              {playerFilters.map((f) => {
+                const active = activePlayerFilter === f.id;
+                return (
+                  <view
+                    key={`pf-${f.id}`}
                     className={
-                      active ? 'minigame-chip-text lb-chip-text--active' : 'minigame-chip-text'
+                      active
+                        ? `minigame-seg-btn lb-compact-seg-btn lb-chip-active--${accent}`
+                        : 'minigame-seg-btn lb-compact-seg-btn'
                     }
-                    text-maxline="1"
+                    accessibility-element={true}
+                    accessibility-label={f.label}
+                    accessibility-traits={active ? 'selected' : 'button'}
+                    bindtap={() => onChangePlayerFilter(f.id)}
                   >
-                    {m.label}
-                  </text>
-                </view>
-              );
-            })}
-          </view>
-        </scroll-view>
-      )}
-
-      {(extraControls || (sortOptions && sortOptions.length > 0 && onChangeSort)) && (
-        <view className="minigame-lb-controls-row">
-          {extraControls}
-          {sortOptions && sortOptions.length > 0 && onChangeSort && (
-            <scroll-view className="minigame-sort-scroll" scroll-orientation="horizontal">
-              <view className="minigame-sort-strip">
-                {sortOptions.map((s) => {
-                  const active = activeSort === s.id;
-                  return (
-                    <view
-                      key={`sort-${s.id}`}
-                      className={active ? activeChipClass : 'minigame-chip-btn'}
-                      accessibility-element={true}
-                      accessibility-label={s.label}
-                      accessibility-traits={active ? 'selected' : 'button'}
-                      bindtap={() => onChangeSort(s.id)}
+                    <text
+                      className={
+                        active ? 'minigame-seg-text lb-chip-text--active' : 'minigame-seg-text'
+                      }
+                      text-maxline="1"
                     >
-                      <text
-                        className={
-                          active ? 'minigame-chip-text lb-chip-text--active' : 'minigame-chip-text'
-                        }
-                        text-maxline="1"
-                      >
-                        {s.label}
-                      </text>
-                    </view>
-                  );
-                })}
-              </view>
-            </scroll-view>
+                      {f.label}
+                    </text>
+                  </view>
+                );
+              })}
+            </view>
+          )}
+
+          {onSubmitSearch && (
+            <view
+              className={
+                showSearchInput
+                  ? `lb-search-toggle-btn lb-chip-active--${accent}`
+                  : 'lb-search-toggle-btn'
+              }
+              accessibility-element={true}
+              accessibility-label={t('minigame.lb.searchBtn')}
+              accessibility-traits={showSearchInput ? 'selected' : 'button'}
+              bindtap={() => {
+                if (showSearchInput) {
+                  setSearchOpen(false);
+                  if ((searchQuery ?? '').trim()) {
+                    setDraft('');
+                    onSubmitSearch('');
+                  }
+                } else {
+                  setSearchOpen(true);
+                }
+              }}
+            >
+              <NavIcon
+                name={showSearchInput ? 'close' : 'search'}
+                size={16}
+                color={showSearchInput ? '#ffffff' : 'var(--color-01)'}
+              />
+            </view>
           )}
         </view>
-      )}
+      ) : null}
 
-      {onSubmitSearch && (
+      {showSearchInput && onSubmitSearch && (
         <view className="lb-search-row">
           <view className="lb-search-input-wrap">
             <LynxInput
@@ -320,7 +299,70 @@ export const LeaderboardFilterBar = memo(function LeaderboardFilterBar<
           </view>
         </view>
       )}
-    </>
+
+      {modeOptions && modeOptions.length > 0 && onChangeMode && (
+        <scroll-view className="lb-mode-scroll" scroll-orientation="horizontal">
+          <view className="lb-mode-strip">
+            {modeOptions.map((m) => {
+              const active = activeMode === m.id;
+              return (
+                <view
+                  key={`mode-${m.id}`}
+                  className={active ? activeChipClass : inactiveChipClass}
+                  accessibility-element={true}
+                  accessibility-label={m.label}
+                  accessibility-traits={active ? 'selected' : 'button'}
+                  bindtap={() => onChangeMode(m.id)}
+                >
+                  <text
+                    className={
+                      active ? 'minigame-chip-text lb-chip-text--active' : 'minigame-chip-text'
+                    }
+                    text-maxline="1"
+                  >
+                    {m.label}
+                  </text>
+                </view>
+              );
+            })}
+          </view>
+        </scroll-view>
+      )}
+
+      {(extraControls || (sortOptions && sortOptions.length > 0 && onChangeSort)) && (
+        <view className="minigame-lb-controls-row lb-controls-compact">
+          {extraControls}
+          {sortOptions && sortOptions.length > 0 && onChangeSort && (
+            <scroll-view className="minigame-sort-scroll lb-sort-compact" scroll-orientation="horizontal">
+              <view className="minigame-sort-strip">
+                {sortOptions.map((s) => {
+                  const active = activeSort === s.id;
+                  return (
+                    <view
+                      key={`sort-${s.id}`}
+                      className={active ? activeChipClass : inactiveChipClass}
+                      accessibility-element={true}
+                      accessibility-label={s.label}
+                      accessibility-traits={active ? 'selected' : 'button'}
+                      bindtap={() => onChangeSort(s.id)}
+                    >
+                      <text
+                        className={
+                          active ? 'minigame-chip-text lb-chip-text--active' : 'minigame-chip-text'
+                        }
+                        text-maxline="1"
+                      >
+                        {s.label}
+                      </text>
+                    </view>
+                  );
+                })}
+              </view>
+            </scroll-view>
+          )}
+        </view>
+      )}
+    </view>
   );
 }) as <
   TPlayer extends string,
@@ -439,6 +481,7 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
   error,
   emptyText,
   initialsFallback,
+  isSearching = false,
   onRefresh,
   onLoadMore,
   t,
@@ -450,6 +493,7 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
   error: string | null;
   emptyText: string;
   initialsFallback: string;
+  isSearching?: boolean;
   onRefresh: () => void;
   onLoadMore?: () => void;
   t: TranslateFn;
@@ -484,72 +528,97 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
     );
   }
 
-  const podiumRows = rows.slice(0, 3);
-  const restRows = rows.slice(3);
-  const orderedPodium: Array<{ row: LeaderboardDisplayRow; tier: 'gold' | 'silver' | 'bronze' }> =
-    [];
-  if (podiumRows[1]) orderedPodium.push({ row: podiumRows[1], tier: 'silver' });
-  if (podiumRows[0]) orderedPodium.push({ row: podiumRows[0], tier: 'gold' });
-  if (podiumRows[2]) orderedPodium.push({ row: podiumRows[2], tier: 'bronze' });
+  const showPodium = !isSearching;
+  const podiumRows = showPodium ? rows.slice(0, 3) : [];
+  const listRows = showPodium ? rows.slice(3) : rows;
+  const podiumSlots: Array<{ row: LeaderboardDisplayRow; tier: 'gold' | 'silver' | 'bronze' }> = [];
+  if (podiumRows[0]) podiumSlots.push({ row: podiumRows[0], tier: 'gold' });
+  if (podiumRows[1]) podiumSlots.push({ row: podiumRows[1], tier: 'silver' });
+  if (podiumRows[2]) podiumSlots.push({ row: podiumRows[2], tier: 'bronze' });
   const hasMore = Boolean(onLoadMore && total > rows.length);
 
   return (
     <view className="minigame-lb-content">
-      <view className="minigame-podium-row">
-        {orderedPodium.map(({ row, tier }) => (
-          <view
-            key={`pod-${row.key}`}
-            className={
-              row.isMe
-                ? `minigame-podium-card minigame-podium-card--${tier} minigame-podium-card--me`
-                : `minigame-podium-card minigame-podium-card--${tier}`
-            }
-          >
-            <view className={`minigame-podium-medal minigame-podium-medal--${tier}`}>
-              <text className="minigame-podium-medal-text">
-                {t('minigame.rankHash', { rank: row.rank })}
-              </text>
-            </view>
-            <view className="minigame-podium-avatar">
-              <text className="minigame-podium-initials">
-                {getLeaderboardInitials(row.displayName, initialsFallback)}
-              </text>
-            </view>
-            <text className="minigame-podium-name" text-maxline="1">
-              {row.displayName}
-            </text>
-            <view className="lb-podium-badges">
+      {showPodium && podiumSlots.length > 0 && (
+        <view className="lb-podium-grid">
+          {podiumSlots.map(({ row, tier }) => {
+            const isChampion = tier === 'gold';
+            return (
               <view
+                key={`pod-${row.key}`}
                 className={
-                  row.playerType === 'guest'
-                    ? 'minigame-role-pill minigame-role-pill--guest'
-                    : 'minigame-role-pill minigame-role-pill--member'
+                  row.isMe
+                    ? `minigame-podium-card minigame-podium-card--${tier} lb-podium-slot lb-podium-slot--${tier} minigame-podium-card--me`
+                    : `minigame-podium-card minigame-podium-card--${tier} lb-podium-slot lb-podium-slot--${tier}`
                 }
               >
-                <text
-                  className={
-                    row.playerType === 'guest'
-                      ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                      : 'minigame-role-pill-text minigame-role-pill-text--member'
-                  }
-                >
-                  {row.playerType === 'guest'
-                    ? t('minigame.guestBadge')
-                    : t('minigame.memberBadge')}
-                </text>
-              </view>
-              <RankTierBadge tier={row.tier} size="sm" />
-            </view>
-            <text className="minigame-podium-metric" text-maxline="1">
-              {row.primaryMetric}
-            </text>
-          </view>
-        ))}
-      </view>
+                <view className={isChampion ? 'lb-podium-head lb-podium-head--gold' : 'lb-podium-head'}>
+                  <view className={`minigame-podium-medal minigame-podium-medal--${tier}`}>
+                    <text className="minigame-podium-medal-text">
+                      {t('minigame.rankHash', { rank: row.rank })}
+                    </text>
+                  </view>
+                  <view className={isChampion ? 'minigame-podium-avatar lb-podium-avatar--gold' : 'minigame-podium-avatar'}>
+                    <text className="minigame-podium-initials">
+                      {getLeaderboardInitials(row.displayName, initialsFallback)}
+                    </text>
+                  </view>
+                </view>
 
-      {restRows.length > 0 && (
+                <view className={isChampion ? 'lb-podium-body lb-podium-body--gold' : 'lb-podium-body'}>
+                  <view className={isChampion ? 'lb-podium-name-row lb-podium-name-row--gold' : 'lb-podium-name-row'}>
+                    <text className={isChampion ? 'minigame-podium-name lb-podium-name--gold' : 'minigame-podium-name'} text-maxline="1">
+                      {row.displayName}
+                    </text>
+                    {row.isMe && (
+                      <view className="lb-me-pill">
+                        <text className="lb-me-pill-text">{t('minigame.lb.youBadge')}</text>
+                      </view>
+                    )}
+                  </view>
+                  <view className={isChampion ? 'lb-podium-badges lb-podium-badges--gold' : 'lb-podium-badges'}>
+                    <RankTierBadge tier={row.tier} size="sm" />
+                    <view
+                      className={
+                        row.playerType === 'guest'
+                          ? 'minigame-role-pill minigame-role-pill--guest'
+                          : 'minigame-role-pill minigame-role-pill--member'
+                      }
+                    >
+                      <text
+                        className={
+                          row.playerType === 'guest'
+                            ? 'minigame-role-pill-text minigame-role-pill-text--guest'
+                            : 'minigame-role-pill-text minigame-role-pill-text--member'
+                        }
+                      >
+                        {row.playerType === 'guest'
+                          ? t('minigame.guestBadge')
+                          : t('minigame.memberBadge')}
+                      </text>
+                    </view>
+                  </view>
+                </view>
+
+                <view className={isChampion ? 'lb-podium-metric-col lb-podium-metric-col--gold' : 'lb-podium-metric-col'}>
+                  <text className={isChampion ? 'minigame-podium-metric lb-podium-metric--gold' : 'minigame-podium-metric'} text-maxline="1">
+                    {row.primaryMetric}
+                  </text>
+                  {!!row.secondaryMetric && (
+                    <text className="lb-podium-sub-metric" text-maxline="1">
+                      {row.secondaryMetric}
+                    </text>
+                  )}
+                </view>
+              </view>
+            );
+          })}
+        </view>
+      )}
+
+      {listRows.length > 0 && (
         <view className="minigame-lb-list">
-          {restRows.map((row) => (
+          {listRows.map((row) => (
             <view
               key={`row-${row.key}`}
               className={row.isMe ? 'minigame-lb-row minigame-lb-row--me' : 'minigame-lb-row'}
@@ -563,7 +632,7 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
                 </text>
               </view>
               <view className="minigame-lb-row-main">
-                <view className="minigame-lb-row-name-line">
+                <view className="lb-row-name-line">
                   <text className="minigame-lb-row-name" text-maxline="1">
                     {row.displayName}
                   </text>
@@ -572,6 +641,9 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
                       <text className="lb-me-pill-text">{t('minigame.lb.youBadge')}</text>
                     </view>
                   )}
+                </view>
+                <view className="lb-row-badges-line">
+                  <RankTierBadge tier={row.tier} size="sm" />
                   <view
                     className={
                       row.playerType === 'guest'
@@ -591,7 +663,6 @@ export const LeaderboardRowsBody = memo(function LeaderboardRowsBody({
                         : t('minigame.memberBadge')}
                     </text>
                   </view>
-                  <RankTierBadge tier={row.tier} size="sm" />
                 </view>
                 <text className="minigame-lb-row-sub" text-maxline="1">
                   {row.subLine}

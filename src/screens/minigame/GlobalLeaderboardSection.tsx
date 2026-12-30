@@ -188,6 +188,20 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
         t={t}
       />
 
+      <LeaderboardRowsBody
+        rows={rows}
+        total={total}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        emptyText={t('minigame.lb.globalEmpty')}
+        initialsFallback="CN"
+        isSearching={Boolean(searchQuery.trim())}
+        onRefresh={onRefresh}
+        onLoadMore={onLoadMore}
+        t={t}
+      />
+
       {profileRanks && (
         <view className="lb-six-game-section">
           <text className="lb-six-game-title">{t('minigame.lb.yourSixGamesTitle')}</text>
@@ -229,19 +243,6 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
           </view>
         </view>
       )}
-
-      <LeaderboardRowsBody
-        rows={rows}
-        total={total}
-        loading={loading}
-        loadingMore={loadingMore}
-        error={error}
-        emptyText={t('minigame.lb.globalEmpty')}
-        initialsFallback="CN"
-        onRefresh={onRefresh}
-        onLoadMore={onLoadMore}
-        t={t}
-      />
     </view>
   );
 });

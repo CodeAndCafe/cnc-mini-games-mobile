@@ -244,6 +244,7 @@ export const LeaderboardSection = memo(function LeaderboardSection({
         error={error}
         emptyText={t('minigame.leaderboardEmpty')}
         initialsFallback="TP"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

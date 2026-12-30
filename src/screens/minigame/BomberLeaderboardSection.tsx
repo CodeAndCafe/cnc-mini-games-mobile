@@ -235,6 +235,7 @@ export const BomberLeaderboardSection = memo(function BomberLeaderboardSection({
         error={error}
         emptyText={t('minigame.bomber.leaderboardEmpty')}
         initialsFallback="BM"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

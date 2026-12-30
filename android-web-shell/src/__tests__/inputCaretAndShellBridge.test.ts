@@ -232,8 +232,13 @@ describe('android-web-shell inputCaretBridge, Keystore-only guest token storage,
     const mg = document.createElement('div');
     mg.className = 'minigame-screen';
     sr.appendChild(mg);
+    expect(detectShadowSnowfallSuppressedSurface(fakeLynxView as never)).toBe(false);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'monopoly-overlay';
+    sr.appendChild(overlay);
     expect(detectShadowSnowfallSuppressedSurface(fakeLynxView as never)).toBe(true);
-    mg.remove();
+    overlay.remove();
     expect(detectShadowSnowfallSuppressedSurface(fakeLynxView as never)).toBe(false);
   });
 });

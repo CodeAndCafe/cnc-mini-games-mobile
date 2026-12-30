@@ -259,7 +259,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
       expect(getByText('Lương Minh Hiếu')).toBeTruthy();
     });
 
-    // Snowfall suppressed when MiniGameScreen mounts
+    // Catalog/Hub screens allow ambient snowfall (only live game overlays suppress snowfall)
     expect(
       bridgeCalls.some(
         (c) =>
@@ -267,7 +267,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
           c.data.suppressed === true &&
           c.data.surface === 'minigame',
       ),
-    ).toBe(true);
+    ).toBe(false);
 
     // Inline guest nickname rename
     fireEvent.tap(getByText('Đổi tên'));
@@ -343,11 +343,17 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     expect(window.localStorage.getItem(MINIGAME_GUEST_TOKEN_KEY)).toBeNull();
   });
 
-  it('detects minigame & monopoly surfaces in snowfallSurface.ts and enforces all hard codebase invariants', () => {
+  it('detects live game overlay surfaces in snowfallSurface.ts while allowing Catalog/Hub snow and enforces all hard codebase invariants', () => {
     const root = document.createElement('div');
     const mg = document.createElement('div');
     mg.className = 'minigame-screen';
     root.appendChild(mg);
+    expect(isMinigameSurfacePresent(root)).toBe(false);
+    expect(isSnowfallSuppressedSurfacePresent(root)).toBe(false);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'monopoly-overlay';
+    root.appendChild(overlay);
     expect(isMinigameSurfacePresent(root)).toBe(true);
     expect(isSnowfallSuppressedSurfacePresent(root)).toBe(true);
 

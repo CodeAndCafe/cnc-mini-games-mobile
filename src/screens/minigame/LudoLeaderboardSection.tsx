@@ -221,6 +221,7 @@ export const LudoLeaderboardSection = memo(function LudoLeaderboardSection({
         error={error}
         emptyText={t('minigame.ludo.leaderboardEmpty')}
         initialsFallback="CN"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

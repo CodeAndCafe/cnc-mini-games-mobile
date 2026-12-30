@@ -11,7 +11,6 @@ import {
   updateGuestNickname,
   type MiniGameGuestProfile,
 } from '../api/minigames';
-import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useNavigation, useThemeLocale } from '../store/AppContext';
 import {
   ArcadeGameCatalog,
@@ -58,7 +57,6 @@ import './minigame/ArcadeLeaderboard.scss';
 
 export function MiniGameScreen() {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('minigame');
 
   const { t, locale, theme, themePreset } = useThemeLocale();
   const auth = useAuth();

@@ -78,8 +78,9 @@
 }
 
 .arcade-cat-pill--active {
-  background-color: var(--accent);
-  border-color: var(--accent);
+  background-color: var(--accent, var(--prominent-fill, #0071e3));
+  border-color: var(--accent, var(--prominent-fill, #0071e3));
+  box-shadow: var(--prominent-shadow);
 }
 
 .arcade-cat-pill-text {
@@ -89,7 +90,7 @@
 }
 
 .arcade-cat-pill-text--active {
-  color: var(--prominent-fg);
+  color: var(--prominent-fg, #ffffff);
 }
 
 .arcade-catalog-list {
@@ -333,7 +334,7 @@
 }
 
 .arcade-detail-switch-btn--open {
-  border-color: var(--accent);
+  border-color: var(--accent, var(--prominent-fill, #0071e3));
 }
 
 .arcade-detail-switch-text {
@@ -374,7 +375,8 @@
 }
 
 .arcade-quick-chip--active {
-  background-color: var(--surface-card);
+  background-color: var(--pill-selected-bg);
+  box-shadow: var(--pill-selected-shadow);
 }
 
 .arcade-quick-chip-text {
@@ -385,5 +387,5 @@
 
 .arcade-quick-chip-text--active {
   font-weight: 800;
-  color: var(--color-01);
+  color: var(--pill-selected-fg);
 }

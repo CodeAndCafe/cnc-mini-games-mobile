@@ -13,7 +13,6 @@ import {
   AccountGroupCard,
   AccountListRow,
   AccountScrollFrame,
-  useSuppressSnowfallOnSurface,
 } from './AccountPrimitives';
 import {
   AccountPaletteSwatch,
@@ -41,7 +40,6 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ initialUsername }: LoginScreenProps = {}) {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('auth');
 
   const { t, locale, auth, navigateReplace, openExternalUrl } = useApp();
   const appearanceSummary = useAppearanceSummary();

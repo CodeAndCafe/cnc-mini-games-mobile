@@ -241,6 +241,7 @@ export const UnoLeaderboardSection = memo(function UnoLeaderboardSection({
         error={error}
         emptyText={t('minigame.uno.leaderboardEmpty')}
         initialsFallback="UN"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

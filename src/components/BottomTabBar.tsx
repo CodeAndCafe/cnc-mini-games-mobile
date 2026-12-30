@@ -21,7 +21,7 @@ export const BottomTabBar = memo(function BottomTabBar() {
   const { t } = useThemeLocale();
   const { activeTab, navigateTab } = useNavigation();
 
-  const activeColor = 'var(--color-01)';
+  const activeColor = 'var(--accent-ink)';
   const inactiveColor = 'var(--ink-muted)';
 
   return (

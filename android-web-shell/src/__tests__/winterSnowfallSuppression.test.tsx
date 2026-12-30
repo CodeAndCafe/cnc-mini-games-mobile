@@ -97,72 +97,70 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     vi.restoreAllMocks();
   });
 
-  it('detects Account, Profile, Auth, and Account Sheet Shadow DOM classes while leaving Home/Blog unsuppressed', () => {
+  it('allows ambient snowfall on Arcade Catalog, Hub, Leaderboard, Account, and Auth while suppressing ONLY live full-screen game overlays', () => {
     const lynxView = document.createElement('lynx-view');
     document.body.appendChild(lynxView);
     const sr = lynxView.attachShadow({ mode: 'open' });
 
-    const home = document.createElement('div');
-    home.className = 'home-screen';
-    sr.appendChild(home);
-
-    expect(detectShadowAccountSurfaceActive(lynxView as unknown as LynxViewElement)).toBe(false);
-    expect(detectShadowSnowfallSuppressedSurface(lynxView as unknown as LynxViewElement)).toBe(
-      false,
-    );
-    expect(detectDocumentSnowfallSuppressedSurface(document)).toBe(false);
-
-    const accountClasses = [
+    const allowedClasses = [
+      'minigame-screen',
+      'minigame-hub-card',
+      'minigame-lobby-sheet',
       'account-hub',
       'account-screen',
       'profile-screen',
       'auth-screen',
-      'account-sheet-overlay',
-      'account-sheet-backdrop',
-      'account-sheet',
-      'account-hero-card',
       'auth-card',
     ];
 
-    for (const cls of accountClasses) {
+    for (const cls of allowedClasses) {
       const node = document.createElement('div');
       node.className = cls;
       sr.appendChild(node);
-      expect(detectShadowAccountSurfaceActive(lynxView as unknown as LynxViewElement)).toBe(true);
+      expect(detectShadowSnowfallSuppressedSurface(lynxView as unknown as LynxViewElement)).toBe(
+        false,
+      );
+      expect(detectDocumentSnowfallSuppressedSurface(document)).toBe(false);
+      node.remove();
+    }
+
+    // Account surface helper still recognizes account classes for diagnostics
+    const acctNode = document.createElement('div');
+    acctNode.className = 'account-hub';
+    sr.appendChild(acctNode);
+    expect(detectShadowAccountSurfaceActive(lynxView as unknown as LynxViewElement)).toBe(true);
+    acctNode.remove();
+
+    // All 7 live full-screen game overlays MUST suppress snowfall to preserve 60 FPS gameplay
+    const liveOverlayClasses = [
+      'monopoly-overlay',
+      'gunny-overlay',
+      'uno-overlay',
+      'kittens-overlay',
+      'bomber-overlay',
+      'ludo-overlay',
+      'baucua-overlay',
+    ];
+    for (const cls of liveOverlayClasses) {
+      const overlay = document.createElement('div');
+      overlay.className = cls;
+      sr.appendChild(overlay);
       expect(detectShadowSnowfallSuppressedSurface(lynxView as unknown as LynxViewElement)).toBe(
         true,
       );
       expect(detectDocumentSnowfallSuppressedSurface(document)).toBe(true);
-      node.remove();
-      expect(detectShadowAccountSurfaceActive(lynxView as unknown as LynxViewElement)).toBe(false);
+      overlay.remove();
       expect(detectDocumentSnowfallSuppressedSurface(document)).toBe(false);
     }
-
-    // Blog post detail stays unsuppressed
-    const postDetail = document.createElement('div');
-    postDetail.className = 'post-detail-screen';
-    sr.appendChild(postDetail);
-    expect(detectShadowSnowfallSuppressedSurface(lynxView as unknown as LynxViewElement)).toBe(
-      false,
-    );
-    postDetail.remove();
-
-    // Minigame surfaces remain suppressed
-    const minigameScreen = document.createElement('div');
-    minigameScreen.className = 'minigame-screen';
-    sr.appendChild(minigameScreen);
-    expect(detectShadowSnowfallSuppressedSurface(lynxView as unknown as LynxViewElement)).toBe(
-      true,
-    );
   });
 
-  it('suppresses snowfall via surface.setSnowfallSuppressed with zero permanent Shadow DOM MutationObservers', async () => {
+  it('suppresses snowfall via live overlay detection or explicit bridge call with zero permanent Shadow DOM MutationObservers', async () => {
     const mutationObserverCtorSpy = vi.spyOn(globalThis, 'MutationObserver');
     let latestHost: ReturnType<typeof useLynxHostBridge> | null = null;
     const lynxEl = document.createElement('lynx-view') as unknown as LynxViewElement;
     const sr = (lynxEl as unknown as HTMLElement).attachShadow({ mode: 'open' });
     const homeEl = document.createElement('div');
-    homeEl.className = 'home-screen';
+    homeEl.className = 'minigame-screen';
     sr.appendChild(homeEl);
     document.body.appendChild(lynxEl as unknown as HTMLElement);
 
@@ -193,7 +191,7 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     // Zero permanent Shadow DOM MutationObservers created by useLynxHostBridge
     expect(mutationObserverCtorSpy).not.toHaveBeenCalled();
 
-    // 1. On Home/Blog: snowfall is active (not suppressed)
+    // 1. On Arcade Catalog/Hub/Leaderboard: snowfall is active (not suppressed)
     expect(latestHost!.snowfallSuppressed).toBe(false);
     expect(document.documentElement.dataset.snowfall).toBe('on');
     expect(document.documentElement.dataset.snowfallLayer).toBe('ambient');
@@ -201,61 +199,46 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     const callBridge = (name: string, data: Record<string, unknown>) =>
       lynxEl.onNativeModulesCall?.(name, data, 'bridge');
 
-    // 2. Single-shot app.ready check catches an already-mounted Account surface before bridge call
-    const accountHub = document.createElement('div');
-    accountHub.className = 'account-hub profile-screen';
-    sr.appendChild(accountHub);
+    // 2. Single-shot app.ready check catches an already-mounted live game overlay
+    const liveOverlay = document.createElement('div');
+    liveOverlay.className = 'monopoly-overlay';
+    sr.appendChild(liveOverlay);
     act(() => {
       callBridge('app.ready', {});
     });
     expect(latestHost!.snowfallSuppressed).toBe(true);
     expect(document.documentElement.dataset.snowfallLayer).toBe('behind');
-    accountHub.remove();
+    liveOverlay.remove();
 
-    // 3. Explicit bridge signal suppresses snowfall on Account/Auth
-    act(() => {
-      expect(
-        callBridge('surface.setSnowfallSuppressed', { suppressed: true, surface: 'account' }),
-      ).toEqual({ ok: true, suppressed: true });
-    });
-    expect(latestHost!.snowfallSuppressed).toBe(true);
-    expect(document.documentElement.dataset.snowfallLayer).toBe('behind');
-
-    // 4. Leaving Account/Auth back to leaderboard restores snowfall
-    act(() => {
-      expect(
-        callBridge('surface.setSnowfallSuppressed', { suppressed: false, surface: 'account' }),
-      ).toEqual({ ok: true, suppressed: false });
-    });
-    expect(latestHost!.snowfallSuppressed).toBe(false);
-    expect(document.documentElement.dataset.snowfallLayer).toBe('ambient');
-
-    // 5. Minigame surface suppresses snowfall cleanly and restores when dismissed
+    // 3. Explicit bridge signal still works if invoked
     act(() => {
       expect(
         callBridge('surface.setSnowfallSuppressed', { suppressed: true, surface: 'minigame' }),
       ).toEqual({ ok: true, suppressed: true });
     });
     expect(latestHost!.snowfallSuppressed).toBe(true);
+    expect(document.documentElement.dataset.snowfallLayer).toBe('behind');
+
     act(() => {
       expect(
         callBridge('surface.setSnowfallSuppressed', { suppressed: false, surface: 'minigame' }),
       ).toEqual({ ok: true, suppressed: false });
     });
     expect(latestHost!.snowfallSuppressed).toBe(false);
+    expect(document.documentElement.dataset.snowfallLayer).toBe('ambient');
     expect(mutationObserverCtorSpy).not.toHaveBeenCalled();
   });
 
-  it('renders WinterSnowfallOverlay canvas on Home/Blog, honors suppressed prop + single-shot mount guard, and creates zero MutationObservers', async () => {
+  it('renders WinterSnowfallOverlay canvas in Light & Dark modes, honors suppressed prop + live overlay mount guard, and creates zero MutationObservers', async () => {
     const mutationObserverCtorSpy = vi.spyOn(globalThis, 'MutationObserver');
     const lynxEl = document.createElement('lynx-view');
     const sr = lynxEl.attachShadow({ mode: 'open' });
-    const homeEl = document.createElement('div');
-    homeEl.className = 'home-screen';
-    sr.appendChild(homeEl);
+    const catalogEl = document.createElement('div');
+    catalogEl.className = 'minigame-screen';
+    sr.appendChild(catalogEl);
     document.body.appendChild(lynxEl);
 
-    // Home/Blog during winter season -> canvas renders cleanly with zero MutationObservers
+    // Arcade Catalog -> canvas renders cleanly with zero MutationObservers
     act(() => {
       root!.render(<WinterSnowfallOverlay enabled={true} theme="dark" suppressed={false} />);
     });
@@ -275,7 +258,7 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     expect(mountContainer.querySelector('canvas')).toBeNull();
     expect(document.documentElement.dataset.snowfallLayer).toBe('behind');
 
-    // Re-enable on Home/Blog -> canvas returns cleanly
+    // Light mode -> canvas renders with light-mode frosted winter-blue sprites
     act(() => {
       root!.render(<WinterSnowfallOverlay enabled={true} theme="light" suppressed={false} />);
     });
@@ -284,11 +267,11 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     expect(canvas?.getAttribute('data-snowfall-theme')).toBe('light');
     expect(document.documentElement.dataset.snowfallLayer).toBe('ambient');
 
-    // Single-shot mount guard: if .auth-screen is already present in Shadow DOM when mounted,
+    // Single-shot mount guard: if a live game overlay is present in DOM when mounted,
     // zero canvas paints even if caller forgot suppressed={true}
-    const authEl = document.createElement('div');
-    authEl.className = 'auth-screen';
-    sr.appendChild(authEl);
+    const overlayEl = document.createElement('div');
+    overlayEl.className = 'gunny-overlay';
+    sr.appendChild(overlayEl);
     act(() => {
       root!.render(<WinterSnowfallOverlay enabled={true} theme="dark" suppressed={true} />);
     });
@@ -300,14 +283,22 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     expect(mutationObserverCtorSpy).not.toHaveBeenCalled();
   });
 
-  it('does not render WinterSnowfallOverlay outside Dec 10 - Jan 6 even on Home/Blog', async () => {
+  it('renders WinterSnowfallOverlay year-round by default and turns off cleanly when user disables the snowfall toggle', async () => {
     vi.setSystemTime(new Date(2026, 6, 15, 12, 0, 0));
 
     act(() => {
-      root!.render(<WinterSnowfallOverlay enabled={true} theme="dark" suppressed={false} />);
+      root!.render(<WinterSnowfallOverlay enabled={true} theme="light" suppressed={false} />);
     });
     await flushMicrotasks();
 
+    const canvas = mountContainer.querySelector('canvas.winter-snowfall-canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas?.getAttribute('data-snowfall-theme')).toBe('light');
+    expect(document.documentElement.dataset.snowfall).toBe('on');
+
+    act(() => {
+      root!.render(<WinterSnowfallOverlay enabled={false} theme="light" suppressed={false} />);
+    });
     expect(mountContainer.querySelector('canvas')).toBeNull();
     expect(document.documentElement.dataset.snowfall).toBe('off');
   });

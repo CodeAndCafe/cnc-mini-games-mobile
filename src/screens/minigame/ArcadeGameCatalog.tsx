@@ -390,7 +390,7 @@ export const ArcadeGameDetailBar = memo(function ArcadeGameDetailBar({
                   <NavIcon
                     name={game.icon}
                     size={14}
-                    color={active ? game.accentHex : 'var(--color-05)'}
+                    color={active ? 'var(--pill-selected-fg)' : 'var(--color-05)'}
                     filled={active && game.iconFilled}
                   />
                   <text

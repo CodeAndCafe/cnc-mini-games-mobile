@@ -3,12 +3,11 @@ import { useCallback, useState } from '@lynx-js/react';
 import { ApiError, requestPasswordReset } from '../../api/client';
 import { LynxInput } from '../../components/LynxInput';
 import { useApp } from '../../store/AppContext';
-import { AccountScrollFrame, useSuppressSnowfallOnSurface } from './AccountPrimitives';
+import { AccountScrollFrame } from './AccountPrimitives';
 import { RAUTHY_RECOVERY_URL } from './authValidation';
 
 export function ForgotPasswordScreen() {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('auth');
 
   const { t, locale, auth, navigateReplace, openExternalUrl } = useApp();
   const [email, setEmail] = useState('');

@@ -252,6 +252,7 @@ export const KittensLeaderboardSection = memo(function KittensLeaderboardSection
         error={error}
         emptyText={t('minigame.kittens.leaderboardEmpty')}
         initialsFallback="EK"
+        isSearching={Boolean(searchQuery.trim())}
         onRefresh={onRefresh}
         onLoadMore={onLoadMore}
         t={t}

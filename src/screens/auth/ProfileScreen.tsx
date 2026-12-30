@@ -40,7 +40,6 @@ import {
   AccountRowIcon,
   AccountScrollFrame,
   AccountSection,
-  useSuppressSnowfallOnSurface,
 } from './AccountPrimitives';
 import {
   AccountPaletteSwatch,
@@ -56,7 +55,6 @@ import {
 
 export function ProfileScreen() {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('account');
 
   const { t, auth, navigateAuth, openExternalUrl, copyTextToClipboard } = useApp();
   const appearanceSummary = useAppearanceSummary();

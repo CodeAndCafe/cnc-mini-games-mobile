@@ -20,7 +20,6 @@ import {
   type MinigameKind,
 } from '../api/minigames';
 import { NavIcon } from '../components/NavIcons';
-import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useThemeLocale } from '../store/AppContext';
 import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
@@ -53,16 +52,16 @@ const GAME_LEADERBOARD_TABS = [
     id: 'monopoly' as const,
     labelKey: 'minigame.switchMonopoly',
     icon: 'dice' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--active',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--active',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--active',
-    activeIconColor: 'var(--color-01)',
-    filled: false,
+    activeIconColor: '#fef08a',
+    filled: true,
   },
   {
     id: 'gunny' as const,
     labelKey: 'minigame.switchGunny',
     icon: 'star' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--gunny',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--gunny',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--gunny',
     activeIconColor: '#fef08a',
     filled: true,
@@ -71,7 +70,7 @@ const GAME_LEADERBOARD_TABS = [
     id: 'uno' as const,
     labelKey: 'minigame.switchUno',
     icon: 'crown' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--uno',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--uno',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--uno',
     activeIconColor: '#fde047',
     filled: true,
@@ -80,7 +79,7 @@ const GAME_LEADERBOARD_TABS = [
     id: 'kittens' as const,
     labelKey: 'minigame.switchKittens',
     icon: 'alert-circle' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--kittens',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--kittens',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--kittens',
     activeIconColor: '#fef08a',
     filled: false,
@@ -89,7 +88,7 @@ const GAME_LEADERBOARD_TABS = [
     id: 'bomber' as const,
     labelKey: 'minigame.switchBomber',
     icon: 'bomb' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--bomber',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--bomber',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--bomber',
     activeIconColor: '#fef08a',
     filled: true,
@@ -98,7 +97,7 @@ const GAME_LEADERBOARD_TABS = [
     id: 'ludo' as const,
     labelKey: 'minigame.switchLudo',
     icon: 'knight' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--ludo',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--ludo',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--ludo',
     activeIconColor: '#fef08a',
     filled: true,
@@ -107,7 +106,7 @@ const GAME_LEADERBOARD_TABS = [
     id: 'baucua' as const,
     labelKey: 'minigame.switchBaucua',
     icon: 'gourd' as const,
-    activeTabCls: 'minigame-game-tab minigame-game-tab--baucua',
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--baucua',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--baucua',
     activeIconColor: '#fef08a',
     filled: true,
@@ -116,7 +115,6 @@ const GAME_LEADERBOARD_TABS = [
 
 export function ArcadeLeaderboardScreen() {
   if (__MAIN_THREAD__) return null;
-  useSuppressSnowfallOnSurface('minigame');
 
   const { t, locale, theme, themePreset } = useThemeLocale();
   const auth = useAuth();
@@ -320,65 +318,67 @@ export function ArcadeLeaderboardScreen() {
 
   return (
     <scroll-view className="screen-scroll" scroll-orientation="vertical">
-      <view className="screen-container minigame-screen">
-        <view className="minigame-game-switcher">
-          <view
-            className={
-              overallSelected
-                ? 'minigame-game-tab lb-global-tab lb-global-tab--active'
-                : 'minigame-game-tab lb-global-tab'
-            }
-            accessibility-element={true}
-            accessibility-label={t('minigame.lb.tabGlobal')}
-            accessibility-traits={overallSelected ? 'selected' : 'button'}
-            bindtap={() => setActiveTab('overall')}
-          >
-            <NavIcon
-              name="crown"
-              size={16}
-              color={overallSelected ? '#fef08a' : '#ca8a04'}
-              filled={overallSelected}
-            />
-            <text
+      <view className="screen-container minigame-screen lb-screen-shell">
+        <scroll-view className="lb-game-rail-scroll" scroll-orientation="horizontal">
+          <view className="lb-game-rail">
+            <view
               className={
                 overallSelected
-                  ? 'minigame-game-tab-text lb-global-tab-text--active'
-                  : 'minigame-game-tab-text'
+                  ? 'minigame-game-tab lb-rail-tab lb-global-tab--active'
+                  : 'minigame-game-tab lb-rail-tab'
               }
-              text-maxline="1"
+              accessibility-element={true}
+              accessibility-label={t('minigame.lb.tabGlobal')}
+              accessibility-traits={overallSelected ? 'selected' : 'button'}
+              bindtap={() => setActiveTab('overall')}
             >
-              {t('minigame.lb.tabGlobal')}
-            </text>
-          </view>
-
-          {GAME_LEADERBOARD_TABS.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            const label = t(tab.labelKey);
-            return (
-              <view
-                key={tab.id}
-                className={isSelected ? tab.activeTabCls : 'minigame-game-tab'}
-                accessibility-element={true}
-                accessibility-label={label}
-                accessibility-traits={isSelected ? 'selected' : 'button'}
-                bindtap={() => setActiveTab(tab.id)}
+              <NavIcon
+                name="crown"
+                size={15}
+                color={overallSelected ? '#fef08a' : '#ca8a04'}
+                filled={overallSelected}
+              />
+              <text
+                className={
+                  overallSelected
+                    ? 'minigame-game-tab-text lb-global-tab-text--active'
+                    : 'minigame-game-tab-text'
+                }
+                text-maxline="1"
               >
-                <NavIcon
-                  name={tab.icon}
-                  size={15}
-                  color={isSelected ? tab.activeIconColor : 'var(--color-05)'}
-                  filled={isSelected && tab.filled}
-                />
-                <text
-                  className={isSelected ? tab.activeTextCls : 'minigame-game-tab-text'}
-                  text-maxline="1"
+                {t('minigame.lb.tabGlobal')}
+              </text>
+            </view>
+
+            {GAME_LEADERBOARD_TABS.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              const label = t(tab.labelKey);
+              return (
+                <view
+                  key={tab.id}
+                  className={isSelected ? tab.activeTabCls : 'minigame-game-tab lb-rail-tab'}
+                  accessibility-element={true}
+                  accessibility-label={label}
+                  accessibility-traits={isSelected ? 'selected' : 'button'}
+                  bindtap={() => setActiveTab(tab.id)}
                 >
-                  {label}
-                </text>
-              </view>
-            );
-          })}
-        </view>
+                  <NavIcon
+                    name={tab.icon}
+                    size={15}
+                    color={isSelected ? tab.activeIconColor : 'var(--color-05)'}
+                    filled={isSelected && tab.filled}
+                  />
+                  <text
+                    className={isSelected ? tab.activeTextCls : 'minigame-game-tab-text'}
+                    text-maxline="1"
+                  >
+                    {label}
+                  </text>
+                </view>
+              );
+            })}
+          </view>
+        </scroll-view>
 
         {activeTab === 'overall' ? (
           <GlobalLeaderboardSection
