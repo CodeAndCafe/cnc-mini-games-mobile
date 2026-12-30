@@ -193,18 +193,24 @@ describe('useLynxHostBridge Exploding Kittens overlay bridge plumbing & snowfall
     expect(isSnowfallSuppressedSurfacePresent(hostDiv)).toBe(true);
   });
 
-  it('normalizes and clamps parseKittensOverlayConfig defaults safely (locked to vi)', () => {
+  it('normalizes and clamps parseKittensOverlayConfig defaults safely (2..10P Party Pack, locked to vi)', () => {
     const cfg = parseKittensOverlayConfig(
       { mode: 'imploding', maxPlayers: 9, turnTimeoutSec: 99, nopeWindowMs: 50, locale: 'en' },
       { locale: 'vi', theme: 'light', themePreset: 'apple-glass', apiBaseUrl: 'https://api.test' },
     );
     expect(cfg.mode).toBe('imploding');
-    expect(cfg.maxPlayers).toBe(5);
+    expect(cfg.maxPlayers).toBe(9);
     expect(cfg.turnTimeoutSec).toBe(20);
     expect(cfg.nopeWindowMs).toBe(1500);
     expect(cfg.tableTheme).toBe('neon_lab');
     expect(cfg.avatarId).toBe('bomber');
     expect(cfg.locale).toBe('vi');
     expect(cfg.apiBaseUrl).toBe('https://api.test');
+
+    const cfgOver = parseKittensOverlayConfig(
+      { mode: 'chaos', maxPlayers: 99 },
+      { locale: 'vi', theme: 'dark', themePreset: 'apple-glass', apiBaseUrl: 'https://api.test' },
+    );
+    expect(cfgOver.maxPlayers).toBe(10);
   });
 });

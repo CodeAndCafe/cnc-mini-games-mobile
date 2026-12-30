@@ -4,6 +4,7 @@ import {
   KITTENS_AVATAR_OPTIONS,
   KITTENS_MODE_OPTIONS,
   KITTENS_TABLE_THEME_OPTIONS,
+  getKittensDeckSizeForPlayers,
   type KittensAiDifficulty,
   type KittensAvatarId,
   type KittensGameMode,
@@ -36,7 +37,7 @@ export interface KittensHubCardProps {
   onOpenJoinRoom: () => void;
 }
 
-const PLAYER_COUNTS: ReadonlyArray<KittensPlayerCount> = [2, 3, 4, 5];
+const PLAYER_COUNTS: ReadonlyArray<KittensPlayerCount> = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TURN_TIMERS: ReadonlyArray<KittensTurnTimeoutSec> = [15, 20, 30];
 const DIFFICULTIES: ReadonlyArray<{ id: KittensAiDifficulty; labelKey: string }> = [
   { id: 'easy', labelKey: 'minigame.diffEasy' },
@@ -132,7 +133,9 @@ export const KittensHubCard = memo(function KittensHubCard({
                     </view>
                     <view className="kittens-mode-deck-pill">
                       <text className="kittens-mode-deck-text">
-                        {t('minigame.kittens.deckCards', { count: m.deckSize })}
+                        {t('minigame.kittens.deckCards', {
+                          count: getKittensDeckSizeForPlayers(m.id, maxPlayers),
+                        })}
                       </text>
                     </view>
                   </view>
@@ -159,11 +162,20 @@ export const KittensHubCard = memo(function KittensHubCard({
           </view>
         )}
 
-        {/* Player Count (2/3/4/5), AI Difficulty, Turn Timer (15s/20s/30s) */}
-        <view className="minigame-config-row-grid">
-          <view className="minigame-config-block">
+        {/* Player Count (2..10 Party Pack), AI Difficulty, Turn Timer (15s/20s/30s) */}
+        <view className="minigame-config-block">
+          <view className="kittens-players-head">
             <text className="minigame-config-label">{t('minigame.kittens.playersLabel')}</text>
-            <view className="minigame-seg-row">
+            {maxPlayers >= 6 && (
+              <view className="kittens-party-tag">
+                <text className="kittens-party-tag-text">
+                  {t('minigame.kittens.partyPackBadge')}
+                </text>
+              </view>
+            )}
+          </view>
+          <scroll-view className="kittens-players-scroll" scroll-orientation="horizontal">
+            <view className="kittens-players-strip">
               {PLAYER_COUNTS.map((cnt) => {
                 const active = maxPlayers === cnt;
                 const label = t('minigame.kittens.playersValue', { count: cnt });
@@ -171,7 +183,9 @@ export const KittensHubCard = memo(function KittensHubCard({
                   <view
                     key={`ek-pc-${cnt}`}
                     className={
-                      active ? 'minigame-seg-btn kittens-seg-btn--active' : 'minigame-seg-btn'
+                      active
+                        ? 'kittens-player-pill kittens-player-pill--active'
+                        : 'kittens-player-pill'
                     }
                     accessibility-element={true}
                     accessibility-label={label}
@@ -181,9 +195,10 @@ export const KittensHubCard = memo(function KittensHubCard({
                     <text
                       className={
                         active
-                          ? 'minigame-seg-text kittens-seg-text--active'
-                          : 'minigame-seg-text'
+                          ? 'kittens-player-text kittens-player-text--active'
+                          : 'kittens-player-text'
                       }
+                      text-maxline="1"
                     >
                       {label}
                     </text>
@@ -191,7 +206,21 @@ export const KittensHubCard = memo(function KittensHubCard({
                 );
               })}
             </view>
-          </view>
+          </scroll-view>
+          {maxPlayers >= 6 && (
+            <view className="kittens-mode-callout kittens-mode-callout--party">
+              <NavIcon name="users" size={16} color="#7c3aed" />
+              <text className="kittens-mode-callout-text">
+                {t('minigame.kittens.partyPackBanner', {
+                  count: maxPlayers,
+                  cards: getKittensDeckSizeForPlayers(mode, maxPlayers),
+                })}
+              </text>
+            </view>
+          )}
+        </view>
+
+        <view className="minigame-config-row-grid">
 
           <view className="minigame-config-block">
             <text className="minigame-config-label">{t('minigame.kittens.difficultyLabel')}</text>

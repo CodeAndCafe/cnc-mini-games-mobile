@@ -1,46 +1,51 @@
-import { memo, useState } from '@lynx-js/react';
+import { memo } from '@lynx-js/react';
 
 import type {
   LocalUnoStats,
   UnoGameMode,
   UnoLeaderboardEntry,
   UnoLeaderboardModeFilter,
+  UnoLeaderboardPlayerFilter,
+  UnoLeaderboardSort,
   UnoMatchHistoryItem,
 } from '../../api/unoMinigame';
-import { NavIcon } from '../../components/NavIcons';
+import { computeRankTier, formatWinRate } from '../../lib/rankTier';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LeaderboardCardHeader,
+  LeaderboardFilterBar,
+  LeaderboardHistoryPanel,
+  LeaderboardRowsBody,
+  LeaderboardSelfCard,
+  isSelfLeaderboardEntry,
+  type LeaderboardDisplayRow,
+  type LeaderboardHistoryDisplayItem,
+} from './LeaderboardPrimitives';
 
 export interface UnoLeaderboardSectionProps {
   t: TranslateFn;
   entries: UnoLeaderboardEntry[];
   myEntry: UnoLeaderboardEntry | null;
   localStats: LocalUnoStats;
+  total?: number;
+  selfPlayerId?: string;
   history: UnoMatchHistoryItem[];
   historyLoading: boolean;
   selfDisplayName: string;
   selfIsGuest: boolean;
+  playerFilter?: UnoLeaderboardPlayerFilter;
+  onChangePlayerFilter?: (next: UnoLeaderboardPlayerFilter) => void;
   modeFilter: UnoLeaderboardModeFilter;
   onChangeModeFilter: (next: UnoLeaderboardModeFilter) => void;
+  sort?: UnoLeaderboardSort;
+  onChangeSort?: (next: UnoLeaderboardSort) => void;
+  searchQuery?: string;
+  onSubmitSearch?: (q: string) => void;
   loading: boolean;
+  loadingMore?: boolean;
   error: string | null;
   onRefresh: () => void;
-}
-
-const MODE_FILTERS: ReadonlyArray<{ id: UnoLeaderboardModeFilter; labelKey: string }> = [
-  { id: 'all', labelKey: 'minigame.uno.filterAll' },
-  { id: 'classic', labelKey: 'minigame.uno.filterClassic' },
-  { id: 'party', labelKey: 'minigame.uno.filterParty' },
-  { id: 'no_mercy', labelKey: 'minigame.uno.filterNoMercy' },
-];
-
-function getInitials(name: string): string {
-  const clean = name.trim();
-  if (!clean) return 'UN';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
+  onLoadMore?: () => void;
 }
 
 function getModeLabel(mode: UnoGameMode, t: TranslateFn): string {
@@ -56,315 +61,198 @@ function getWinsForMode(entry: UnoLeaderboardEntry, filter: UnoLeaderboardModeFi
   return entry.wins;
 }
 
+function getUnoMetric(
+  entry: UnoLeaderboardEntry,
+  sort: UnoLeaderboardSort,
+  modeFilter: UnoLeaderboardModeFilter,
+  t: TranslateFn,
+): string {
+  if (sort === 'wins') {
+    return t('minigame.winsGames', {
+      wins: getWinsForMode(entry, modeFilter),
+      games: entry.matchesPlayed,
+    });
+  }
+  if (sort === 'no_mercy_wins') {
+    return `${entry.noMercyWins} NM`;
+  }
+  if (sort === 'uno_catches') {
+    return t('minigame.uno.catchesVal', { count: entry.unoCatches });
+  }
+  if (sort === 'mercy_kos') {
+    return t('minigame.uno.mercyKosVal', { count: entry.mercyKos });
+  }
+  if (sort === 'best_round_score') {
+    return t('minigame.scoreLabel', { score: entry.bestRoundScore });
+  }
+  if (sort === 'best_streak') {
+    return t('minigame.uno.streakVal', { count: entry.bestStreak });
+  }
+  return t('minigame.eloLabel', { elo: entry.eloRating });
+}
+
 export const UnoLeaderboardSection = memo(function UnoLeaderboardSection({
   t,
   entries,
   myEntry,
   localStats,
+  total,
+  selfPlayerId,
   history,
   historyLoading,
   selfDisplayName,
   selfIsGuest,
+  playerFilter = 'all',
+  onChangePlayerFilter,
   modeFilter,
   onChangeModeFilter,
+  sort = 'elo',
+  onChangeSort,
+  searchQuery = '',
+  onSubmitSearch,
   loading,
+  loadingMore = false,
   error,
   onRefresh,
+  onLoadMore,
 }: UnoLeaderboardSectionProps) {
   if (__MAIN_THREAD__) return null;
 
-  const [emblemError, setEmblemError] = useState(false);
-
-  const podiumEntries = entries.slice(0, 3);
-  const restEntries = entries.slice(3);
-  const orderedPodium: Array<{ entry: UnoLeaderboardEntry; tier: 'gold' | 'silver' | 'bronze' }> =
-    [];
-  if (podiumEntries[1]) orderedPodium.push({ entry: podiumEntries[1], tier: 'silver' });
-  if (podiumEntries[0]) orderedPodium.push({ entry: podiumEntries[0], tier: 'gold' });
-  if (podiumEntries[2]) orderedPodium.push({ entry: podiumEntries[2], tier: 'bronze' });
-
   const selfElo = myEntry?.eloRating ?? localStats.eloRating;
+  const selfTier = myEntry?.rankTier ?? computeRankTier(selfElo);
   const selfCatches = myEntry?.unoCatches ?? localStats.unoCatches;
   const selfMercyKos = myEntry?.mercyKos ?? localStats.mercyKos;
   const selfWins = myEntry ? getWinsForMode(myEntry, modeFilter) : localStats.wins;
   const selfGames = myEntry?.matchesPlayed ?? localStats.matchesPlayed;
+  const selfWinRate = formatWinRate(selfWins, selfGames, myEntry?.winRate);
+  const selfStreak = myEntry?.bestStreak ?? localStats.bestStreak;
+
+  const playerFilters = onChangePlayerFilter
+    ? [
+        { id: 'all' as const, label: t('minigame.filterAll') },
+        { id: 'member' as const, label: t('minigame.filterRegistered') },
+        { id: 'guest' as const, label: t('minigame.filterGuest') },
+      ]
+    : undefined;
+
+  const modeOptions = [
+    { id: 'all' as const, label: t('minigame.uno.filterAll') },
+    { id: 'classic' as const, label: t('minigame.uno.filterClassic') },
+    { id: 'party' as const, label: t('minigame.uno.filterParty') },
+    { id: 'no_mercy' as const, label: t('minigame.uno.filterNoMercy') },
+  ];
+
+  const sortOptions = onChangeSort
+    ? [
+        { id: 'elo' as const, label: t('minigame.sortElo') },
+        { id: 'wins' as const, label: t('minigame.sortWins') },
+        { id: 'no_mercy_wins' as const, label: t('minigame.lb.sortNoMercy') },
+        { id: 'uno_catches' as const, label: t('minigame.lb.sortCatches') },
+        { id: 'mercy_kos' as const, label: t('minigame.lb.sortMercyKos') },
+        { id: 'best_round_score' as const, label: t('minigame.lb.sortBestRound') },
+        { id: 'best_streak' as const, label: t('minigame.sortStreak') },
+      ]
+    : undefined;
+
+  const rows: LeaderboardDisplayRow[] = entries.map((entry) => ({
+    key: `uno-${entry.playerType}-${entry.playerId}`,
+    rank: entry.rank,
+    playerType: entry.playerType,
+    playerId: entry.playerId,
+    displayName: entry.displayName,
+    tier: entry.rankTier,
+    primaryMetric: getUnoMetric(entry, sort, modeFilter, t),
+    secondaryMetric: t('minigame.lb.winRateVal', { rate: `${entry.winRate}%` }),
+    subLine: `${t('minigame.winsGames', {
+      wins: getWinsForMode(entry, modeFilter),
+      games: entry.matchesPlayed,
+    })} | ${t('minigame.uno.catchesVal', { count: entry.unoCatches })} | ${t(
+      'minigame.uno.mercyKosVal',
+      { count: entry.mercyKos },
+    )}`,
+    isMe: isSelfLeaderboardEntry(entry, myEntry, selfPlayerId, selfIsGuest),
+  }));
+
+  const historyItems: LeaderboardHistoryDisplayItem[] = history.map((item) => ({
+    id: item.id,
+    won: item.won,
+    resultLabel: item.won
+      ? t('minigame.uno.historyWon')
+      : t('minigame.uno.historyLost', { rank: item.myRank }),
+    badges: [
+      getModeLabel(item.mode, t),
+      ...(item.mercyEliminated ? [t('minigame.uno.historyMercyKo')] : []),
+    ],
+    subLine: `#${item.roomCode} | ${t('minigame.uno.historyRounds', {
+      rounds: item.roundsPlayed,
+    })} | ${item.winnerName}`,
+    eloDelta: item.myEloDelta,
+    rightSub: t('minigame.scoreLabel', { score: item.myScore }),
+  }));
 
   return (
     <view className="card-surface minigame-lb-card uno-lb-card">
-      <view className="minigame-lb-header">
-        <view className="minigame-lb-title-row">
-          {!emblemError ? (
-            <image
-              className="minigame-lb-trophy-img"
-              src="./minigames/uno/emblem_uno_crown_callout.webp"
-              mode="aspectFit"
-              binderror={() => setEmblemError(true)}
-            />
-          ) : (
-            <NavIcon name="trophy" size={22} color="#e11d48" />
-          )}
-          <text className="minigame-lb-title">{t('minigame.uno.leaderboardTitle')}</text>
-        </view>
+      <LeaderboardCardHeader
+        title={t('minigame.uno.leaderboardTitle')}
+        total={total ?? entries.length}
+        emblemSrc="./minigames/uno/emblem_uno_crown_callout.webp"
+        fallbackColor="#e11d48"
+        t={t}
+        onRefresh={onRefresh}
+      />
 
-        <view
-          className="minigame-icon-btn"
-          accessibility-element={true}
-          accessibility-label={t('minigame.leaderboardRefresh')}
-          accessibility-traits="button"
-          bindtap={onRefresh}
-        >
-          <NavIcon name="refresh" size={17} color="var(--color-01)" />
-        </view>
-      </view>
+      <LeaderboardFilterBar
+        accent="uno"
+        playerFilters={playerFilters}
+        activePlayerFilter={playerFilter}
+        onChangePlayerFilter={onChangePlayerFilter}
+        modeOptions={modeOptions}
+        activeMode={modeFilter}
+        onChangeMode={onChangeModeFilter}
+        sortOptions={sortOptions}
+        activeSort={sort}
+        onChangeSort={onChangeSort}
+        searchQuery={searchQuery}
+        onSubmitSearch={onSubmitSearch}
+        t={t}
+      />
 
-      {/* Mode Filter: All / Classic / Party / No Mercy */}
-      <view className="minigame-seg-row">
-        {MODE_FILTERS.map((f) => {
-          const active = modeFilter === f.id;
-          const label = t(f.labelKey);
-          return (
-            <view
-              key={`ulb-${f.id}`}
-              className={active ? 'minigame-seg-btn uno-seg-btn--active' : 'minigame-seg-btn'}
-              accessibility-element={true}
-              accessibility-label={label}
-              accessibility-traits={active ? 'selected' : 'button'}
-              bindtap={() => onChangeModeFilter(f.id)}
-            >
-              <text
-                className={
-                  active ? 'minigame-seg-text uno-seg-text--active' : 'minigame-seg-text'
-                }
-                text-maxline="1"
-              >
-                {label}
-              </text>
-            </view>
-          );
-        })}
-      </view>
+      <LeaderboardSelfCard
+        displayName={myEntry?.displayName || selfDisplayName}
+        isGuest={selfIsGuest}
+        rank={myEntry?.rank ?? 0}
+        elo={selfElo}
+        tier={selfTier}
+        metaLine={`${t('minigame.eloLabel', { elo: selfElo })} (${selfWinRate}) | ${t(
+          'minigame.uno.catchesVal',
+          { count: selfCatches },
+        )} | ${t('minigame.uno.mercyKosVal', { count: selfMercyKos })}${
+          selfStreak > 0 ? ` | ${t('minigame.uno.streakVal', { count: selfStreak })}` : ''
+        }`}
+        rightSub={t('minigame.winsGames', { wins: selfWins, games: selfGames })}
+        t={t}
+      />
 
-      {/* My Standing Card */}
-      <view className="minigame-self-rank-card">
-        <view className="minigame-self-rank-left">
-          <text className="minigame-self-rank-eyebrow">{t('minigame.yourRankTitle')}</text>
-          <view className="minigame-self-rank-name-row">
-            <text className="minigame-self-rank-name" text-maxline="1">
-              {myEntry?.displayName || selfDisplayName}
-            </text>
-            <view
-              className={
-                selfIsGuest
-                  ? 'minigame-role-pill minigame-role-pill--guest'
-                  : 'minigame-role-pill minigame-role-pill--member'
-              }
-            >
-              <text
-                className={
-                  selfIsGuest
-                    ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                    : 'minigame-role-pill-text minigame-role-pill-text--member'
-                }
-              >
-                {selfIsGuest ? t('minigame.guestBadge') : t('minigame.memberBadge')}
-              </text>
-            </view>
-          </view>
-          <text className="minigame-self-rank-meta">
-            {`${t('minigame.eloLabel', { elo: selfElo })} | ${t('minigame.uno.catchesVal', {
-              count: selfCatches,
-            })} | ${t('minigame.uno.mercyKosVal', { count: selfMercyKos })}`}
-          </text>
-        </view>
+      <LeaderboardRowsBody
+        rows={rows}
+        total={total ?? entries.length}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        emptyText={t('minigame.uno.leaderboardEmpty')}
+        initialsFallback="UN"
+        onRefresh={onRefresh}
+        onLoadMore={onLoadMore}
+        t={t}
+      />
 
-        <view className="minigame-self-rank-badge">
-          <text className="minigame-self-rank-num">
-            {myEntry && myEntry.rank > 0
-              ? t('minigame.rankHash', { rank: myEntry.rank })
-              : t('minigame.unranked')}
-          </text>
-          <text className="minigame-self-rank-score">
-            {t('minigame.winsGames', { wins: selfWins, games: selfGames })}
-          </text>
-        </view>
-      </view>
-
-      {loading && entries.length === 0 ? (
-        <view className="minigame-lb-skeleton">
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-        </view>
-      ) : error && entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <text className="muted-text">{t('minigame.leaderboardError')}</text>
-          <view className="btn-outline minigame-retry-btn" bindtap={onRefresh}>
-            <text className="btn-outline-text">{t('common.retry')}</text>
-          </view>
-        </view>
-      ) : entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <NavIcon name="trophy" size={28} color="var(--ink-muted)" />
-          <text className="muted-text minigame-lb-empty-text">
-            {t('minigame.uno.leaderboardEmpty')}
-          </text>
-        </view>
-      ) : (
-        <view className="minigame-lb-content">
-          <view className="minigame-podium-row">
-            {orderedPodium.map(({ entry, tier }) => (
-              <view
-                key={`upod-${entry.playerType}-${entry.playerId}`}
-                className={`minigame-podium-card minigame-podium-card--${tier}`}
-              >
-                <view className={`minigame-podium-medal minigame-podium-medal--${tier}`}>
-                  <text className="minigame-podium-medal-text">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                </view>
-                <view className="minigame-podium-avatar">
-                  <text className="minigame-podium-initials">
-                    {getInitials(entry.displayName)}
-                  </text>
-                </view>
-                <text className="minigame-podium-name" text-maxline="1">
-                  {entry.displayName}
-                </text>
-                <text className="minigame-podium-metric" text-maxline="1">
-                  {t('minigame.eloLabel', { elo: entry.eloRating })}
-                </text>
-              </view>
-            ))}
-          </view>
-
-          {restEntries.length > 0 && (
-            <view className="minigame-lb-list">
-              {restEntries.map((entry) => (
-                <view
-                  key={`ulb-row-${entry.playerType}-${entry.playerId}`}
-                  className="minigame-lb-row"
-                >
-                  <text className="minigame-lb-row-rank">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                  <view className="minigame-lb-row-avatar">
-                    <text className="minigame-lb-row-initials">
-                      {getInitials(entry.displayName)}
-                    </text>
-                  </view>
-                  <view className="minigame-lb-row-main">
-                    <view className="minigame-lb-row-name-line">
-                      <text className="minigame-lb-row-name" text-maxline="1">
-                        {entry.displayName}
-                      </text>
-                      <view
-                        className={
-                          entry.playerType === 'guest'
-                            ? 'minigame-role-pill minigame-role-pill--guest'
-                            : 'minigame-role-pill minigame-role-pill--member'
-                        }
-                      >
-                        <text
-                          className={
-                            entry.playerType === 'guest'
-                              ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                              : 'minigame-role-pill-text minigame-role-pill-text--member'
-                          }
-                        >
-                          {entry.playerType === 'guest'
-                            ? t('minigame.guestBadge')
-                            : t('minigame.memberBadge')}
-                        </text>
-                      </view>
-                    </view>
-                    <text className="minigame-lb-row-sub">
-                      {`${t('minigame.winsGames', {
-                        wins: getWinsForMode(entry, modeFilter),
-                        games: entry.matchesPlayed,
-                      })} | ${t('minigame.uno.catchesVal', { count: entry.unoCatches })} | ${t(
-                        'minigame.uno.mercyKosVal',
-                        { count: entry.mercyKos },
-                      )}`}
-                    </text>
-                  </view>
-                  <text className="minigame-lb-row-metric">
-                    {t('minigame.eloLabel', { elo: entry.eloRating })}
-                  </text>
-                </view>
-              ))}
-            </view>
-          )}
-        </view>
-      )}
-
-      {/* Recent Match History */}
-      <view className="uno-history-section">
-        <text className="uno-history-heading">{t('minigame.uno.historyTitle')}</text>
-        {historyLoading && history.length === 0 ? (
-          <text className="muted-text">{t('common.loading')}</text>
-        ) : history.length === 0 ? (
-          <text className="muted-text">{t('minigame.uno.historyEmpty')}</text>
-        ) : (
-          <view className="uno-history-list">
-            {history.slice(0, 6).map((item) => {
-              const deltaPrefix = item.myEloDelta > 0 ? '+' : '';
-              return (
-                <view key={item.id} className="uno-history-row">
-                  <view className="uno-history-main">
-                    <view className="uno-history-top">
-                      <text
-                        className={
-                          item.won
-                            ? 'uno-history-result uno-history-result--won'
-                            : 'uno-history-result uno-history-result--lost'
-                        }
-                      >
-                        {item.won
-                          ? t('minigame.uno.historyWon')
-                          : t('minigame.uno.historyLost', { rank: item.myRank })}
-                      </text>
-                      <view className="uno-history-mode-pill">
-                        <text className="uno-history-mode-text">
-                          {getModeLabel(item.mode, t)}
-                        </text>
-                      </view>
-                      {item.mercyEliminated && (
-                        <view className="uno-history-mode-pill">
-                          <text className="uno-history-mode-text">
-                            {t('minigame.uno.historyMercyKo')}
-                          </text>
-                        </view>
-                      )}
-                    </view>
-                    <text className="uno-history-sub" text-maxline="1">
-                      {`#${item.roomCode} | ${t('minigame.uno.historyRounds', {
-                        rounds: item.roundsPlayed,
-                      })} | ${item.winnerName}`}
-                    </text>
-                  </view>
-
-                  <view className="uno-history-right">
-                    <text
-                      className={
-                        item.myEloDelta > 0
-                          ? 'uno-history-elo uno-history-elo--pos'
-                          : item.myEloDelta < 0
-                            ? 'uno-history-elo uno-history-elo--neg'
-                            : 'uno-history-elo'
-                      }
-                    >
-                      {`${deltaPrefix}${item.myEloDelta} ELO`}
-                    </text>
-                    <text className="uno-history-score">
-                      {t('minigame.scoreLabel', { score: item.myScore })}
-                    </text>
-                  </view>
-                </view>
-              );
-            })}
-          </view>
-        )}
-      </view>
+      <LeaderboardHistoryPanel
+        title={t('minigame.uno.historyTitle')}
+        items={historyItems}
+        loading={historyLoading}
+        emptyText={t('minigame.uno.historyEmpty')}
+        t={t}
+      />
     </view>
   );
 });

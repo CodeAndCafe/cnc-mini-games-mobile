@@ -4,6 +4,12 @@ import type { LynxViewElement } from '@lynx-js/web-core/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GunnyGameOverlay } from '../components/gunny/GunnyGameOverlay';
 import {
+  buildProjectileHitPopups,
+  getMinReplayDurationMs,
+} from '../components/gunny/gunnyBossFeedback';
+import { getGunnyStrings } from '../components/gunny/gunnyCatalog';
+import { createLocalGunnyGame } from '../components/gunny/gunnyEngine';
+import {
   normalizeServerGunnyState,
   subscribeGunnyRoomStream,
 } from '../components/gunny/gunnyAiAndOnline';
@@ -165,6 +171,7 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
     act(() => {
       root!.render(
         <GunnyGameOverlay
+          key="defeat-modal"
           config={{
             mode: 'solo_pvp',
             mapId: 'bridge',
@@ -333,6 +340,7 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
     act(() => {
       root!.render(
         <GunnyGameOverlay
+          key="defeat-modal"
           config={{
             mode: 'boss_raid',
             mapId: 'volcano',
@@ -367,5 +375,175 @@ describe('GunnyGameOverlay & useLynxHostBridge Gunny bridge wiring', () => {
     const squadStrip = container.querySelector('[data-testid="gunny-squad-strip"]');
     expect(squadStrip).not.toBeNull();
     expect(squadStrip?.querySelectorAll('.gunny-squad-pill').length).toBe(4);
+  });
+
+  it('renders Boss Mechanic Reason Pill, Named Shield/WindLock/Vulnerable chips, Player Debuff/Danger Strip, Defeat Cause & >=1150ms non-projectile boss replay timing', async () => {
+    const st = createLocalGunnyGame({
+      mode: 'boss_raid',
+      mapId: 'icepeak',
+      bossId: 'frost_empress',
+      pveMode: 'campaign',
+      maxPlayers: 1,
+      allyBotCount: 0,
+      weaponId: 'samset',
+      avatarId: 'cyber',
+      teamSize: 1,
+      botDifficulty: 'medium',
+      playerName: 'IceBreaker',
+      isGuest: true,
+      apiBaseUrl: 'https://api-mini-games.codeandcafe.com',
+      myPlayerId: 'player-self',
+      locale: 'vi',
+      theme: 'dark',
+      themePreset: 'apple-glass',
+    });
+    const hero = st.actors.find((a) => a.id === 'player-self')!;
+    const boss = st.actors.find((a) => a.kind === 'boss')!;
+    boss.bossPhase = 2;
+    boss.bossShieldHp = 720;
+    boss.bossShieldMaxHp = 720;
+    boss.vulnerableTurns = 1;
+    boss.rageState = 'charging';
+    boss.rageDamageTaken = 400;
+    hero.status.burnTurns = 2;
+    hero.status.burnDamage = 85;
+    hero.status.fatigueTurns = 1;
+    st.hazardZones = [
+      {
+        id: 'hz-fn-1',
+        kind: 'frost_nova',
+        x: hero.x,
+        y: hero.y,
+        radius: 110,
+        turnsLeft: 1,
+        damage: 400,
+        ownerId: boss.id,
+        label: 'Bão Tuyết Cực Hàn',
+      },
+    ];
+    st.lastBossMechanic = 'Thương Băng Laser xuyên thấu IceBreaker (-380 HP + Mệt Mỏi)!';
+
+    act(() => {
+      root!.render(
+        <GunnyGameOverlay
+          key="active-boss"
+          config={{
+            mode: 'boss_raid',
+            mapId: 'icepeak',
+            bossId: 'frost_empress',
+            weaponId: 'samset',
+            avatarId: 'cyber',
+            teamSize: 1,
+            botDifficulty: 'medium',
+            playerName: 'IceBreaker',
+            isGuest: true,
+            apiBaseUrl: 'https://api-mini-games.codeandcafe.com',
+            myPlayerId: 'player-self',
+            initialState: st as unknown as Record<string, unknown>,
+            locale: 'vi',
+            theme: 'dark',
+            themePreset: 'apple-glass',
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await flushMicrotasks();
+
+    const bossBar = container.querySelector('[data-testid="gunny-boss-status-bar"]');
+    expect(bossBar?.textContent).toContain('Khiên Băng 720');
+    expect(bossBar?.textContent).toContain('Yếu Thế +25% ST');
+    expect(bossBar?.textContent).toContain('Khóa Gió ±4.0');
+    expect(bossBar?.textContent).toContain('Bắn trúng điểm yếu hoặc đóng Băng để tích phá nộ!');
+
+    const reasonPill = container.querySelector('[data-testid="gunny-boss-reason-pill"]');
+    expect(reasonPill?.textContent).toContain('Thương Băng Laser');
+
+    const statusStrip = container.querySelector('[data-testid="gunny-player-status-strip"]');
+    expect(statusStrip?.textContent).toContain('NÉ NGAY!');
+    expect(statusStrip?.textContent).toContain('Thiêu Đốt');
+    expect(statusStrip?.textContent).toContain('Mệt Mỏi');
+
+    // Non-projectile boss replay duration >= 1150ms & crisp popup formatting
+    const nonProjBossReplay = {
+      seq: 2,
+      shooterId: boss.id,
+      shooterName: boss.name,
+      weaponId: 'phao' as const,
+      usedItems: [],
+      isPow: false,
+      isFly: false,
+      isFrost: false,
+      angle: 45,
+      power: 50,
+      facing: -1 as const,
+      windBefore: -4,
+      projectiles: [],
+      bossEvents: [{ kind: 'laser_beam' as const, label: 'Thương Băng (-380 HP)', intensity: 'heavy' as const }],
+    };
+    expect(getMinReplayDurationMs(nonProjBossReplay)).toBeGreaterThanOrEqual(1150);
+
+    const pops = buildProjectileHitPopups(
+      {
+        targetId: boss.id,
+        damage: 0,
+        isCrit: false,
+        shieldAbsorbed: 250,
+        shieldBroken: true,
+        weakPointHit: true,
+        staggerAdded: 400,
+        rageInterrupted: true,
+        newHp: 8000,
+        newX: 1300,
+        newY: 460,
+      },
+      nonProjBossReplay,
+      getGunnyStrings('vi'),
+    );
+    const texts = pops.map((p) => p.text);
+    expect(texts).toContain('ĐIỂM YẾU x1.6!');
+    expect(texts).toContain('+400 PHÁ NỘ!');
+    expect(texts).toContain('NGẮT CHIÊU BOSS!');
+    expect(texts).toContain('KHIÊN -250');
+    expect(texts).toContain('VỠ KHIÊN!');
+    expect(texts).not.toContain('ĐÓNG BĂNG!');
+
+    // Defeat modal renders clear KO cause
+    const defeatState = structuredClone(st);
+    const dHero = defeatState.actors.find((a) => a.id === 'player-self')!;
+    dHero.hp = 0;
+    dHero.alive = false;
+    dHero.koReason = 'damage';
+    dHero.lastHitReason = 'Bão Tuyết Cực Hàn (-400 HP)';
+    defeatState.phase = 'finished';
+    defeatState.winnerTeam = 2;
+    act(() => {
+      root!.render(
+        <GunnyGameOverlay
+          key="defeat-modal"
+          config={{
+            mode: 'boss_raid',
+            mapId: 'icepeak',
+            bossId: 'frost_empress',
+            weaponId: 'samset',
+            avatarId: 'cyber',
+            teamSize: 1,
+            botDifficulty: 'medium',
+            playerName: 'IceBreaker',
+            isGuest: true,
+            apiBaseUrl: 'https://api-mini-games.codeandcafe.com',
+            myPlayerId: 'player-self',
+            initialState: defeatState as unknown as Record<string, unknown>,
+            locale: 'vi',
+            theme: 'dark',
+            themePreset: 'apple-glass',
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await flushMicrotasks();
+    const koCause = container.querySelector('[data-testid="gunny-ko-cause"]');
+    expect(koCause?.textContent).toContain('Bão Tuyết Cực Hàn (-400 HP)');
   });
 });

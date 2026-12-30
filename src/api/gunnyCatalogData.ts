@@ -26,7 +26,25 @@ export type GunnyPveMode =
   | 'chaos_mutator';
 export type GunnyBotDifficulty = 'easy' | 'medium' | 'hard';
 export type GunnyLeaderboardFilter = 'all' | 'member' | 'guest';
-export type GunnyLeaderboardSort = 'elo' | 'wins' | 'boss_clears' | 'pit_kos';
+export type GunnyLeaderboardModeFilter =
+  | 'all'
+  | 'solo_pvp'
+  | 'online_pvp'
+  | 'boss_raid'
+  | 'boss_rush'
+  | 'nightmare'
+  | 'chaos_mutator'
+  | 'timed_raid'
+  | 'pvp_2v2'
+  | 'pvp_4p_ffa';
+export type GunnyLeaderboardSort =
+  | 'elo'
+  | 'wins'
+  | 'boss_clears'
+  | 'pit_kos'
+  | 'best_score'
+  | 'total_kills'
+  | 'best_streak';
 
 export interface GunnyWeaponOption {
   id: GunnyWeaponId;
@@ -414,7 +432,7 @@ export const GUNNY_BOSS_OPTIONS: ReadonlyArray<GunnyBossOption> = [
     subtitleVi: 'Ải 3 (3 Pha): Khiên Dung Nham, Thiên Thạch & Cuồng Nộ',
     subtitleEn: 'Stage 3 (3 Phases): Magma Shield, Meteors & Enrage',
     subtitleJa: '第3戦: 溶岩盾と隕石嵐',
-    maxHp: 9600,
+    maxHp: 8200,
     stage: 3,
     maxPhases: 3,
     accent: '#dc2626',
@@ -429,7 +447,7 @@ export const GUNNY_BOSS_OPTIONS: ReadonlyArray<GunnyBossOption> = [
     subtitleVi: 'Ải 4 (3 Pha): Khiên Băng Giá, Bão Tuyết & Tia Đông Cứng',
     subtitleEn: 'Stage 4 (3 Phases): Frost Shield & Cryo Beam',
     subtitleJa: '第4戦: 氷結結界と極寒光線',
-    maxHp: 10800,
+    maxHp: 9200,
     stage: 4,
     maxPhases: 3,
     accent: '#0284c7',
@@ -444,7 +462,7 @@ export const GUNNY_BOSS_OPTIONS: ReadonlyArray<GunnyBossOption> = [
     subtitleVi: 'Ải 5 (3 Pha): Khiên Vảy Rồng, Mưa Thiên Thạch & Hơi Thở Tận Thế',
     subtitleEn: 'Stage 5 (3 Phases): Dragon Scale Shield & Apocalypse Breath',
     subtitleJa: '第5戦: 龍鱗盾と終末の息吹',
-    maxHp: 12500,
+    maxHp: 10600,
     stage: 5,
     maxPhases: 3,
     accent: '#9333ea',

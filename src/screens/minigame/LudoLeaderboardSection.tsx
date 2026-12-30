@@ -1,45 +1,51 @@
-import { memo, useState } from '@lynx-js/react';
+import { memo } from '@lynx-js/react';
 
 import type {
   LocalLudoStats,
   LudoGameMode,
   LudoLeaderboardEntry,
   LudoLeaderboardModeFilter,
+  LudoLeaderboardPlayerFilter,
+  LudoLeaderboardSort,
   LudoMatchHistoryItem,
 } from '../../api/ludoMinigame';
-import { NavIcon } from '../../components/NavIcons';
+import { computeRankTier, formatWinRate } from '../../lib/rankTier';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LeaderboardCardHeader,
+  LeaderboardFilterBar,
+  LeaderboardHistoryPanel,
+  LeaderboardRowsBody,
+  LeaderboardSelfCard,
+  isSelfLeaderboardEntry,
+  type LeaderboardDisplayRow,
+  type LeaderboardHistoryDisplayItem,
+} from './LeaderboardPrimitives';
 
 export interface LudoLeaderboardSectionProps {
   t: TranslateFn;
   entries: LudoLeaderboardEntry[];
   myEntry: LudoLeaderboardEntry | null;
   localStats: LocalLudoStats;
+  total?: number;
+  selfPlayerId?: string;
   history: LudoMatchHistoryItem[];
   historyLoading: boolean;
   selfDisplayName: string;
   selfIsGuest: boolean;
+  playerFilter?: LudoLeaderboardPlayerFilter;
+  onChangePlayerFilter?: (next: LudoLeaderboardPlayerFilter) => void;
   modeFilter: LudoLeaderboardModeFilter;
   onChangeModeFilter: (next: LudoLeaderboardModeFilter) => void;
+  sort?: LudoLeaderboardSort;
+  onChangeSort?: (next: LudoLeaderboardSort) => void;
+  searchQuery?: string;
+  onSubmitSearch?: (q: string) => void;
   loading: boolean;
+  loadingMore?: boolean;
   error: string | null;
   onRefresh: () => void;
-}
-
-const MODE_FILTERS: ReadonlyArray<{ id: LudoLeaderboardModeFilter; labelKey: string }> = [
-  { id: 'all', labelKey: 'minigame.ludo.filterAll' },
-  { id: 'classic_vn', labelKey: 'minigame.ludo.filterClassic' },
-  { id: 'turbo_arcade', labelKey: 'minigame.ludo.filterTurbo' },
-];
-
-function getInitials(name: string): string {
-  const clean = name.trim();
-  if (!clean) return 'CN';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
+  onLoadMore?: () => void;
 }
 
 function getModeLabel(mode: LudoGameMode, t: TranslateFn): string {
@@ -48,266 +54,185 @@ function getModeLabel(mode: LudoGameMode, t: TranslateFn): string {
     : t('minigame.ludo.modeClassic');
 }
 
+function getLudoMetric(
+  entry: LudoLeaderboardEntry,
+  sort: LudoLeaderboardSort,
+  t: TranslateFn,
+): string {
+  if (sort === 'wins') {
+    return t('minigame.winsGames', { wins: entry.wins, games: entry.matchesPlayed });
+  }
+  if (sort === 'captures') {
+    return t('minigame.ludo.capturesVal', { count: entry.totalCaptures });
+  }
+  if (sort === 'horses') {
+    return t('minigame.ludo.horsesVal', { count: entry.totalHorsesFinished });
+  }
+  if (sort === 'best_score') {
+    return t('minigame.scoreLabel', { score: entry.bestScore.toLocaleString('en-US') });
+  }
+  if (sort === 'best_streak') {
+    return t('minigame.ludo.streakVal', { count: entry.bestStreak });
+  }
+  return t('minigame.eloLabel', { elo: entry.eloRating });
+}
+
 export const LudoLeaderboardSection = memo(function LudoLeaderboardSection({
   t,
   entries,
   myEntry,
   localStats,
+  total,
+  selfPlayerId,
   history,
   historyLoading,
   selfDisplayName,
   selfIsGuest,
+  playerFilter = 'all',
+  onChangePlayerFilter,
   modeFilter,
   onChangeModeFilter,
+  sort = 'elo',
+  onChangeSort,
+  searchQuery = '',
+  onSubmitSearch,
   loading,
+  loadingMore = false,
   error,
   onRefresh,
+  onLoadMore,
 }: LudoLeaderboardSectionProps) {
   if (__MAIN_THREAD__) return null;
 
-  const [emblemError, setEmblemError] = useState(false);
-
-  const podiumEntries = entries.slice(0, 3);
-  const restEntries = entries.slice(3);
-  const orderedPodium: Array<{
-    entry: LudoLeaderboardEntry;
-    tier: 'gold' | 'silver' | 'bronze';
-  }> = [];
-  if (podiumEntries[1]) orderedPodium.push({ entry: podiumEntries[1], tier: 'silver' });
-  if (podiumEntries[0]) orderedPodium.push({ entry: podiumEntries[0], tier: 'gold' });
-  if (podiumEntries[2]) orderedPodium.push({ entry: podiumEntries[2], tier: 'bronze' });
-
   const selfElo = myEntry?.eloRating ?? localStats.eloRating;
+  const selfTier = myEntry?.rankTier ?? computeRankTier(selfElo);
   const selfCaptures = myEntry?.totalCaptures ?? localStats.totalCaptures;
   const selfHorses = myEntry?.totalHorsesFinished ?? localStats.totalHorsesFinished;
   const selfWins = myEntry?.wins ?? localStats.wins;
   const selfGames = myEntry?.matchesPlayed ?? localStats.matchesPlayed;
+  const selfWinRate = formatWinRate(selfWins, selfGames, myEntry?.winRate);
+  const selfStreak = myEntry?.bestStreak ?? localStats.bestStreak;
+
+  const playerFilters = onChangePlayerFilter
+    ? [
+        { id: 'all' as const, label: t('minigame.filterAll') },
+        { id: 'member' as const, label: t('minigame.filterRegistered') },
+        { id: 'guest' as const, label: t('minigame.filterGuest') },
+      ]
+    : undefined;
+
+  const modeOptions = [
+    { id: 'all' as const, label: t('minigame.ludo.filterAll') },
+    { id: 'classic_vn' as const, label: t('minigame.ludo.filterClassic') },
+    { id: 'turbo_arcade' as const, label: t('minigame.ludo.filterTurbo') },
+  ];
+
+  const sortOptions = onChangeSort
+    ? [
+        { id: 'elo' as const, label: t('minigame.sortElo') },
+        { id: 'wins' as const, label: t('minigame.sortWins') },
+        { id: 'captures' as const, label: t('minigame.lb.sortCaptures') },
+        { id: 'horses' as const, label: t('minigame.lb.sortHorses') },
+        { id: 'best_score' as const, label: t('minigame.sortBestScore') },
+        { id: 'best_streak' as const, label: t('minigame.sortStreak') },
+      ]
+    : undefined;
+
+  const rows: LeaderboardDisplayRow[] = entries.map((entry) => ({
+    key: `ludo-${entry.playerType}-${entry.playerId}`,
+    rank: entry.rank,
+    playerType: entry.playerType,
+    playerId: entry.playerId,
+    displayName: entry.displayName,
+    tier: entry.rankTier,
+    primaryMetric: getLudoMetric(entry, sort, t),
+    secondaryMetric: t('minigame.lb.winRateVal', { rate: `${entry.winRate}%` }),
+    subLine: `${t('minigame.winsGames', { wins: entry.wins, games: entry.matchesPlayed })} | ${t(
+      'minigame.ludo.capturesVal',
+      { count: entry.totalCaptures },
+    )} | ${t('minigame.ludo.horsesVal', { count: entry.totalHorsesFinished })}`,
+    isMe: isSelfLeaderboardEntry(entry, myEntry, selfPlayerId, selfIsGuest),
+  }));
+
+  const historyItems: LeaderboardHistoryDisplayItem[] = history.map((item) => ({
+    id: item.id,
+    won: item.won,
+    resultLabel: item.won
+      ? t('minigame.ludo.historyWon')
+      : t('minigame.ludo.historyLost', { rank: item.myRank }),
+    badges: [getModeLabel(item.mode, t)],
+    subLine: `${getModeLabel(item.mode, t)} | ${t('minigame.ludo.historyMeta', {
+      horses: item.horsesFinished,
+      captures: item.captures,
+      turns: item.totalTurns,
+    })}`,
+    eloDelta: item.myEloDelta,
+    rightSub: item.score > 0 ? t('minigame.scoreLabel', { score: item.score }) : undefined,
+  }));
 
   return (
     <view className="card-surface minigame-lb-card ludo-lb-card">
-      <view className="minigame-lb-header">
-        <view className="minigame-lb-title-row">
-          {!emblemError ? (
-            <image
-              className="minigame-lb-trophy-img"
-              src="./minigames/ludo/trophy.webp"
-              mode="aspectFit"
-              binderror={() => setEmblemError(true)}
-            />
-          ) : (
-            <NavIcon name="trophy" size={22} color="#059669" />
-          )}
-          <text className="minigame-lb-title">{t('minigame.ludo.leaderboardTitle')}</text>
-        </view>
+      <LeaderboardCardHeader
+        title={t('minigame.ludo.leaderboardTitle')}
+        total={total ?? entries.length}
+        emblemSrc="./minigames/ludo/trophy.webp"
+        fallbackColor="#059669"
+        t={t}
+        onRefresh={onRefresh}
+      />
 
-        <view
-          className="minigame-icon-btn"
-          accessibility-element={true}
-          accessibility-label={t('minigame.leaderboardRefresh')}
-          accessibility-traits="button"
-          bindtap={onRefresh}
-        >
-          <NavIcon name="refresh" size={17} color="var(--color-01)" />
-        </view>
-      </view>
+      <LeaderboardFilterBar
+        accent="ludo"
+        playerFilters={playerFilters}
+        activePlayerFilter={playerFilter}
+        onChangePlayerFilter={onChangePlayerFilter}
+        modeOptions={modeOptions}
+        activeMode={modeFilter}
+        onChangeMode={onChangeModeFilter}
+        sortOptions={sortOptions}
+        activeSort={sort}
+        onChangeSort={onChangeSort}
+        searchQuery={searchQuery}
+        onSubmitSearch={onSubmitSearch}
+        t={t}
+      />
 
-      {/* Mode Filter: All / Classic VN / Turbo */}
-      <view className="minigame-seg-row">
-        {MODE_FILTERS.map((f) => {
-          const active = modeFilter === f.id;
-          const label = t(f.labelKey);
-          return (
-            <view
-              key={`ludolb-${f.id}`}
-              className={active ? 'minigame-seg-btn ludo-seg-btn--active' : 'minigame-seg-btn'}
-              accessibility-element={true}
-              accessibility-label={label}
-              accessibility-traits={active ? 'selected' : 'button'}
-              bindtap={() => onChangeModeFilter(f.id)}
-            >
-              <text
-                className={
-                  active ? 'minigame-seg-text ludo-seg-text--active' : 'minigame-seg-text'
-                }
-                text-maxline="1"
-              >
-                {label}
-              </text>
-            </view>
-          );
-        })}
-      </view>
+      <LeaderboardSelfCard
+        displayName={myEntry?.displayName || selfDisplayName}
+        isGuest={selfIsGuest}
+        rank={myEntry?.rank ?? 0}
+        elo={selfElo}
+        tier={selfTier}
+        metaLine={`${t('minigame.eloLabel', { elo: selfElo })} (${selfWinRate}) | ${t(
+          'minigame.ludo.capturesVal',
+          { count: selfCaptures },
+        )} | ${t('minigame.ludo.horsesVal', { count: selfHorses })}${
+          selfStreak > 0 ? ` | ${t('minigame.ludo.streakVal', { count: selfStreak })}` : ''
+        }`}
+        rightSub={t('minigame.winsGames', { wins: selfWins, games: selfGames })}
+        t={t}
+      />
 
-      {/* My Standing Card */}
-      <view className="minigame-self-rank-card">
-        <view className="minigame-self-rank-left">
-          <text className="minigame-self-rank-eyebrow">{t('minigame.yourRankTitle')}</text>
-          <view className="minigame-self-rank-name-row">
-            <text className="minigame-self-rank-name" text-maxline="1">
-              {myEntry?.displayName || selfDisplayName}
-            </text>
-            <view
-              className={
-                selfIsGuest
-                  ? 'minigame-role-pill minigame-role-pill--guest'
-                  : 'minigame-role-pill minigame-role-pill--member'
-              }
-            >
-              <text
-                className={
-                  selfIsGuest
-                    ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                    : 'minigame-role-pill-text minigame-role-pill-text--member'
-                }
-              >
-                {selfIsGuest ? t('minigame.guestBadge') : t('minigame.memberBadge')}
-              </text>
-            </view>
-          </view>
-          <text className="minigame-self-rank-meta">
-            {`${t('minigame.eloLabel', { elo: selfElo })} | ${t('minigame.ludo.capturesVal', {
-              count: selfCaptures,
-            })} | ${t('minigame.ludo.horsesVal', { count: selfHorses })}`}
-          </text>
-        </view>
+      <LeaderboardRowsBody
+        rows={rows}
+        total={total ?? entries.length}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        emptyText={t('minigame.ludo.leaderboardEmpty')}
+        initialsFallback="CN"
+        onRefresh={onRefresh}
+        onLoadMore={onLoadMore}
+        t={t}
+      />
 
-        <view className="minigame-self-rank-badge">
-          <text className="minigame-self-rank-num">
-            {myEntry && myEntry.rank > 0
-              ? t('minigame.rankHash', { rank: myEntry.rank })
-              : t('minigame.unranked')}
-          </text>
-          <text className="minigame-self-rank-score">
-            {t('minigame.winsGames', { wins: selfWins, games: selfGames })}
-          </text>
-        </view>
-      </view>
-
-      {loading && entries.length === 0 ? (
-        <view className="minigame-lb-skeleton">
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-        </view>
-      ) : error && entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <text className="muted-text">{t('minigame.leaderboardError')}</text>
-          <view className="btn-outline minigame-retry-btn" bindtap={onRefresh}>
-            <text className="btn-outline-text">{t('common.retry')}</text>
-          </view>
-        </view>
-      ) : entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <NavIcon name="trophy" size={28} color="var(--ink-muted)" />
-          <text className="muted-text minigame-lb-empty-text">
-            {t('minigame.ludo.leaderboardEmpty')}
-          </text>
-        </view>
-      ) : (
-        <view className="minigame-lb-content">
-          <view className="minigame-podium-row">
-            {orderedPodium.map(({ entry, tier }) => (
-              <view
-                key={`ludopod-${entry.playerType}-${entry.playerId}`}
-                className={`minigame-podium-card minigame-podium-card--${tier}`}
-              >
-                <view className={`minigame-podium-medal minigame-podium-medal--${tier}`}>
-                  <text className="minigame-podium-medal-text">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                </view>
-                <view className="minigame-podium-avatar">
-                  <text className="minigame-podium-avatar-text">
-                    {getInitials(entry.displayName)}
-                  </text>
-                </view>
-                <text className="minigame-podium-name" text-maxline="1">
-                  {entry.displayName}
-                </text>
-                <text className="minigame-podium-stat">
-                  {t('minigame.eloLabel', { elo: entry.eloRating })}
-                </text>
-              </view>
-            ))}
-          </view>
-
-          {restEntries.length > 0 && (
-            <view className="minigame-lb-list">
-              {restEntries.map((entry) => (
-                <view
-                  key={`ludorow-${entry.playerType}-${entry.playerId}`}
-                  className="minigame-lb-row"
-                >
-                  <text className="minigame-lb-rank">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                  <view className="minigame-lb-row-main">
-                    <text className="minigame-lb-row-name" text-maxline="1">
-                      {entry.displayName}
-                    </text>
-                    <text className="minigame-lb-row-sub">
-                      {`${t('minigame.ludo.capturesVal', {
-                        count: entry.totalCaptures,
-                      })} | ${t('minigame.ludo.horsesVal', {
-                        count: entry.totalHorsesFinished,
-                      })}`}
-                    </text>
-                  </view>
-                  <view className="minigame-lb-row-right">
-                    <text className="minigame-lb-row-elo">{entry.eloRating}</text>
-                    <text className="minigame-lb-row-wins">
-                      {t('minigame.winsGames', {
-                        wins: entry.wins,
-                        games: entry.matchesPlayed,
-                      })}
-                    </text>
-                  </view>
-                </view>
-              ))}
-            </view>
-          )}
-        </view>
-      )}
-
-      {/* Match History */}
-      <view className="ludo-history-section">
-        <text className="minigame-config-label">{t('minigame.ludo.historyTitle')}</text>
-        {historyLoading && history.length === 0 ? (
-          <view className="skeleton-block minigame-lb-skel-row" />
-        ) : history.length === 0 ? (
-          <text className="muted-text">{t('minigame.ludo.historyEmpty')}</text>
-        ) : (
-          <view className="ludo-history-list">
-            {history.map((item) => (
-              <view key={item.id} className="ludo-history-row">
-                <view className="ludo-history-left">
-                  <text className="ludo-history-outcome">
-                    {item.won
-                      ? t('minigame.ludo.historyWon')
-                      : t('minigame.ludo.historyLost', { rank: item.myRank })}
-                  </text>
-                  <text className="ludo-history-sub">
-                    {`${getModeLabel(item.mode, t)} | ${t('minigame.ludo.historyMeta', {
-                      horses: item.horsesFinished,
-                      captures: item.captures,
-                      turns: item.totalTurns,
-                    })}`}
-                  </text>
-                </view>
-                <text
-                  className={
-                    item.myEloDelta >= 0
-                      ? 'ludo-history-elo ludo-history-elo--pos'
-                      : 'ludo-history-elo ludo-history-elo--neg'
-                  }
-                >
-                  {item.myEloDelta >= 0 ? `+${item.myEloDelta}` : `${item.myEloDelta}`}
-                </text>
-              </view>
-            ))}
-          </view>
-        )}
-      </view>
+      <LeaderboardHistoryPanel
+        title={t('minigame.ludo.historyTitle')}
+        items={historyItems}
+        loading={historyLoading}
+        emptyText={t('minigame.ludo.historyEmpty')}
+        t={t}
+      />
     </view>
   );
 });

@@ -337,7 +337,7 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     const botActs = buildBotTurnActions(st, botId);
     expect(botActs.some((a) => a.type === 'fire')).toBe(true);
 
-    // 3. Boss Raid v2: Buffed 3-Phase Mathias (9600 HP base, Magma Shield, Meteor Telegraphs, Scaled Rage)
+    // 3. Boss Raid v2: Rebalanced 3-Phase Mathias (8200 HP base, 650 Magma Shield, Meteor Telegraphs, 650 Rage)
     let bossSt = createLocalGunnyGame({
       mode: 'boss_raid',
       mapId: 'volcano',
@@ -358,10 +358,10 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
       themePreset: 'apple-glass',
     });
     const boss = bossSt.actors.find((a) => a.kind === 'boss')!;
-    expect(boss.hp).toBe(9600);
+    expect(boss.hp).toBe(8200);
     expect(boss.bossMaxPhases).toBe(3);
     expect(boss.bossPhaseThresholds).toEqual([65, 30]);
-    expect(boss.bossRageThreshold).toBe(750);
+    expect(boss.bossRageThreshold).toBe(650);
     expect(GUNNY_WEAPONS.samset.powCritBonusPct).toBe(35);
 
     // Phase 1 turn 2 telegraphs meteor hazardZones
@@ -371,7 +371,7 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     bossSt = executeBossTurn(bossSt, boss.id);
     expect((bossSt.hazardZones ?? []).length).toBeGreaterThanOrEqual(1);
 
-    // Drop Mathias to 60% HP -> transitions to Phase 2 with Magma Shield!
+    // Drop Mathias to 60% HP -> transitions to Phase 2 with Magma Shield (650 HP)!
     const mPhase2 = bossSt.actors.find((a) => a.kind === 'boss')!;
     mPhase2.hp = Math.round(mPhase2.maxHp * 0.6);
     mPhase2.bossCycleIndex = 3;
@@ -379,11 +379,11 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     bossSt = executeBossTurn(bossSt, mPhase2.id);
     const mathiasNow = bossSt.actors.find((a) => a.kind === 'boss')!;
     expect(mathiasNow.bossPhase).toBe(2);
-    expect(mathiasNow.bossShieldHp ?? 0).toBeGreaterThan(0);
+    expect(mathiasNow.bossShieldHp).toBe(650);
     expect(mathiasNow.rageState).toBe('charging');
     expect(bossSt.telegraphBanner).toBeTruthy();
 
-    // Frost ball on charging Mathias adds +400 stagger WITHOUT freezing or 1-shot canceling (750 threshold)
+    // Frost ball on charging Mathias adds +400 stagger WITHOUT freezing (froze !== true, staggerAdded === 400)
     const raider = bossSt.actors.find((a) => a.id === 'p-raid')!;
     raider.x = mathiasNow.x - 40;
     raider.y = mathiasNow.y;
@@ -403,6 +403,11 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     expect(mathiasAfterFrost.rageDamageTaken).toBe(400);
     expect(mathiasAfterFrost.rageState).toBe('charging');
     expect(mathiasAfterFrost.status.frozenTurns).toBe(0);
+    const frostHit = frostFire.state.lastShotReplay?.projectiles[0]?.impact.hits.find(
+      (h) => h.targetId === mathiasAfterFrost.id,
+    );
+    expect(frostHit?.staggerAdded).toBe(400);
+    expect(frostHit?.froze).toBeUndefined();
 
     // Verify all 8 weapons have valid angle ranges & mass=1.0
     for (const w of Object.values(GUNNY_WEAPONS)) {
@@ -464,9 +469,9 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
     const frostBoss = raid4.actors.find((a) => a.kind === 'boss')!;
     expect(squad4).toHaveLength(4);
     expect(frostBoss.bossId).toBe('frost_empress');
-    expect(frostBoss.maxHp).toBe(Math.round(10800 * 2.35));
+    expect(frostBoss.maxHp).toBe(Math.round(9200 * 2.35));
 
-    // 3. Nightmare Mode: 1.45x HP & early [75, 40] phase thresholds on Sky Dragon
+    // 3. Nightmare Mode: 1.45x HP & early [75, 40] phase thresholds on Sky Dragon (10600 base)
     const nmDragon = createLocalGunnyGame({
       ...baseCfg,
       mode: 'boss_raid',
@@ -477,8 +482,50 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
       allyBotCount: 0,
     });
     const dragonBoss = nmDragon.actors.find((a) => a.kind === 'boss')!;
-    expect(dragonBoss.maxHp).toBe(Math.round(12500 * 1.45));
+    expect(dragonBoss.maxHp).toBe(Math.round(10600 * 1.45));
     expect(dragonBoss.bossPhaseThresholds).toEqual([75, 40]);
+
+    // 3b. Sky Dragon Phase 1 Step 3 does NOT trigger Rage Charge (starts at phase >= 2!)
+    dragonBoss.bossCycleIndex = 3;
+    nmDragon.activeActorId = dragonBoss.id;
+    const afterDragonP1S3 = executeBossTurn(nmDragon, dragonBoss.id);
+    const dragonAfter = afterDragonP1S3.actors.find((a) => a.kind === 'boss')!;
+    expect(dragonAfter.rageState).toBe('idle');
+    expect(afterDragonP1S3.lastShotReplay?.projectiles.length).toBeGreaterThanOrEqual(1);
+
+    // 3c. Debuff bug fix: sealTurns/fatigueTurns stay active during the victim's turn and decrement at turn END!
+    const debuffGame = createLocalGunnyGame({
+      ...baseCfg,
+      mode: 'boss_raid',
+      mapId: 'icepeak',
+      bossId: 'frost_empress',
+      pveMode: 'campaign',
+      maxPlayers: 1,
+      allyBotCount: 0,
+    });
+    const fe = debuffGame.actors.find((a) => a.kind === 'boss')!;
+    fe.bossCycleIndex = 1; // Glacial Lance (380 dmg + fatigueTurns = 1)
+    debuffGame.activeActorId = fe.id;
+    const afterLance = executeBossTurn(debuffGame, fe.id);
+    const heroAfterLance = afterLance.actors.find((a) => a.id === 'p-1')!;
+    expect(heroAfterLance.status.fatigueTurns).toBe(1);
+    expect(heroAfterLance.energy).toBeLessThan(heroAfterLance.maxEnergy);
+    expect(afterLance.lastShotReplay?.bossEvents?.[0]?.targetHits?.[0]?.damage).toBe(380);
+    // After hero skips turn, fatigue expires to 0!
+    const afterHeroSkip = applyGunnyAction(afterLance, 'p-1', { type: 'skip' });
+    expect(afterHeroSkip.state.actors.find((a) => a.id === 'p-1')?.status.fatigueTurns).toBe(0);
+
+    // 3d. CSS guardrails: gunny.css & gunnyBossHud.css have ZERO forbidden amber & ZERO backdrop-filter!
+    for (const cssFile of ['gunny.css', 'gunnyBossHud.css']) {
+      const cssRaw = fs.readFileSync(
+        path.join(PROJECT_ROOT, 'android-web-shell', 'src', 'components', 'gunny', cssFile),
+        'utf8',
+      );
+      expect(cssRaw.toLowerCase()).not.toContain(`#f5${'9e0b'}`);
+      expect(cssRaw).not.toMatch(/245,\s*158,\s*11/);
+      expect(cssRaw.toLowerCase()).not.toContain('backdrop-filter');
+      expect(cssRaw.split(/\r?\n/).length).toBeLessThanOrEqual(1000);
+    }
 
     // 4. Boss Rush (5-wave): defeating Wave 1 spawns Wave 2 and heals squad by 40%
     const rush = createLocalGunnyGame({

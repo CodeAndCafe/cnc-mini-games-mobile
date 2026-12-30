@@ -5,6 +5,13 @@ import {
 } from '../../lib/gameResultVerifier';
 import type { LocaleCode } from '../../shell/shellTypes';
 import {
+  deriveDefeatCauseVi,
+  deriveLastCombatSummary,
+  getBossShieldNameVi,
+  getHazardZonesContainingActor,
+  isActorInProximityDanger,
+} from './gunnyBossFeedback';
+import {
   GUNNY_ITEM_LIST,
   GUNNY_WEAPONS,
   type GunnyUiStrings,
@@ -137,6 +144,23 @@ export function GunnyHud({
   const bossRagePct = Math.max(0, Math.min(100, Math.round((bossRageTaken / bossRageThreshold) * 100)));
   const activeMutators = state.activeMutators ?? [];
   const pveModeName = state.pveMode ? strings.pveModeNames[state.pveMode] : null;
+  const bossShieldName = getBossShieldNameVi(activeBoss?.bossId);
+  const bossWindLocked =
+    activeBoss?.bossId === 'frost_empress' || activeMutators.includes('gale_force');
+  const lastCombatSummary = deriveLastCombatSummary(state, myActor);
+  const defeatCauseVi = deriveDefeatCauseVi(state, myActor, scoreReport);
+  const myHazardWarnings = getHazardZonesContainingActor(myActor, state.hazardZones);
+  const inProximityDanger = isActorInProximityDanger(myActor, activeBoss);
+  const hasPlayerStatusPills = Boolean(
+    myActor &&
+      myActor.alive &&
+      (myActor.status.burnTurns > 0 ||
+        myActor.status.frozenTurns > 0 ||
+        myActor.status.sealTurns > 0 ||
+        myActor.status.fatigueTurns > 0 ||
+        myHazardWarnings.length > 0 ||
+        inProximityDanger),
+  );
   const showStandings = combatantRoster.length > 2;
   const sortedStandings = showStandings
     ? [...combatantRoster].sort((a, b) => {
@@ -214,11 +238,26 @@ export function GunnyHud({
                   }
                 >
                   {activeBoss.bossEnraged
-                    ? strings.bossEnragedBadge
+                    ? `P${activeBoss.bossPhase ?? 3}/${activeBoss.bossMaxPhases ?? 3} · ${strings.bossEnragedBadge}`
                     : `P${activeBoss.bossPhase ?? 1}/${activeBoss.bossMaxPhases ?? 2}`}
                 </span>
               </div>
               <div className="gunny-boss-meta-chips">
+                {bossShieldHp > 0 && (
+                  <span className="gunny-meta-chip gunny-boss-mech-chip--shield">
+                    {bossShieldName} {bossShieldHp}
+                  </span>
+                )}
+                {(activeBoss.vulnerableTurns ?? 0) > 0 && (
+                  <span className="gunny-meta-chip gunny-boss-mech-chip--vuln">
+                    Yếu Thế +25% ST ({activeBoss.vulnerableTurns}T)
+                  </span>
+                )}
+                {bossWindLocked && (
+                  <span className="gunny-meta-chip gunny-boss-mech-chip--wind">
+                    Khóa Gió ±4.0
+                  </span>
+                )}
                 {state.bossWaveTotal && state.bossWaveTotal > 1 && (
                   <span className="gunny-meta-chip">
                     {strings.bossWaveLabel} {state.bossWaveIndex ?? 1}/{state.bossWaveTotal}
@@ -259,20 +298,33 @@ export function GunnyHud({
             </div>
 
             {activeBoss.rageState === 'charging' && (
-              <div className="gunny-boss-rage-row" data-testid="gunny-boss-rage-bar">
-                <div className="gunny-boss-rage-fill" style={{ width: `${bossRagePct}%` }} />
-                <span className="gunny-boss-rage-text">
-                  {strings.bossRageBreakLabel}: {bossRageTaken}/{bossRageThreshold}
-                </span>
-              </div>
+              <>
+                <div className="gunny-boss-rage-row" data-testid="gunny-boss-rage-bar">
+                  <div className="gunny-boss-rage-fill" style={{ width: `${bossRagePct}%` }} />
+                  <span className="gunny-boss-rage-text">
+                    {strings.bossRageBreakLabel}: {bossRageTaken}/{bossRageThreshold}
+                  </span>
+                </div>
+                <div className="gunny-boss-rage-hint">
+                  {strings.weakPointWarn} (Điểm Yếu x1.6 · Đạn Băng +400)
+                </div>
+              </>
             )}
           </div>
         )}
 
+        {lastCombatSummary && (
+          <div className="gunny-boss-reason-pill" data-testid="gunny-boss-reason-pill">
+            {lastCombatSummary}
+          </div>
+        )}
         {state.telegraphBanner && (
           <div className="gunny-telegraph-banner" data-testid="gunny-boss-telegraph">
             ⚠ {state.telegraphBanner}
           </div>
+        )}
+        {myActor && myActor.status.frozenTurns > 0 && (
+          <div className="gunny-telegraph-banner">{strings.frozenNotice}</div>
         )}
         {myActor && myActor.status.sealTurns > 0 && isMyTurn && (
           <div className="gunny-telegraph-banner">{strings.sealedNotice}</div>
@@ -281,6 +333,41 @@ export function GunnyHud({
 
       {/* Bottom Thumb-Friendly Mobile Artillery Cockpit */}
       <div className="gunny-cockpit">
+        {/* Player Active Status & Danger Strip */}
+        {hasPlayerStatusPills && myActor && (
+          <div className="gunny-player-status-strip" data-testid="gunny-player-status-strip">
+            {myHazardWarnings.length > 0 && (
+              <span className="gunny-status-pill gunny-status-pill--danger">
+                ⚠ TRONG VÙNG NGUY HIỂM - NÉ NGAY!
+              </span>
+            )}
+            {inProximityDanger && (
+              <span className="gunny-status-pill gunny-status-pill--danger">
+                ⚠ QUÁ GẦN BOSS - CẬN CHIẾN!
+              </span>
+            )}
+            {myActor.status.burnTurns > 0 && (
+              <span className="gunny-status-pill gunny-status-pill--burn">
+                🔥 Thiêu Đốt -{myActor.status.burnDamage || 85}/T ({myActor.status.burnTurns}T)
+              </span>
+            )}
+            {myActor.status.frozenTurns > 0 && (
+              <span className="gunny-status-pill gunny-status-pill--freeze">
+                ❄ Đóng Băng ({myActor.status.frozenTurns}T)
+              </span>
+            )}
+            {myActor.status.sealTurns > 0 && (
+              <span className="gunny-status-pill gunny-status-pill--seal">
+                🔒 Phong Ấn ({myActor.status.sealTurns}T)
+              </span>
+            )}
+            {myActor.status.fatigueTurns > 0 && (
+              <span className="gunny-status-pill gunny-status-pill--fatigue">
+                ⚡ Mệt Mỏi -50E ({myActor.status.fatigueTurns}T)
+              </span>
+            )}
+          </div>
+        )}
         {/* Compact 4-Player Squad / Multi-Team Strip */}
         {showSquadStrip && (
           <div className="gunny-squad-strip" data-testid="gunny-squad-strip">
@@ -562,6 +649,11 @@ export function GunnyHud({
                     ? strings.victoryTitle
                     : strings.defeatTitle}
               </h3>
+              {defeatCauseVi && (
+                <div className="gunny-ko-cause" data-testid="gunny-ko-cause">
+                  {defeatCauseVi}
+                </div>
+              )}
               {badge && (
                 <div
                   className={`gunny-verified-badge gunny-verified-badge--${badge.tone}`}

@@ -141,6 +141,11 @@ export const KITTENS_BOT_NAMES = [
   'Mèo Ninja',
   'Mèo Tiên Tri',
   'Hoàng Thượng AI',
+  'Mèo Đạo Tặc',
+  'Mèo Mập Ú',
+  'Mèo Ma Quái',
+  'Mèo Đế Vương',
+  'Mèo Bão Táp',
 ] as const;
 
 function meta(
@@ -361,8 +366,17 @@ export function makeKittensCard(code: KittensCardCode, copyIndex: number): Kitte
   return { id: `${code}_${copyIndex}`, code, category: getCategoryForCode(code) };
 }
 
-/** Exact 1:1 non-hazard, non-defuse base deck matching Go Backend decks.go. */
-export function buildSafeBaseDeck(mode: KittensMode): KittensCard[] {
+export function getKittensDeckScale(numPlayers: number): 1 | 2 {
+  return numPlayers >= 6 ? 2 : 1;
+}
+
+export function isKittensPartyPack(numPlayers: number): boolean {
+  return numPlayers >= 6;
+}
+
+/** Exact 1:1 non-hazard, non-defuse base deck matching Go Backend decks.go (2x Party Pack for 6-10P). */
+export function buildSafeBaseDeck(mode: KittensMode, numPlayers = 4): KittensCard[] {
+  const scale = getKittensDeckScale(numPlayers);
   const entries: Array<[KittensCardCode, number]> = [
     ['nope', mode === 'chaos' ? 6 : 5],
     ['attack', 4],
@@ -396,14 +410,17 @@ export function buildSafeBaseDeck(mode: KittensMode): KittensCard[] {
     );
   }
   const cards: KittensCard[] = [];
-  for (const [code, count] of entries) {
+  for (const [code, baseCount] of entries) {
+    const count = baseCount * scale;
     for (let i = 1; i <= count; i += 1) cards.push(makeKittensCard(code, i));
   }
   return cards;
 }
 
 export function getTotalDefuseCount(numPlayers: number): number {
-  return numPlayers <= 2 ? 4 : numPlayers + Math.max(1, 6 - numPlayers);
+  if (numPlayers <= 2) return 4;
+  if (numPlayers <= 5) return 6;
+  return numPlayers + 2;
 }
 
 export function buildHazardCards(mode: KittensMode, numPlayers: number): KittensCard[] {
@@ -414,7 +431,8 @@ export function buildHazardCards(mode: KittensMode, numPlayers: number): Kittens
     }
     hazards.push({ ...makeKittensCard('imploding_kitten', 1), faceUp: false });
   } else if (mode === 'chaos') {
-    for (let i = 1; i <= numPlayers; i += 1) hazards.push(makeKittensCard('exploding_kitten', i));
+    const ekCount = numPlayers >= 6 ? numPlayers + 1 : numPlayers;
+    for (let i = 1; i <= ekCount; i += 1) hazards.push(makeKittensCard('exploding_kitten', i));
     hazards.push({ ...makeKittensCard('imploding_kitten', 1), faceUp: false });
   } else {
     for (let i = 1; i <= Math.max(1, numPlayers - 1); i += 1) {
@@ -426,7 +444,7 @@ export function buildHazardCards(mode: KittensMode, numPlayers: number): Kittens
 
 export function getExpectedDeckSize(mode: KittensMode, numPlayers: number): number {
   return (
-    buildSafeBaseDeck(mode).length +
+    buildSafeBaseDeck(mode, numPlayers).length +
     getTotalDefuseCount(numPlayers) +
     buildHazardCards(mode, numPlayers).length
   );

@@ -1,10 +1,18 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { isDocumentHidden, subscribeDocumentVisibility } from '../../lib/arcadeAudio';
 import {
+  buildBossEventPopups,
+  buildProjectileHitPopups,
+  buildStatusTickPopups,
+  getBossReplayCameraTarget,
+  getMinReplayDurationMs,
+} from './gunnyBossFeedback';
+import {
   createBossVfxState,
   drawBossAurasAndShields,
   drawBossScreenTint,
   drawHazardZones,
+  drawOffscreenWeakPointArrow,
   ingestBossVfxEvents,
   resetBossVfxState,
   stepAndDrawActiveBossVfx,
@@ -511,33 +519,31 @@ export function GunnyCanvas({
         const rep = repObj.replay;
         repObj.elapsedMs += dt * 1000;
 
-        if (!repObj.bossEventsShown && rep.bossEvents && rep.bossEvents.length > 0) {
+        if (!repObj.bossEventsShown) {
           repObj.bossEventsShown = true;
-          const vfxResult = ingestBossVfxEvents(bossVfxRef.current, rep.bossEvents, st);
-          if (vfxResult.maxShake > 0) {
-            cam.shake = Math.max(cam.shake, vfxResult.maxShake);
+          if (rep.bossEvents && rep.bossEvents.length > 0) {
+            const vfxResult = ingestBossVfxEvents(bossVfxRef.current, rep.bossEvents, st);
+            if (vfxResult.maxShake > 0) cam.shake = Math.max(cam.shake, vfxResult.maxShake);
+            for (const cue of vfxResult.sfxCues) callbacksRef.current.onBossSfx?.(cue);
+            for (const p of buildBossEventPopups(rep.bossEvents, st)) {
+              popupsRef.current.push({ ...p, life: 0 });
+            }
           }
-          for (const cue of vfxResult.sfxCues) {
-            callbacksRef.current.onBossSfx?.(cue);
+          if (rep.statusTicks && rep.statusTicks.length > 0) {
+            for (const p of buildStatusTickPopups(rep.statusTicks)) {
+              popupsRef.current.push({ ...p, life: 0 });
+            }
+            if (rep.statusTicks.some((t) => t.kind === 'frozen_skip')) {
+              callbacksRef.current.onBossSfx?.('frost');
+            } else if (rep.statusTicks.some((t) => t.kind === 'burn')) {
+              callbacksRef.current.onBossSfx?.('explosion');
+            }
           }
-          for (let idx = 0; idx < rep.bossEvents.length; idx += 1) {
-            const ev = rep.bossEvents[idx];
-            const evColor =
-              ev.kind === 'phase_transition' || ev.kind === 'rage_wipe'
-                ? '#f43f5e'
-                : ev.kind === 'boss_wave_spawn' || ev.kind === 'rage_interrupt'
-                  ? '#38bdf8'
-                  : '#fde047';
-            popupsRef.current.push({
-              x: ev.x ?? 800,
-              y: Math.max(85, (ev.y ?? 380) - 42 - idx * 28),
-              text: ev.label,
-              color: evColor,
-              scale: ev.kind === 'phase_transition' || ev.kind === 'rage_wipe' ? 1.3 : 1.12,
-              life: 0,
-              maxLife: 1.9,
-            });
-          }
+        }
+        const bossCam = getBossReplayCameraTarget(rep, st);
+        if (bossCam && rep.projectiles.length === 0) {
+          focusX = bossCam.x;
+          focusY = bossCam.y;
         }
 
         let allDone = true;
@@ -570,13 +576,15 @@ export function GunnyCanvas({
                 maxLife: 0.35,
                 size: proj.ballStyle === 'pow' ? 6 : 3.5,
                 color:
-                  proj.ballStyle === 'frost'
+                  proj.ballStyle === 'frost' || proj.ballStyle === 'cryo'
                     ? '#38bdf8'
-                    : proj.ballStyle === 'fly'
-                      ? '#f8fafc'
-                      : proj.ballStyle === 'pow'
-                        ? '#fde047'
-                        : GUNNY_WEAPONS[rep.weaponId].trailHex,
+                    : proj.ballStyle === 'dragon_fire' || proj.ballStyle === 'meteor'
+                      ? '#c084fc'
+                      : proj.ballStyle === 'fly'
+                        ? '#f8fafc'
+                        : proj.ballStyle === 'pow'
+                          ? '#fde047'
+                          : GUNNY_WEAPONS[rep.weaponId].trailHex,
                 gravity: 25,
               });
             }
@@ -618,47 +626,29 @@ export function GunnyCanvas({
 
             let anyCrit = false;
             let anyPitKo = false;
+            let anyShieldBreak = false;
             for (const hit of imp.hits) {
               if (hit.isCrit) anyCrit = true;
               if (hit.abyssKo) anyPitKo = true;
-              const label = hit.abyssKo
-                ? stringsRef.current.pitKoPopup
-                : hit.thawed
-                  ? stringsRef.current.thawedPopup
-                  : hit.froze
-                    ? stringsRef.current.frozenPopup
-                    : hit.damage === 0 && (hit.shieldAbsorbed ?? 0) > 0
-                      ? `${stringsRef.current.shieldAbsorbedPopup} -${hit.shieldAbsorbed}`
-                      : hit.isCrit
-                        ? `${stringsRef.current.critPopup} -${hit.damage}`
-                        : `-${hit.damage}`;
-              popupsRef.current.push({
-                x: hit.newX,
-                y: Math.min(GUNNY_WORLD.HEIGHT - 70, hit.newY - 46),
-                text: label,
-                color: hit.abyssKo
-                  ? '#f43f5e'
-                  : hit.froze || hit.thawed || (hit.damage === 0 && (hit.shieldAbsorbed ?? 0) > 0)
-                    ? '#38bdf8'
-                    : hit.isCrit
-                      ? '#fde047'
-                      : '#ffffff',
-                scale: hit.abyssKo || hit.isCrit ? 1.3 : 1.0,
-                life: 0,
-                maxLife: 1.45,
-              });
+              if (hit.shieldBroken || hit.rageInterrupted) anyShieldBreak = true;
+              for (const pop of buildProjectileHitPopups(hit, rep, stringsRef.current)) {
+                popupsRef.current.push({ ...pop, life: 0 });
+              }
+            }
+            if (anyShieldBreak) {
+              callbacksRef.current.onBossSfx?.('boss_shield_break');
             }
 
             callbacksRef.current.onReplayImpact?.({
               isCrit: anyCrit,
               hasPitKo: anyPitKo,
-              isFrost: proj.ballStyle === 'frost',
+              isFrost: proj.ballStyle === 'frost' || proj.ballStyle === 'cryo',
               isPow: proj.ballStyle === 'pow',
             });
           }
         }
 
-        if (allDone && repObj.elapsedMs > 550) {
+        if (allDone && repObj.elapsedMs > getMinReplayDurationMs(rep)) {
           repObj.completed = true;
           callbacksRef.current.onReplayComplete?.(rep.seq);
         }
@@ -770,7 +760,9 @@ export function GunnyCanvas({
           ctx.strokeRect(wall.x - wall.width / 2, wall.y - wall.height, wall.width, wall.height);
           ctx.restore();
         }
-        drawHazardZones(ctx, st.hazardZones, nowSec);
+        const livingBoss = st.actors.find((a) => a.kind === 'boss' && a.alive) ?? null;
+        const myCanvasActor = st.actors.find((a) => a.id === aimRef.current.myActorId) ?? null;
+        drawHazardZones(ctx, st.hazardZones, nowSec, myCanvasActor, livingBoss);
 
         // 5. All Living Actors
         for (const actor of st.actors) {
@@ -792,15 +784,28 @@ export function GunnyCanvas({
             ctx.closePath();
             ctx.fill();
           } else {
-            const rad = p.style === 'pow' ? 12 : 8;
-            ctx.fillStyle =
-              p.style === 'frost'
+            const isBossOrb =
+              p.style === 'boss_cannon' || p.style === 'cryo' || p.style === 'dragon_fire' || p.style === 'meteor';
+            const rad = p.style === 'pow' || isBossOrb ? 11 : 8;
+            const fillHex =
+              p.style === 'frost' || p.style === 'cryo'
                 ? '#38bdf8'
-                : p.style === 'pow'
-                  ? '#fde047'
-                  : p.style === 'acid'
-                    ? '#84cc16'
-                    : '#fb923c';
+                : p.style === 'dragon_fire' || p.style === 'meteor'
+                  ? '#c084fc'
+                  : p.style === 'pow'
+                    ? '#fde047'
+                    : p.style === 'acid'
+                      ? '#84cc16'
+                      : '#fb923c';
+            if (isBossOrb || p.style === 'pow') {
+              ctx.fillStyle = fillHex;
+              ctx.globalAlpha = 0.34;
+              ctx.beginPath();
+              ctx.arc(0, 0, rad + 6, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+            ctx.fillStyle = fillHex;
             ctx.beginPath();
             ctx.arc(0, 0, rad, 0, Math.PI * 2);
             ctx.fill();
@@ -855,11 +860,12 @@ export function GunnyCanvas({
 
         ctx.restore();
 
-        // 9. POW Dramatic Flash & Boss Screen Tint Overlay
+        // 9. POW Dramatic Flash, Off-screen Boss Weak-Point Arrow & Boss Screen Tint Overlay
         if (cam.powFlash > 0) {
           ctx.fillStyle = `rgba(253, 224, 71, ${(cam.powFlash * 0.32).toFixed(3)})`;
           ctx.fillRect(0, 0, cw, ch);
         }
+        drawOffscreenWeakPointArrow(ctx, livingBoss, cam.x, cam.y, cam.zoom, cw, ch, nowSec);
         drawBossScreenTint(ctx, bossVfxRef.current, cw, ch);
       } else {
         stepAndDrawActiveBossVfx(null, bossVfxRef.current, dt);

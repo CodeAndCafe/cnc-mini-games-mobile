@@ -1,51 +1,50 @@
-import { memo, useState } from '@lynx-js/react';
+import { memo } from '@lynx-js/react';
 
 import type {
   GunnyLeaderboardEntry,
   GunnyLeaderboardFilter,
+  GunnyLeaderboardModeFilter,
   GunnyLeaderboardSort,
+  GunnyMatchHistoryItem,
   LocalGunnyStats,
 } from '../../api/gunnyMinigame';
-import { NavIcon } from '../../components/NavIcons';
+import { computeRankTier, formatWinRate } from '../../lib/rankTier';
 import type { TranslateFn } from '../../utils/time';
+import {
+  LeaderboardCardHeader,
+  LeaderboardFilterBar,
+  LeaderboardHistoryPanel,
+  LeaderboardRowsBody,
+  LeaderboardSelfCard,
+  isSelfLeaderboardEntry,
+  type LeaderboardDisplayRow,
+  type LeaderboardHistoryDisplayItem,
+} from './LeaderboardPrimitives';
 
 export interface GunnyLeaderboardSectionProps {
   t: TranslateFn;
   entries: GunnyLeaderboardEntry[];
   myEntry: GunnyLeaderboardEntry | null;
   localStats: LocalGunnyStats;
+  total?: number;
+  selfPlayerId?: string;
   selfDisplayName: string;
   selfIsGuest: boolean;
   filter: GunnyLeaderboardFilter;
   onChangeFilter: (next: GunnyLeaderboardFilter) => void;
+  modeFilter?: GunnyLeaderboardModeFilter;
+  onChangeModeFilter?: (next: GunnyLeaderboardModeFilter) => void;
   sort: GunnyLeaderboardSort;
   onChangeSort: (next: GunnyLeaderboardSort) => void;
+  searchQuery?: string;
+  onSubmitSearch?: (q: string) => void;
+  history?: GunnyMatchHistoryItem[];
+  historyLoading?: boolean;
   loading: boolean;
+  loadingMore?: boolean;
   error: string | null;
   onRefresh: () => void;
-}
-
-const FILTERS: ReadonlyArray<{ id: GunnyLeaderboardFilter; labelKey: string }> = [
-  { id: 'all', labelKey: 'minigame.gunny.filterAll' },
-  { id: 'member', labelKey: 'minigame.gunny.filterMember' },
-  { id: 'guest', labelKey: 'minigame.gunny.filterGuest' },
-];
-
-const SORTS: ReadonlyArray<{ id: GunnyLeaderboardSort; labelKey: string }> = [
-  { id: 'elo', labelKey: 'minigame.gunny.sortElo' },
-  { id: 'wins', labelKey: 'minigame.gunny.sortWins' },
-  { id: 'boss_clears', labelKey: 'minigame.gunny.sortBossClears' },
-  { id: 'pit_kos', labelKey: 'minigame.gunny.sortPitKos' },
-];
-
-function getInitials(name: string): string {
-  const clean = name.trim();
-  if (!clean) return 'GN';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
+  onLoadMore?: () => void;
 }
 
 function getMetricText(
@@ -62,7 +61,26 @@ function getMetricText(
   if (sort === 'pit_kos') {
     return t('minigame.gunny.pitKosVal', { count: entry.pitKos });
   }
+  if (sort === 'best_score') {
+    return t('minigame.scoreLabel', { score: entry.bestScore.toLocaleString('en-US') });
+  }
+  if (sort === 'total_kills') {
+    return t('minigame.bomber.killsVal', { count: entry.totalKills });
+  }
+  if (sort === 'best_streak') {
+    return t('minigame.lb.streakVal', { count: entry.bestStreak });
+  }
   return t('minigame.eloLabel', { elo: entry.elo });
+}
+
+function getGunnyHistoryModeLabel(mode: string, pveMode: string | null | undefined, t: TranslateFn): string {
+  if (pveMode === 'boss_rush') return t('minigame.lb.gunnyModeBossRush');
+  if (pveMode === 'nightmare') return t('minigame.lb.gunnyModeNightmare');
+  if (pveMode === 'chaos_mutator') return t('minigame.lb.gunnyModeChaos');
+  if (pveMode === 'timed_raid') return t('minigame.lb.gunnyModeTimed');
+  if (mode === 'boss_raid') return t('minigame.gunny.modeBoss');
+  if (mode === 'online_pvp') return t('minigame.gunny.modeOnline');
+  return t('minigame.gunny.modeSolo');
 }
 
 export const GunnyLeaderboardSection = memo(function GunnyLeaderboardSection({
@@ -70,269 +88,162 @@ export const GunnyLeaderboardSection = memo(function GunnyLeaderboardSection({
   entries,
   myEntry,
   localStats,
+  total,
+  selfPlayerId,
   selfDisplayName,
   selfIsGuest,
   filter,
   onChangeFilter,
+  modeFilter = 'all',
+  onChangeModeFilter,
   sort,
   onChangeSort,
+  searchQuery = '',
+  onSubmitSearch,
+  history = [],
+  historyLoading = false,
   loading,
+  loadingMore = false,
   error,
   onRefresh,
+  onLoadMore,
 }: GunnyLeaderboardSectionProps) {
   if (__MAIN_THREAD__) return null;
 
-  const [trophyError, setTrophyError] = useState(false);
+  const selfElo = myEntry?.elo ?? localStats.elo;
+  const selfTier = myEntry?.rankTier ?? computeRankTier(selfElo);
+  const selfWins = myEntry?.wins ?? localStats.wins;
+  const selfGames = myEntry?.gamesPlayed ?? localStats.gamesPlayed;
+  const selfWinRate = formatWinRate(selfWins, selfGames, myEntry?.winRate);
+  const selfBossClears = myEntry?.bossClears ?? localStats.bossClears;
+  const selfPitKos = myEntry?.pitKos ?? localStats.pitKos;
 
-  const podiumEntries = entries.slice(0, 3);
-  const restEntries = entries.slice(3);
-  const orderedPodium: Array<{ entry: GunnyLeaderboardEntry; tier: 'gold' | 'silver' | 'bronze' }> =
-    [];
-  if (podiumEntries[1]) orderedPodium.push({ entry: podiumEntries[1], tier: 'silver' });
-  if (podiumEntries[0]) orderedPodium.push({ entry: podiumEntries[0], tier: 'gold' });
-  if (podiumEntries[2]) orderedPodium.push({ entry: podiumEntries[2], tier: 'bronze' });
+  const playerFilters = [
+    { id: 'all' as const, label: t('minigame.gunny.filterAll') },
+    { id: 'member' as const, label: t('minigame.gunny.filterMember') },
+    { id: 'guest' as const, label: t('minigame.gunny.filterGuest') },
+  ];
+
+  const modeOptions = onChangeModeFilter
+    ? [
+        { id: 'all' as const, label: t('minigame.lb.gunnyModeAll') },
+        { id: 'solo_pvp' as const, label: t('minigame.lb.gunnyModeSolo') },
+        { id: 'online_pvp' as const, label: t('minigame.lb.gunnyModeOnline') },
+        { id: 'boss_raid' as const, label: t('minigame.lb.gunnyModeBoss') },
+        { id: 'boss_rush' as const, label: t('minigame.lb.gunnyModeBossRush') },
+        { id: 'nightmare' as const, label: t('minigame.lb.gunnyModeNightmare') },
+        { id: 'chaos_mutator' as const, label: t('minigame.lb.gunnyModeChaos') },
+        { id: 'timed_raid' as const, label: t('minigame.lb.gunnyModeTimed') },
+        { id: 'pvp_2v2' as const, label: t('minigame.lb.gunnyMode2v2') },
+        { id: 'pvp_4p_ffa' as const, label: t('minigame.lb.gunnyModeFfa') },
+      ]
+    : undefined;
+
+  const sortOptions = [
+    { id: 'elo' as const, label: t('minigame.gunny.sortElo') },
+    { id: 'wins' as const, label: t('minigame.gunny.sortWins') },
+    { id: 'boss_clears' as const, label: t('minigame.gunny.sortBossClears') },
+    { id: 'pit_kos' as const, label: t('minigame.gunny.sortPitKos') },
+    { id: 'best_score' as const, label: t('minigame.sortBestScore') },
+    { id: 'total_kills' as const, label: t('minigame.lb.sortTotalKills') },
+    { id: 'best_streak' as const, label: t('minigame.sortStreak') },
+  ];
+
+  const rows: LeaderboardDisplayRow[] = entries.map((entry) => ({
+    key: `gn-${entry.playerType}-${entry.playerId}`,
+    rank: entry.rank,
+    playerType: entry.playerType,
+    playerId: entry.playerId,
+    displayName: entry.displayName,
+    tier: entry.rankTier,
+    primaryMetric: getMetricText(entry, sort, t),
+    secondaryMetric: t('minigame.lb.winRateVal', { rate: `${entry.winRate}%` }),
+    subLine: `${t('minigame.winsGames', { wins: entry.wins, games: entry.gamesPlayed })} | ${t(
+      'minigame.gunny.bossClearsVal',
+      { count: entry.bossClears },
+    )} | ${t('minigame.gunny.pitKosVal', { count: entry.pitKos })}`,
+    isMe: isSelfLeaderboardEntry(entry, myEntry, selfPlayerId, selfIsGuest),
+  }));
+
+  const historyItems: LeaderboardHistoryDisplayItem[] = history.map((item) => ({
+    id: item.id,
+    won: item.won,
+    resultLabel: item.won
+      ? t('minigame.bomber.historyWon')
+      : t('minigame.bomber.historyLost', { rank: item.myRank }),
+    badges: [
+      getGunnyHistoryModeLabel(item.mode, item.pveMode, t),
+      ...(item.bossCleared ? [t('minigame.gunny.sortBossClears')] : []),
+    ],
+    subLine: `#${item.roomCode} | ${t('minigame.gunny.dmgLabel', { dmg: item.damageDealt })} | ${t(
+      'minigame.gunny.pitKosVal',
+      { count: item.pitKos },
+    )}`,
+    eloDelta: item.myEloDelta,
+    rightSub: t('minigame.scoreLabel', { score: item.score.toLocaleString('en-US') }),
+  }));
 
   return (
     <view className="card-surface minigame-lb-card gunny-lb-card">
-      <view className="minigame-lb-header">
-        <view className="minigame-lb-title-row">
-          {!trophyError ? (
-            <image
-              className="minigame-lb-trophy-img"
-              src="./minigames/gunny/trophy.webp"
-              mode="aspectFit"
-              binderror={() => setTrophyError(true)}
-            />
-          ) : (
-            <NavIcon name="trophy" size={22} color="#ea580c" />
-          )}
-          <text className="minigame-lb-title">{t('minigame.gunny.leaderboardTitle')}</text>
-        </view>
+      <LeaderboardCardHeader
+        title={t('minigame.gunny.leaderboardTitle')}
+        total={total ?? entries.length}
+        emblemSrc="./minigames/gunny/trophy.webp"
+        fallbackColor="#ea580c"
+        t={t}
+        onRefresh={onRefresh}
+      />
 
-        <view
-          className="minigame-icon-btn"
-          accessibility-element={true}
-          accessibility-label={t('minigame.leaderboardRefresh')}
-          accessibility-traits="button"
-          bindtap={onRefresh}
-        >
-          <NavIcon name="refresh" size={17} color="var(--color-01)" />
-        </view>
-      </view>
+      <LeaderboardFilterBar
+        accent="gunny"
+        playerFilters={playerFilters}
+        activePlayerFilter={filter}
+        onChangePlayerFilter={onChangeFilter}
+        modeOptions={modeOptions}
+        activeMode={modeFilter}
+        onChangeMode={onChangeModeFilter}
+        sortOptions={sortOptions}
+        activeSort={sort}
+        onChangeSort={onChangeSort}
+        searchQuery={searchQuery}
+        onSubmitSearch={onSubmitSearch}
+        t={t}
+      />
 
-      {/* Filter: All / Members / Guests */}
-      <view className="minigame-seg-row">
-        {FILTERS.map((f) => {
-          const active = filter === f.id;
-          const label = t(f.labelKey);
-          return (
-            <view
-              key={f.id}
-              className={
-                active ? 'minigame-seg-btn gunny-seg-btn--active' : 'minigame-seg-btn'
-              }
-              accessibility-element={true}
-              accessibility-label={label}
-              accessibility-traits={active ? 'selected' : 'button'}
-              bindtap={() => onChangeFilter(f.id)}
-            >
-              <text
-                className={
-                  active ? 'minigame-seg-text gunny-seg-text--active' : 'minigame-seg-text'
-                }
-              >
-                {label}
-              </text>
-            </view>
-          );
-        })}
-      </view>
+      <LeaderboardSelfCard
+        displayName={myEntry?.displayName || selfDisplayName}
+        isGuest={selfIsGuest}
+        rank={myEntry?.rank ?? 0}
+        elo={selfElo}
+        tier={selfTier}
+        metaLine={`${t('minigame.eloLabel', { elo: selfElo })} (${selfWinRate}) | ${t(
+          'minigame.gunny.bossClearsVal',
+          { count: selfBossClears },
+        )} | ${t('minigame.gunny.pitKosVal', { count: selfPitKos })}`}
+        rightSub={t('minigame.winsGames', { wins: selfWins, games: selfGames })}
+        t={t}
+      />
 
-      {/* Sort pills: ELO / Wins / Boss Clears / Pit KOs */}
-      <scroll-view className="minigame-sort-scroll" scroll-orientation="horizontal">
-        <view className="minigame-sort-strip">
-          {SORTS.map((s) => {
-            const active = sort === s.id;
-            const label = t(s.labelKey);
-            return (
-              <view
-                key={`gsort-${s.id}`}
-                className={
-                  active ? 'minigame-chip-btn gunny-chip-btn--active' : 'minigame-chip-btn'
-                }
-                accessibility-element={true}
-                accessibility-label={label}
-                accessibility-traits={active ? 'selected' : 'button'}
-                bindtap={() => onChangeSort(s.id)}
-              >
-                <text
-                  className={
-                    active
-                      ? 'minigame-chip-text gunny-chip-text--active'
-                      : 'minigame-chip-text'
-                  }
-                >
-                  {label}
-                </text>
-              </view>
-            );
-          })}
-        </view>
-      </scroll-view>
+      <LeaderboardRowsBody
+        rows={rows}
+        total={total ?? entries.length}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        emptyText={t('minigame.gunny.leaderboardEmpty')}
+        initialsFallback="GN"
+        onRefresh={onRefresh}
+        onLoadMore={onLoadMore}
+        t={t}
+      />
 
-      {/* Self Standing Card */}
-      <view className="minigame-self-rank-card">
-        <view className="minigame-self-rank-left">
-          <text className="minigame-self-rank-eyebrow">{t('minigame.yourRankTitle')}</text>
-          <view className="minigame-self-rank-name-row">
-            <text className="minigame-self-rank-name" text-maxline="1">
-              {myEntry?.displayName || selfDisplayName}
-            </text>
-            <view
-              className={
-                selfIsGuest
-                  ? 'minigame-role-pill minigame-role-pill--guest'
-                  : 'minigame-role-pill minigame-role-pill--member'
-              }
-            >
-              <text
-                className={
-                  selfIsGuest
-                    ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                    : 'minigame-role-pill-text minigame-role-pill-text--member'
-                }
-              >
-                {selfIsGuest ? t('minigame.guestBadge') : t('minigame.memberBadge')}
-              </text>
-            </view>
-          </view>
-          <text className="minigame-self-rank-meta">
-            {myEntry
-              ? `${t('minigame.eloLabel', { elo: myEntry.elo })} | ${t('minigame.gunny.bossClearsVal', {
-                  count: myEntry.bossClears,
-                })} | ${t('minigame.gunny.pitKosVal', { count: myEntry.pitKos })}`
-              : `${t('minigame.eloLabel', { elo: localStats.elo })} | ${t('minigame.gunny.bossClearsVal', {
-                  count: localStats.bossClears,
-                })} | ${t('minigame.gunny.pitKosVal', { count: localStats.pitKos })}`}
-          </text>
-        </view>
-
-        <view className="minigame-self-rank-badge">
-          <text className="minigame-self-rank-num">
-            {myEntry && myEntry.rank > 0
-              ? t('minigame.rankHash', { rank: myEntry.rank })
-              : t('minigame.unranked')}
-          </text>
-          <text className="minigame-self-rank-score">
-            {t('minigame.winsGames', {
-              wins: myEntry?.wins ?? localStats.wins,
-              games: myEntry?.gamesPlayed ?? localStats.gamesPlayed,
-            })}
-          </text>
-        </view>
-      </view>
-
-      {loading && entries.length === 0 ? (
-        <view className="minigame-lb-skeleton">
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-          <view className="skeleton-block minigame-lb-skel-row" />
-        </view>
-      ) : error && entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <text className="muted-text">{t('minigame.leaderboardError')}</text>
-          <view className="btn-outline minigame-retry-btn" bindtap={onRefresh}>
-            <text className="btn-outline-text">{t('common.retry')}</text>
-          </view>
-        </view>
-      ) : entries.length === 0 ? (
-        <view className="minigame-lb-empty">
-          <NavIcon name="trophy" size={28} color="var(--ink-muted)" />
-          <text className="muted-text minigame-lb-empty-text">
-            {t('minigame.gunny.leaderboardEmpty')}
-          </text>
-        </view>
-      ) : (
-        <view className="minigame-lb-content">
-          <view className="minigame-podium-row">
-            {orderedPodium.map(({ entry, tier }) => (
-              <view
-                key={`gpod-${entry.playerType}-${entry.playerId}`}
-                className={`minigame-podium-card minigame-podium-card--${tier}`}
-              >
-                <view className={`minigame-podium-medal minigame-podium-medal--${tier}`}>
-                  <text className="minigame-podium-medal-text">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                </view>
-                <view className="minigame-podium-avatar">
-                  <text className="minigame-podium-initials">
-                    {getInitials(entry.displayName)}
-                  </text>
-                </view>
-                <text className="minigame-podium-name" text-maxline="1">
-                  {entry.displayName}
-                </text>
-                <text className="minigame-podium-metric" text-maxline="1">
-                  {getMetricText(entry, sort, t)}
-                </text>
-              </view>
-            ))}
-          </view>
-
-          {restEntries.length > 0 && (
-            <view className="minigame-lb-list">
-              {restEntries.map((entry) => (
-                <view
-                  key={`glb-${entry.playerType}-${entry.playerId}`}
-                  className="minigame-lb-row"
-                >
-                  <text className="minigame-lb-row-rank">
-                    {t('minigame.rankHash', { rank: entry.rank })}
-                  </text>
-                  <view className="minigame-lb-row-avatar">
-                    <text className="minigame-lb-row-initials">
-                      {getInitials(entry.displayName)}
-                    </text>
-                  </view>
-                  <view className="minigame-lb-row-main">
-                    <view className="minigame-lb-row-name-line">
-                      <text className="minigame-lb-row-name" text-maxline="1">
-                        {entry.displayName}
-                      </text>
-                      <view
-                        className={
-                          entry.playerType === 'guest'
-                            ? 'minigame-role-pill minigame-role-pill--guest'
-                            : 'minigame-role-pill minigame-role-pill--member'
-                        }
-                      >
-                        <text
-                          className={
-                            entry.playerType === 'guest'
-                              ? 'minigame-role-pill-text minigame-role-pill-text--guest'
-                              : 'minigame-role-pill-text minigame-role-pill-text--member'
-                          }
-                        >
-                          {entry.playerType === 'guest'
-                            ? t('minigame.guestBadge')
-                            : t('minigame.memberBadge')}
-                        </text>
-                      </view>
-                    </view>
-                    <text className="minigame-lb-row-sub">
-                      {t('minigame.winsGames', { wins: entry.wins, games: entry.gamesPlayed })} |{' '}
-                      {t('minigame.gunny.bossClearsVal', { count: entry.bossClears })} |{' '}
-                      {t('minigame.gunny.pitKosVal', { count: entry.pitKos })}
-                    </text>
-                  </view>
-                  <text className="minigame-lb-row-metric">{getMetricText(entry, sort, t)}</text>
-                </view>
-              ))}
-            </view>
-          )}
-        </view>
-      )}
+      <LeaderboardHistoryPanel
+        title={t('minigame.lb.gunnyHistoryTitle')}
+        items={historyItems}
+        loading={historyLoading}
+        emptyText={t('minigame.lb.gunnyHistoryEmpty')}
+        t={t}
+      />
     </view>
   );
 });

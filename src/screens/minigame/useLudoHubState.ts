@@ -14,6 +14,8 @@ import {
   type LudoGameMode,
   type LudoLeaderboardEntry,
   type LudoLeaderboardModeFilter,
+  type LudoLeaderboardPlayerFilter,
+  type LudoLeaderboardSort,
   type LudoMatchHistoryItem,
   type LudoPlayerCount,
   type LudoRoomSummary,
@@ -68,10 +70,15 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
   const [aiDifficulty, setAiDifficulty] = useState<LudoAiDifficulty>('medium');
   const [launching, setLaunching] = useState<boolean>(false);
 
+  const [lbFilter, setLbFilter] = useState<LudoLeaderboardPlayerFilter>('all');
   const [lbMode, setLbMode] = useState<LudoLeaderboardModeFilter>('all');
+  const [lbSort, setLbSort] = useState<LudoLeaderboardSort>('elo');
+  const [lbSearch, setLbSearch] = useState<string>('');
   const [lbEntries, setLbEntries] = useState<LudoLeaderboardEntry[]>([]);
   const [lbMyEntry, setLbMyEntry] = useState<LudoLeaderboardEntry | null>(null);
+  const [lbTotal, setLbTotal] = useState<number>(0);
   const [lbLoading, setLbLoading] = useState<boolean>(false);
+  const [lbLoadingMore, setLbLoadingMore] = useState<boolean>(false);
   const [lbError, setLbError] = useState<string | null>(null);
   const [history, setHistory] = useState<LudoMatchHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
@@ -88,8 +95,12 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     try {
       const [lbRes, histRes] = await Promise.all([
         getLudoLeaderboard({
+          filter: lbFilter,
           mode: lbMode,
+          sort: lbSort,
+          search: lbSearch,
           limit: 20,
+          offset: 0,
           authToken,
           guestToken: effectiveGuestToken,
         }),
@@ -102,6 +113,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
       if (!mountedRef.current) return;
       setLbEntries(lbRes.entries);
       setLbMyEntry(lbRes.myEntry);
+      setLbTotal(lbRes.total);
       setHistory(histRes);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -112,7 +124,47 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
         setHistoryLoading(false);
       }
     }
-  }, [lbMode, authToken, effectiveGuestToken, mountedRef]);
+  }, [lbFilter, lbMode, lbSort, lbSearch, authToken, effectiveGuestToken, mountedRef]);
+
+  const loadMoreLeaderboard = useCallback(async () => {
+    'background only';
+    if (lbLoadingMore || lbEntries.length >= lbTotal) return;
+    setLbLoadingMore(true);
+    try {
+      const lbRes = await getLudoLeaderboard({
+        filter: lbFilter,
+        mode: lbMode,
+        sort: lbSort,
+        search: lbSearch,
+        limit: 20,
+        offset: lbEntries.length,
+        authToken,
+        guestToken: effectiveGuestToken,
+      });
+      if (!mountedRef.current) return;
+      setLbEntries((prev) => {
+        const seen = new Set(prev.map((e) => `${e.playerType}:${e.playerId}`));
+        return [...prev, ...lbRes.entries.filter((e) => !seen.has(`${e.playerType}:${e.playerId}`))];
+      });
+      setLbTotal(lbRes.total);
+      if (lbRes.myEntry) setLbMyEntry(lbRes.myEntry);
+    } catch {
+      // Non-fatal pagination error
+    } finally {
+      if (mountedRef.current) setLbLoadingMore(false);
+    }
+  }, [
+    lbLoadingMore,
+    lbEntries.length,
+    lbTotal,
+    lbFilter,
+    lbMode,
+    lbSort,
+    lbSearch,
+    authToken,
+    effectiveGuestToken,
+    mountedRef,
+  ]);
 
   useEffect(() => {
     if (active) {
@@ -286,11 +338,19 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     aiDifficulty,
     setAiDifficulty,
     launching,
+    lbFilter,
+    setLbFilter,
     lbMode,
     setLbMode,
+    lbSort,
+    setLbSort,
+    lbSearch,
+    setLbSearch,
     lbEntries,
     lbMyEntry,
+    lbTotal,
     lbLoading,
+    lbLoadingMore,
     lbError,
     history,
     historyLoading,
@@ -300,6 +360,7 @@ export function useLudoHubState(params: UseLudoHubStateParams) {
     lobbyMode,
     setLobbyMode,
     fetchLeaderboardAndHistory,
+    loadMoreLeaderboard,
     handleClosedEvent,
     handleScoreEvent,
     handlePlaySoloAi,

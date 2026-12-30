@@ -4,6 +4,12 @@ import {
   removeNativeStorageItem,
   setNativeStorageItem,
 } from '../lib/nativeStorage';
+import {
+  computeWinRate,
+  normalizeLeaderboardRank,
+  normalizeRankTier,
+  type RankTierInfo,
+} from '../lib/rankTier';
 import type { LanguageCode, ThemeMode, ThemePresetId } from '../types/models';
 import {
   subscribeMinigameHostEvents,
@@ -28,9 +34,15 @@ export type MonopolyTokenId = 'nonla' | 'xichlo' | 'dragon' | 'coffee' | 'lotus'
 export type MonopolyBotDifficulty = 'easy' | 'medium' | 'hard';
 export type MonopolyGameMode = 'solo_ai' | 'online_pvp' | 'online_mixed';
 export type MonopolyRuleMode = 'official' | 'house';
-export type MonopolyLeaderboardFilter = 'all' | 'registered' | 'guest';
+export type MonopolyLeaderboardFilter = 'all' | 'registered' | 'member' | 'guest';
+export type MonopolyLeaderboardModeFilter = 'all' | 'solo_ai' | 'online_pvp' | 'online_mixed';
 export type MonopolyLeaderboardRuleFilter = 'official' | 'all';
-export type MonopolyLeaderboardSort = 'elo' | 'best_score' | 'wins' | 'peak_net_worth';
+export type MonopolyLeaderboardSort =
+  | 'elo'
+  | 'best_score'
+  | 'wins'
+  | 'peak_net_worth'
+  | 'best_streak';
 
 export type MonopolyTurnLimit = 0 | 35 | 60 | 100;
 export type MonopolyRulePresetId = 'official' | 'classic_vn' | 'zingplay_quick';
@@ -104,15 +116,20 @@ export interface MiniGameLeaderboardEntry {
   avatarUrl?: string | null;
   avatarSeed?: string | null;
   elo: number;
+  peakElo: number;
   bestScore: number;
   totalScore: number;
   gamesPlayed: number;
   officialGamesPlayed: number;
   wins: number;
+  losses: number;
   winRate: number;
+  currentStreak: number;
+  bestStreak: number;
   peakNetWorth: number;
   bankruptciesInflicted: number;
   bestTurnWin?: number | null;
+  rankTier: RankTierInfo;
   lastPlayedAt?: string | null;
 }
 
@@ -122,8 +139,10 @@ export interface MiniGameLeaderboardResponse {
   limit: number;
   offset: number;
   filter: MonopolyLeaderboardFilter;
+  mode: MonopolyLeaderboardModeFilter;
   ruleMode: MonopolyLeaderboardRuleFilter;
   sort: MonopolyLeaderboardSort;
+  search: string;
   myEntry: MiniGameLeaderboardEntry | null;
 }
 
@@ -468,30 +487,33 @@ function normalizeLeaderboardEntry(raw: unknown, fallbackRank: number): MiniGame
   const playerType = rec.playerType === 'guest' ? 'guest' : 'user';
   const gamesPlayed = Math.max(0, asNumber(rec.gamesPlayed, 0));
   const wins = Math.max(0, asNumber(rec.wins, 0));
-  const winRate =
-    typeof rec.winRate === 'number' && Number.isFinite(rec.winRate)
-      ? rec.winRate
-      : gamesPlayed > 0
-        ? Math.round((wins / gamesPlayed) * 100)
-        : 0;
+  const losses = Math.max(0, asNumber(rec.losses, Math.max(0, gamesPlayed - wins)));
+  const elo = Math.max(100, Math.round(asNumber(rec.elo ?? rec.eloRating, 1200)));
+  const peakElo = Math.max(elo, Math.round(asNumber(rec.peakElo, elo)));
+  const winRate = computeWinRate(wins, gamesPlayed, rec.winRate);
   return {
-    rank: Math.max(1, asNumber(rec.rank, fallbackRank)),
+    rank: normalizeLeaderboardRank(rec.rank, fallbackRank),
     playerType,
     playerId: asString(rec.playerId || rec.id),
     displayName: asString(rec.displayName || rec.username, 'Tỷ Phú'),
     username: asString(rec.username) || null,
     avatarUrl: asString(rec.avatarUrl) || null,
     avatarSeed: asString(rec.avatarSeed) || null,
-    elo: asNumber(rec.elo, 1200),
+    elo,
+    peakElo,
     bestScore: asNumber(rec.bestScore, 0),
     totalScore: asNumber(rec.totalScore, 0),
     gamesPlayed,
     officialGamesPlayed: asNumber(rec.officialGamesPlayed, gamesPlayed),
     wins,
+    losses,
     winRate,
+    currentStreak: Math.max(0, Math.round(asNumber(rec.currentStreak, 0))),
+    bestStreak: Math.max(0, Math.round(asNumber(rec.bestStreak, 0))),
     peakNetWorth: asNumber(rec.peakNetWorth, 0),
     bankruptciesInflicted: asNumber(rec.bankruptciesInflicted, 0),
     bestTurnWin: typeof rec.bestTurnWin === 'number' ? rec.bestTurnWin : null,
+    rankTier: normalizeRankTier(rec.rankTier, elo),
     lastPlayedAt: asString(rec.lastPlayedAt) || null,
   };
 }
@@ -679,8 +701,10 @@ export async function claimGuestSessionToAccount(
 
 export interface FetchLeaderboardParams {
   filter?: MonopolyLeaderboardFilter;
+  mode?: MonopolyLeaderboardModeFilter;
   ruleMode?: MonopolyLeaderboardRuleFilter;
   sort?: MonopolyLeaderboardSort;
+  search?: string;
   limit?: number;
   offset?: number;
   authToken?: string | null;
@@ -692,12 +716,23 @@ export async function getMonopolyLeaderboard(
 ): Promise<MiniGameLeaderboardResponse> {
   'background only';
   const filter = params.filter ?? 'all';
+  const mode = params.mode ?? 'all';
   const ruleMode = params.ruleMode ?? 'official';
   const sort = params.sort ?? 'elo';
+  const search = params.search?.trim().slice(0, 40) ?? '';
   const limit = params.limit ?? 25;
   const offset = params.offset ?? 0;
 
-  const qs = `filter=${encodeURIComponent(filter)}&ruleMode=${encodeURIComponent(ruleMode)}&sort=${encodeURIComponent(sort)}&limit=${limit}&offset=${offset}`;
+  const parts = [
+    `filter=${encodeURIComponent(filter)}`,
+    `ruleMode=${encodeURIComponent(ruleMode)}`,
+    `sort=${encodeURIComponent(sort)}`,
+    `limit=${limit}`,
+    `offset=${offset}`,
+  ];
+  if (mode !== 'all') parts.push(`mode=${encodeURIComponent(mode)}`);
+  if (search) parts.push(`search=${encodeURIComponent(search)}`);
+  const qs = parts.join('&');
   const raw = await apiRequest<unknown>(
     `${API_ENDPOINTS.MINIGAMES}/monopoly/leaderboard?${qs}`,
     {
@@ -725,8 +760,10 @@ export async function getMonopolyLeaderboard(
     limit,
     offset,
     filter,
+    mode,
     ruleMode,
     sort,
+    search,
     myEntry,
   };
 }

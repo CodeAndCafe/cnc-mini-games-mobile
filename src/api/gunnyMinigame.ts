@@ -2,7 +2,17 @@ import {
   getNativeStorageItem,
   setNativeStorageItem,
 } from '../lib/nativeStorage';
+import {
+  computeWinRate,
+  normalizeLeaderboardRank,
+  normalizeRankTier,
+  type RankTierInfo,
+} from '../lib/rankTier';
 import type { LanguageCode, ThemeMode, ThemePresetId } from '../types/models';
+import {
+  getGunnyHistory,
+  type GunnyMatchHistoryItem,
+} from './arcadeLeaderboard';
 import {
   GUNNY_AVATAR_OPTIONS,
   GUNNY_BOSS_OPTIONS,
@@ -18,6 +28,7 @@ import {
   type GunnyBotDifficulty,
   type GunnyGameMode,
   type GunnyLeaderboardFilter,
+  type GunnyLeaderboardModeFilter,
   type GunnyLeaderboardSort,
   type GunnyMapId,
   type GunnyMapOption,
@@ -44,6 +55,7 @@ export {
   GUNNY_PVP_FORMAT_OPTIONS,
   GUNNY_TEAM_COLORS,
   GUNNY_WEAPON_OPTIONS,
+  getGunnyHistory,
   type GunnyAvatarId,
   type GunnyAvatarOption,
   type GunnyBossId,
@@ -51,9 +63,11 @@ export {
   type GunnyBotDifficulty,
   type GunnyGameMode,
   type GunnyLeaderboardFilter,
+  type GunnyLeaderboardModeFilter,
   type GunnyLeaderboardSort,
   type GunnyMapId,
   type GunnyMapOption,
+  type GunnyMatchHistoryItem,
   type GunnyPveMode,
   type GunnyPveModeOption,
   type GunnyPvpFormat,
@@ -70,13 +84,22 @@ export interface GunnyLeaderboardEntry {
   username?: string | null;
   avatarUrl?: string | null;
   elo: number;
+  peakElo: number;
   gamesPlayed: number;
   wins: number;
+  losses: number;
+  winRate: number;
+  currentStreak: number;
+  bestStreak: number;
   bossClears: number;
+  bossRushClears: number;
+  pvpWins: number;
+  totalKills: number;
   totalDamage: number;
   pitKos: number;
   bestHit: number;
   bestScore: number;
+  rankTier: RankTierInfo;
 }
 
 export interface GunnyLeaderboardResponse {
@@ -84,7 +107,9 @@ export interface GunnyLeaderboardResponse {
   myEntry: GunnyLeaderboardEntry | null;
   total: number;
   filter: GunnyLeaderboardFilter;
+  mode: GunnyLeaderboardModeFilter;
   sort: GunnyLeaderboardSort;
+  search: string;
 }
 
 export interface GunnyRoomPlayerSummary {
@@ -286,21 +311,35 @@ function normalizeLeaderboardEntry(
   const rec = asRecord(raw);
   if (!rec) return null;
   const playerType = rec.playerType === 'guest' ? 'guest' : 'user';
+  const elo = Math.max(100, Math.round(asNumber(rec.elo ?? rec.eloRating, 1200)));
+  const peakElo = Math.max(elo, Math.round(asNumber(rec.peakElo, elo)));
+  const gamesPlayed = Math.max(0, Math.round(asNumber(rec.gamesPlayed ?? rec.matchesPlayed, 0)));
+  const wins = Math.max(0, Math.round(asNumber(rec.wins, 0)));
+  const losses = Math.max(0, Math.round(asNumber(rec.losses, Math.max(0, gamesPlayed - wins))));
   return {
-    rank: Math.max(1, asNumber(rec.rank, fallbackRank)),
+    rank: normalizeLeaderboardRank(rec.rank, fallbackRank),
     playerType,
     playerId: asString(rec.playerId || rec.id),
     displayName: asString(rec.displayName || rec.username, 'Xạ Thủ Gà'),
     username: asString(rec.username) || null,
     avatarUrl: asString(rec.avatarUrl) || null,
-    elo: asNumber(rec.elo ?? rec.eloRating, 1200),
-    gamesPlayed: Math.max(0, asNumber(rec.gamesPlayed, 0)),
-    wins: Math.max(0, asNumber(rec.wins, 0)),
+    elo,
+    peakElo,
+    gamesPlayed,
+    wins,
+    losses,
+    winRate: computeWinRate(wins, gamesPlayed, rec.winRate),
+    currentStreak: Math.max(0, Math.round(asNumber(rec.currentStreak, 0))),
+    bestStreak: Math.max(0, Math.round(asNumber(rec.bestStreak, 0))),
     bossClears: Math.max(0, asNumber(rec.bossClears, 0)),
+    bossRushClears: Math.max(0, asNumber(rec.bossRushClears, 0)),
+    pvpWins: Math.max(0, asNumber(rec.pvpWins, 0)),
+    totalKills: Math.max(0, asNumber(rec.totalKills, 0)),
     totalDamage: Math.max(0, asNumber(rec.totalDamage, 0)),
     pitKos: Math.max(0, asNumber(rec.pitKos, 0)),
     bestHit: Math.max(0, asNumber(rec.bestHit, 0)),
     bestScore: Math.max(0, asNumber(rec.bestScore, 0)),
+    rankTier: normalizeRankTier(rec.rankTier, elo),
   };
 }
 
@@ -433,7 +472,9 @@ export function recordLocalGunnyResult(evt: Partial<GunnyScoreUpdatedEvent>): Lo
 
 export interface FetchGunnyLeaderboardParams {
   filter?: GunnyLeaderboardFilter;
+  mode?: GunnyLeaderboardModeFilter;
   sort?: GunnyLeaderboardSort;
+  search?: string;
   limit?: number;
   offset?: number;
   authToken?: string | null;
@@ -445,11 +486,21 @@ export async function getGunnyLeaderboard(
 ): Promise<GunnyLeaderboardResponse> {
   'background only';
   const filter = params.filter ?? 'all';
+  const mode = params.mode ?? 'all';
   const sort = params.sort ?? 'elo';
+  const search = params.search?.trim().slice(0, 40) ?? '';
   const limit = params.limit ?? 20;
   const offset = params.offset ?? 0;
 
-  const qs = `filter=${encodeURIComponent(filter)}&sort=${encodeURIComponent(sort)}&limit=${limit}&offset=${offset}`;
+  const parts = [
+    `filter=${encodeURIComponent(filter)}`,
+    `sort=${encodeURIComponent(sort)}`,
+    `limit=${limit}`,
+    `offset=${offset}`,
+  ];
+  if (mode !== 'all') parts.push(`mode=${encodeURIComponent(mode)}`);
+  if (search) parts.push(`search=${encodeURIComponent(search)}`);
+  const qs = parts.join('&');
   const raw = await apiRequest<unknown>(
     `${API_ENDPOINTS.MINIGAMES}/gunny/leaderboard?${qs}`,
     {
@@ -472,7 +523,9 @@ export async function getGunnyLeaderboard(
     myEntry,
     total: asNumber(rec?.total, entries.length),
     filter,
+    mode,
     sort,
+    search,
   };
 }
 

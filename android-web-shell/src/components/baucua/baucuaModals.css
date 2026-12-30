@@ -1,0 +1,203 @@
+/* Bau Cua 3D Modals (Rules, Cau Bau Cua History, Match Summary) */
+.bc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 4, 6, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.bc-modal-card {
+  width: 100%;
+  max-width: 390px;
+  max-height: 82vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: #3b0a10;
+  border: 1.5px solid #ca8a04;
+  padding: 14px;
+  color: #fefce8;
+}
+
+.bc-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.bc-modal-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #fef08a;
+}
+
+.bc-modal-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(254, 240, 138, 0.35);
+  background: rgba(69, 10, 10, 0.9);
+  color: #fef08a;
+  cursor: pointer;
+}
+
+.bc-rules-body {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bc-rules-body ul {
+  padding-left: 18px;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bc-hot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.bc-hot-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(69, 10, 10, 0.85);
+  border: 1px solid rgba(254, 240, 138, 0.2);
+  font-size: 11px;
+}
+
+.bc-hot-tile--hot {
+  border-color: #eab308;
+}
+
+.bc-hot-tile--cold {
+  border-color: #38bdf8;
+}
+
+.bc-hot-tile img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.bc-history-list,
+.bc-standings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bc-history-item,
+.bc-standing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(69, 10, 10, 0.85);
+  font-size: 12px;
+}
+
+.bc-standing-row--me {
+  border: 1px solid #eab308;
+  background: rgba(127, 29, 29, 0.92);
+}
+
+.bc-history-dice {
+  display: flex;
+  gap: 4px;
+}
+
+.bc-history-dice img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.bc-triple-pill {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ca8a04;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.bc-summary-hero {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.bc-summary-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.bc-summary-title {
+  margin: 4px 0 6px;
+  font-size: 19px;
+  color: #fffbeb;
+}
+
+.bc-verified-badge {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(22, 163, 74, 0.25);
+  border: 1px solid #4ade80;
+  color: #dcfce7;
+}
+
+.bc-standing-rank {
+  font-weight: 900;
+  color: #fde047;
+  min-width: 26px;
+}
+
+.bc-standing-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.bc-standing-main small {
+  font-size: 10.5px;
+  color: #fecdd3;
+}
+
+.bc-standing-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.bc-summary-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bc-summary-actions .bc-btn {
+  flex: 1;
+}
+
+.bc-muted-empty {
+  text-align: center;
+  font-size: 12px;
+  color: #fecdd3;
+}

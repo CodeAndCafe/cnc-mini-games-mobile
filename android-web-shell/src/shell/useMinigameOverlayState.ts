@@ -1,6 +1,10 @@
 import { useCallback, useRef, useState, type MutableRefObject } from 'react';
 import type { LynxViewElement } from '@lynx-js/web-core/client';
 import type {
+  BauCuaOverlayConfig,
+  BauCuaOverlayScoreReport,
+} from '../components/baucua/baucuaTypes';
+import type {
   GunnyLaunchConfig,
   GunnyScoreReport,
 } from '../components/gunny/gunnyTypes';
@@ -77,11 +81,13 @@ export interface UnoOverlayScoreReport {
   verifiedResult?: GameResultEnvelope;
 }
 
+export const KITTENS_MIN_PLAYERS = 2;
+export const KITTENS_MAX_PLAYERS = 10;
 export type KittensOverlayMode = 'classic' | 'imploding' | 'chaos';
 export type KittensOverlayAvatarId = 'bomber' | 'defuser' | 'ninja' | 'wizard' | 'taco' | 'king';
 export type KittensOverlayTableThemeId = 'cat_cafe' | 'neon_lab' | 'bomb_bunker';
 export type KittensOverlayAiDifficulty = 'easy' | 'medium' | 'hard';
-export type KittensOverlayPlayerCount = 2 | 3 | 4 | 5;
+export type KittensOverlayPlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type KittensOverlayTurnTimeoutSec = 15 | 20 | 30;
 
 export interface KittensOverlayConfig {
@@ -372,9 +378,13 @@ export function parseKittensOverlayConfig(
   const rawMode = typeof rec.mode === 'string' ? rec.mode : 'classic';
   const mode: KittensOverlayMode =
     rawMode === 'imploding' || rawMode === 'chaos' ? rawMode : 'classic';
-  const rawMax = typeof rec.maxPlayers === 'number' ? Math.round(rec.maxPlayers) : 4;
-  const maxPlayers: KittensOverlayPlayerCount =
-    rawMax <= 2 ? 2 : rawMax === 3 ? 3 : rawMax >= 5 ? 5 : 4;
+  const rawMax = typeof rec.maxPlayers === 'number' && Number.isFinite(rec.maxPlayers)
+    ? Math.round(rec.maxPlayers)
+    : 4;
+  const maxPlayers = Math.max(
+    KITTENS_MIN_PLAYERS,
+    Math.min(KITTENS_MAX_PLAYERS, rawMax),
+  ) as KittensOverlayPlayerCount;
   const rawTimeout = typeof rec.turnTimeoutSec === 'number' ? rec.turnTimeoutSec : 20;
   const turnTimeoutSec: KittensOverlayTurnTimeoutSec =
     rawTimeout === 15 ? 15 : rawTimeout === 30 ? 30 : 20;
@@ -568,6 +578,7 @@ export function useMinigameOverlayState({
   const [kittensConfig, setKittensConfig] = useState<KittensOverlayConfig | null>(null);
   const [bomberConfig, setBomberConfig] = useState<BomberOverlayConfig | null>(null);
   const [ludoConfig, setLudoConfig] = useState<LudoOverlayConfig | null>(null);
+  const [baucuaConfig, setBaucuaConfig] = useState<BauCuaOverlayConfig | null>(null);
 
   const monopolyConfigRef = useRef<MonopolyLaunchConfig | null>(monopolyConfig);
   monopolyConfigRef.current = monopolyConfig;
@@ -592,6 +603,10 @@ export function useMinigameOverlayState({
   const ludoConfigRef = useRef<LudoOverlayConfig | null>(ludoConfig);
   ludoConfigRef.current = ludoConfig;
   const ludoBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const baucuaConfigRef = useRef<BauCuaOverlayConfig | null>(baucuaConfig);
+  baucuaConfigRef.current = baucuaConfig;
+  const baucuaBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   const handleCloseMonopoly = useCallback(() => {
     monopolyConfigRef.current = null;
@@ -689,6 +704,22 @@ export function useMinigameOverlayState({
     [lynxViewRef],
   );
 
+  const handleCloseBaucua = useCallback(() => {
+    baucuaConfigRef.current = null;
+    setBaucuaConfig(null);
+    syncCanGoBackRef.current();
+    lynxViewRef.current?.sendGlobalEvent('minigameClosed', [{ game: 'baucua' }]);
+  }, [lynxViewRef, syncCanGoBackRef]);
+
+  const handleBaucuaScoreUpdated = useCallback(
+    (report: BauCuaOverlayScoreReport) => {
+      lynxViewRef.current?.sendGlobalEvent('minigameScoreUpdated', [
+        { ...report, game: 'baucua' } as unknown as Record<string, never>,
+      ]);
+    },
+    [lynxViewRef],
+  );
+
   const isAnyOverlayActive = useCallback(
     (): boolean =>
       Boolean(
@@ -697,12 +728,19 @@ export function useMinigameOverlayState({
           unoConfigRef.current ||
           kittensConfigRef.current ||
           bomberConfigRef.current ||
-          ludoConfigRef.current,
+          ludoConfigRef.current ||
+          baucuaConfigRef.current,
       ),
     [],
   );
 
   const handleMinigameBack = useCallback((): boolean => {
+    if (baucuaConfigRef.current) {
+      if (!baucuaBackHandlerRef.current?.()) {
+        handleCloseBaucua();
+      }
+      return true;
+    }
     if (ludoConfigRef.current) {
       if (!ludoBackHandlerRef.current?.()) {
         handleCloseLudo();
@@ -741,6 +779,7 @@ export function useMinigameOverlayState({
     }
     return false;
   }, [
+    handleCloseBaucua,
     handleCloseBomber,
     handleCloseGunny,
     handleCloseKittens,
@@ -750,7 +789,13 @@ export function useMinigameOverlayState({
   ]);
 
   const hasActiveOverlay = Boolean(
-    monopolyConfig || gunnyConfig || unoConfig || kittensConfig || bomberConfig || ludoConfig,
+    monopolyConfig ||
+      gunnyConfig ||
+      unoConfig ||
+      kittensConfig ||
+      bomberConfig ||
+      ludoConfig ||
+      baucuaConfig,
   );
 
   return {
@@ -778,6 +823,10 @@ export function useMinigameOverlayState({
     setLudoConfig,
     ludoConfigRef,
     ludoBackHandlerRef,
+    baucuaConfig,
+    setBaucuaConfig,
+    baucuaConfigRef,
+    baucuaBackHandlerRef,
     hasActiveOverlay,
     isAnyOverlayActive,
     handleCloseMonopoly,
@@ -792,6 +841,8 @@ export function useMinigameOverlayState({
     handleBomberScoreUpdated,
     handleCloseLudo,
     handleLudoScoreUpdated,
+    handleCloseBaucua,
+    handleBaucuaScoreUpdated,
     handleMinigameBack,
   };
 }

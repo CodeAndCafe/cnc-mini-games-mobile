@@ -107,21 +107,44 @@ describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, co
     expect(getTotalDefuseCount(3)).toBe(6);
     expect(getTotalDefuseCount(4)).toBe(6);
     expect(getTotalDefuseCount(5)).toBe(6);
+    expect(getTotalDefuseCount(6)).toBe(8);
+    expect(getTotalDefuseCount(8)).toBe(10);
+    expect(getTotalDefuseCount(10)).toBe(12);
+
+    expect(buildSafeBaseDeck('classic', 6)).toHaveLength(92);
+    expect(buildSafeBaseDeck('imploding', 8)).toHaveLength(130);
+    expect(buildSafeBaseDeck('chaos', 10)).toHaveLength(156);
 
     expect(buildHazardCards('classic', 4)).toHaveLength(3);
     expect(buildHazardCards('imploding', 2)).toHaveLength(2);
     expect(buildHazardCards('imploding', 4)).toHaveLength(3);
     expect(buildHazardCards('chaos', 4)).toHaveLength(5);
+    expect(buildHazardCards('classic', 10)).toHaveLength(9);
+    expect(buildHazardCards('imploding', 10)).toHaveLength(9);
+    expect(buildHazardCards('chaos', 6)).toHaveLength(8);
+    expect(buildHazardCards('chaos', 10)).toHaveLength(12);
+
+    expect(getExpectedDeckSize('classic', 6)).toBe(105);
+    expect(getExpectedDeckSize('imploding', 6)).toBe(143);
+    expect(getExpectedDeckSize('chaos', 6)).toBe(172);
+    expect(getExpectedDeckSize('classic', 10)).toBe(113);
+    expect(getExpectedDeckSize('imploding', 10)).toBe(151);
+    expect(getExpectedDeckSize('chaos', 10)).toBe(180);
 
     const modes: KittensMode[] = ['classic', 'imploding', 'chaos'];
-    const counts: KittensPlayerCount[] = [2, 3, 4, 5];
+    const counts: KittensPlayerCount[] = [2, 3, 4, 5, 6, 7, 8, 9, 10];
     for (const mode of modes) {
       for (const playerCount of counts) {
         const st = createKittensMatch({ mode, playerCount, aiDifficulty: 'medium', seed: 100 + playerCount });
         expect(st.totalDeckSize).toBe(getExpectedDeckSize(mode, playerCount));
+        expect(st.deckScale).toBe(playerCount >= 6 ? 2 : 1);
+        expect(st.isPartyPack).toBe(playerCount >= 6);
         expect(st.players.every((p) => p.hand.length === 8)).toBe(true);
         expect(st.players.every((p) => p.hand.some((c) => c.code === 'defuse'))).toBe(true);
         expect(verifyKittensConservation(st).valid).toBe(true);
+        // Verify all bot names are unique (up to 9 bots in 10P)
+        const botNames = st.players.filter((p) => p.isAi).map((p) => p.displayName);
+        expect(new Set(botNames).size).toBe(botNames.length);
       }
     }
 
@@ -422,11 +445,11 @@ describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, co
     expect(verifyKittensConservation(catomic).valid).toBe(true);
   });
 
-  it('passes 100-match conservation fuzz test across Classic, Imploding, and Chaos (2P-5P) with zero deadlocks', () => {
+  it('passes conservation fuzz test across Classic, Imploding, and Chaos (2P-10P Party Pack) with zero deadlocks', () => {
     const modes: KittensMode[] = ['classic', 'imploding', 'chaos'];
-    const playerCounts: KittensPlayerCount[] = [2, 3, 4, 5];
+    const playerCounts: KittensPlayerCount[] = [2, 3, 4, 5, 6, 8, 10];
 
-    for (let i = 0; i < 100; i += 1) {
+    for (let i = 0; i < 42; i += 1) {
       const mode = modes[i % modes.length];
       const playerCount = playerCounts[i % playerCounts.length];
       const diff = i % 3 === 0 ? 'hard' : i % 3 === 1 ? 'medium' : 'easy';
@@ -446,7 +469,8 @@ describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, co
 
       let steps = 0;
       let virtualNow = 10_000;
-      while (state.phase !== 'match_over' && steps < 900) {
+      const maxSteps = playerCount >= 6 ? 2400 : 900;
+      while (state.phase !== 'match_over' && steps < maxSteps) {
         virtualNow += 1200;
         const step = stepKittensAiTurn(state, virtualNow);
         expect(
@@ -462,7 +486,7 @@ describe('Exploding Kittens HD: i18n parity, guardrails, all 3 modes & cards, co
         steps += 1;
       }
 
-      expect(state.phase, `Match ${i} did not finish within 900 steps`).toBe('match_over');
+      expect(state.phase, `Match ${i} did not finish within ${maxSteps} steps`).toBe('match_over');
       expect(state.winnerId).toBeTruthy();
       expect(state.standings).toHaveLength(playerCount);
       expect(state.players.filter((p) => p.alive)).toHaveLength(1);

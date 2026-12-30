@@ -289,7 +289,19 @@ export interface GunnyActor {
   kills: number;
   pitKos: number;
   bestHit: number;
+  lastHitReason?: string | null;
   botDifficulty?: BotDifficulty;
+}
+
+export interface GunnyStatusTickEvent {
+  kind: 'burn' | 'frozen_skip' | 'abyss_walk';
+  actorId: string;
+  actorName: string;
+  x: number;
+  y: number;
+  damage: number;
+  newHp: number;
+  labelVi: string;
 }
 
 export interface GunnyProjectileHit {
@@ -297,6 +309,12 @@ export interface GunnyProjectileHit {
   damage: number;
   isCrit: boolean;
   shieldAbsorbed?: number;
+  shieldBroken?: boolean;
+  weakPointHit?: boolean;
+  staggerAdded?: number;
+  rageInterrupted?: boolean;
+  reason?: string;
+  sourceLabelVi?: string;
   thawed?: boolean;
   froze?: boolean;
   burned?: boolean;
@@ -311,7 +329,7 @@ export interface GunnyProjectileHit {
 export interface GunnyReplayProjectile {
   index: number;
   delayMs: number;
-  ballStyle: 'normal' | 'pow' | 'fly' | 'frost' | 'acid' | 'boss_cannon';
+  ballStyle: 'normal' | 'pow' | 'fly' | 'frost' | 'acid' | 'boss_cannon' | 'cryo' | 'dragon_fire' | 'meteor';
   guidedLock?: boolean;
   points: Array<{ x: number; y: number; t: number }>;
   impact: {
@@ -330,7 +348,11 @@ export type GunnyBossEventKind =
   | 'meteor_impact'
   | 'laser_beam'
   | 'flame_sweep'
+  | 'frost_nova'
   | 'magma_shield'
+  | 'cryo_shield'
+  | 'dragon_shield'
+  | 'shield_break'
   | 'seal_curse'
   | 'rage_charge'
   | 'rage_interrupt'
@@ -341,6 +363,7 @@ export type GunnyBossEventKind =
   | 'summon'
   | 'heal'
   | 'proximity_slam'
+  | 'minion_melee'
   | 'bombling_explode'
   | 'bombling_march'
   | 'boss_wave_spawn'
@@ -349,6 +372,11 @@ export type GunnyBossEventKind =
 export interface GunnyBossEvent {
   kind: GunnyBossEventKind;
   label: string;
+  hazardKind?: GunnyHazardZone['kind'];
+  reason?: string;
+  sourceLabelVi?: string;
+  mechanicSummaryVi?: string;
+  targetHits?: GunnyProjectileHit[];
   x?: number;
   y?: number;
   damage?: number;
@@ -377,6 +405,7 @@ export interface GunnyShotReplay {
   windBefore: number;
   projectiles: GunnyReplayProjectile[];
   bossEvents?: GunnyBossEvent[];
+  statusTicks?: GunnyStatusTickEvent[];
 }
 
 export interface GunnyGameState {
@@ -403,6 +432,8 @@ export interface GunnyGameState {
   craters: CraterRecord[];
   crystalWalls: GunnyCrystalWall[];
   lastShotReplay: GunnyShotReplay | null;
+  statusTicks?: GunnyStatusTickEvent[];
+  lastBossMechanic?: string | null;
   telegraphBanner: string | null;
   winnerTeam: number | null;
   bossCleared: boolean;

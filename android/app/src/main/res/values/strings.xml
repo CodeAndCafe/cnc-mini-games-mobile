@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CNC Mini Games</string>
-    <string name="splash_tagline">Monopoly · Gunny II · UNO · Exploding Kittens · Bomber · Ludo</string>
+    <string name="splash_tagline">Monopoly · Gunny II · UNO · Exploding Kittens · Bomber · Ludo · Bầu Cua 3D</string>
     <string name="sso_dialog_title">CNC SSO · CNC Mini Games</string>
     <string name="sso_close_desc">Close sign-in window</string>
     <string name="error_title">Unable to load CNC Mini Games</string>

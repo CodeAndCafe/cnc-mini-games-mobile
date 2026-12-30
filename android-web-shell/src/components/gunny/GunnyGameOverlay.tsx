@@ -39,6 +39,7 @@ import {
   type ItemId,
 } from './gunnyTypes';
 import './gunny.css';
+import './gunnyBossHud.css';
 
 export interface GunnyGameOverlayProps {
   config: GunnyLaunchConfig;

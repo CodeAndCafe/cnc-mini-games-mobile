@@ -1,4 +1,10 @@
 import { getNativeStorageItem, setNativeStorageItem } from '../lib/nativeStorage';
+import {
+  computeWinRate,
+  normalizeLeaderboardRank,
+  normalizeRankTier,
+  type RankTierInfo,
+} from '../lib/rankTier';
 import type { LanguageCode, ThemeMode, ThemePresetId } from '../types/models';
 import { readStoredGuestToken } from './minigames';
 import {
@@ -13,7 +19,15 @@ export type LudoBoardTheme = 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'n
 export type LudoSeatColor = 'red' | 'yellow' | 'green' | 'blue';
 export type LudoAiDifficulty = 'easy' | 'medium' | 'hard';
 export type LudoPlayerCount = 2 | 3 | 4;
+export type LudoLeaderboardPlayerFilter = 'all' | 'member' | 'guest';
 export type LudoLeaderboardModeFilter = 'all' | 'classic_vn' | 'turbo_arcade';
+export type LudoLeaderboardSort =
+  | 'elo'
+  | 'wins'
+  | 'captures'
+  | 'horses'
+  | 'best_score'
+  | 'best_streak';
 
 export interface LudoModeOption {
   id: LudoGameMode;
@@ -35,17 +49,22 @@ export interface LudoLeaderboardEntry {
   playerType: 'user' | 'guest';
   playerId: string;
   displayName: string;
+  username?: string | null;
   avatarUrl?: string | null;
   eloRating: number;
   peakElo: number;
   matchesPlayed: number;
   wins: number;
   losses: number;
+  winRate: number;
+  classicVnWins: number;
+  turboArcadeWins: number;
   totalCaptures: number;
   totalHorsesFinished: number;
   bestScore: number;
   currentStreak: number;
   bestStreak: number;
+  rankTier: RankTierInfo;
   lastPlayedAt?: string | null;
 }
 
@@ -53,6 +72,12 @@ export interface LudoLeaderboardResponse {
   entries: LudoLeaderboardEntry[];
   total: number;
   myEntry: LudoLeaderboardEntry | null;
+  filter: LudoLeaderboardPlayerFilter;
+  mode: LudoLeaderboardModeFilter;
+  sort: LudoLeaderboardSort;
+  search: string;
+  limit: number;
+  offset: number;
 }
 
 export interface LudoMatchHistoryItem {
@@ -313,22 +338,30 @@ function normalizeLudoLeaderboardEntry(
   const rec = asRecord(raw);
   if (!rec) return null;
   const playerType = rec.playerType === 'guest' ? 'guest' : 'user';
+  const eloRating = Math.max(100, Math.round(asNumber(rec.eloRating ?? rec.elo, 1200)));
+  const matchesPlayed = Math.max(0, asNumber(rec.matchesPlayed ?? rec.gamesPlayed, 0));
+  const wins = Math.max(0, asNumber(rec.wins, 0));
   return {
-    rank: Math.max(1, asNumber(rec.rank, fallbackRank)),
+    rank: normalizeLeaderboardRank(rec.rank, fallbackRank),
     playerType,
     playerId: asString(rec.playerId || rec.id, `p-${fallbackRank}`),
     displayName: asString(rec.displayName || rec.username, 'Kỵ Sĩ Cá Ngựa'),
+    username: asString(rec.username) || null,
     avatarUrl: asString(rec.avatarUrl) || null,
-    eloRating: Math.max(100, asNumber(rec.eloRating, 1200)),
-    peakElo: Math.max(100, asNumber(rec.peakElo, asNumber(rec.eloRating, 1200))),
-    matchesPlayed: Math.max(0, asNumber(rec.matchesPlayed, 0)),
-    wins: Math.max(0, asNumber(rec.wins, 0)),
-    losses: Math.max(0, asNumber(rec.losses, 0)),
+    eloRating,
+    peakElo: Math.max(eloRating, Math.round(asNumber(rec.peakElo, eloRating))),
+    matchesPlayed,
+    wins,
+    losses: Math.max(0, asNumber(rec.losses, Math.max(0, matchesPlayed - wins))),
+    winRate: computeWinRate(wins, matchesPlayed, rec.winRate),
+    classicVnWins: Math.max(0, asNumber(rec.classicVnWins, 0)),
+    turboArcadeWins: Math.max(0, asNumber(rec.turboArcadeWins, 0)),
     totalCaptures: Math.max(0, asNumber(rec.totalCaptures, 0)),
     totalHorsesFinished: Math.max(0, asNumber(rec.totalHorsesFinished, 0)),
     bestScore: Math.max(0, asNumber(rec.bestScore, 0)),
     currentStreak: Math.max(0, asNumber(rec.currentStreak, 0)),
     bestStreak: Math.max(0, asNumber(rec.bestStreak, 0)),
+    rankTier: normalizeRankTier(rec.rankTier, eloRating),
     lastPlayedAt: asString(rec.lastPlayedAt) || null,
   };
 }
@@ -423,7 +456,9 @@ function normalizeLudoRoom(raw: unknown): LudoRoomSummary | null {
 }
 
 export interface FetchLudoLeaderboardParams {
+  filter?: LudoLeaderboardPlayerFilter;
   mode?: LudoLeaderboardModeFilter;
+  sort?: LudoLeaderboardSort;
   search?: string;
   limit?: number;
   offset?: number;
@@ -435,16 +470,28 @@ export async function getLudoLeaderboard(
   params: FetchLudoLeaderboardParams = {},
 ): Promise<LudoLeaderboardResponse> {
   'background only';
+  const filter = params.filter ?? 'all';
+  const mode = params.mode ?? 'all';
+  const sort = params.sort ?? 'elo';
+  const search = params.search?.trim().slice(0, 40) ?? '';
+  const limit = Math.max(1, Math.min(50, params.limit ?? 20));
+  const offset = Math.max(0, Math.floor(params.offset ?? 0));
   const queryParts: string[] = [];
-  if (params.mode && params.mode !== 'all') {
-    queryParts.push(`mode=${encodeURIComponent(params.mode)}`);
+  if (filter !== 'all') {
+    queryParts.push(`filter=${encodeURIComponent(filter)}`);
   }
-  if (params.search && params.search.trim()) {
-    queryParts.push(`search=${encodeURIComponent(params.search.trim())}`);
+  if (mode !== 'all') {
+    queryParts.push(`mode=${encodeURIComponent(mode)}`);
   }
-  queryParts.push(`limit=${Math.max(1, Math.min(50, params.limit ?? 20))}`);
-  if (params.offset && params.offset > 0) {
-    queryParts.push(`offset=${Math.floor(params.offset)}`);
+  if (sort !== 'elo') {
+    queryParts.push(`sort=${encodeURIComponent(sort)}`);
+  }
+  if (search) {
+    queryParts.push(`search=${encodeURIComponent(search)}`);
+  }
+  queryParts.push(`limit=${limit}`);
+  if (offset > 0) {
+    queryParts.push(`offset=${offset}`);
   }
   const url = `${API_ENDPOINTS.MINIGAMES}/ludo/leaderboard?${queryParts.join('&')}`;
   const raw = await apiRequest<unknown>(url, {
@@ -456,13 +503,19 @@ export async function getLudoLeaderboard(
   const rec = asRecord(raw);
   const rawEntries = Array.isArray(rec?.entries) ? rec.entries : [];
   const entries = rawEntries
-    .map((item, idx) => normalizeLudoLeaderboardEntry(item, idx + 1))
+    .map((item, idx) => normalizeLudoLeaderboardEntry(item, offset + idx + 1))
     .filter((item): item is LudoLeaderboardEntry => item !== null);
   const myEntry = rec?.myEntry ? normalizeLudoLeaderboardEntry(rec.myEntry, 0) : null;
   return {
     entries,
     total: asNumber(rec?.total, entries.length),
     myEntry,
+    filter,
+    mode,
+    sort,
+    search,
+    limit,
+    offset,
   };
 }
 

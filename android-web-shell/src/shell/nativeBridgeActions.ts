@@ -1,6 +1,10 @@
 import type { MutableRefObject } from 'react';
 import type { LynxViewElement } from '@lynx-js/web-core/client';
 import {
+  parseBauCuaOverlayConfig,
+  type BauCuaOverlayConfig,
+} from '../components/baucua/baucuaTypes';
+import {
   parseGunnyLaunchConfig,
   type GunnyLaunchConfig,
 } from '../components/gunny/gunnyTypes';
@@ -435,7 +439,9 @@ export function applyOverlayBridgeAction(params: {
     | 'minigame.openBomber'
     | 'minigame.closeBomber'
     | 'minigame.openLudo'
-    | 'minigame.closeLudo';
+    | 'minigame.closeLudo'
+    | 'minigame.openBauCua'
+    | 'minigame.closeBauCua';
   data: Record<string, unknown> | undefined;
   activeLocaleRef: MutableRefObject<LocaleCode>;
   activeThemeRef: MutableRefObject<ThemeMode>;
@@ -455,6 +461,8 @@ export function applyOverlayBridgeAction(params: {
     setBomberConfig: (cfg: BomberOverlayConfig | null) => void;
     ludoConfigRef: MutableRefObject<LudoOverlayConfig | null>;
     setLudoConfig: (cfg: LudoOverlayConfig | null) => void;
+    baucuaConfigRef: MutableRefObject<BauCuaOverlayConfig | null>;
+    setBaucuaConfig: (cfg: BauCuaOverlayConfig | null) => void;
   };
   syncCanGoBack: () => void;
 }) {
@@ -541,10 +549,24 @@ export function applyOverlayBridgeAction(params: {
     params.syncCanGoBack();
     return { ok: true };
   }
-  params.minigame.ludoConfigRef.current = null;
-  params.minigame.setLudoConfig(null);
+  if (params.name === 'minigame.closeLudo') {
+    params.minigame.ludoConfigRef.current = null;
+    params.minigame.setLudoConfig(null);
+    params.syncCanGoBack();
+    params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'ludo' }]);
+    return { ok: true };
+  }
+  if (params.name === 'minigame.openBauCua') {
+    const parsed = parseBauCuaOverlayConfig(params.data, defaults);
+    params.minigame.baucuaConfigRef.current = parsed;
+    params.minigame.setBaucuaConfig(parsed);
+    params.syncCanGoBack();
+    return { ok: true };
+  }
+  params.minigame.baucuaConfigRef.current = null;
+  params.minigame.setBaucuaConfig(null);
   params.syncCanGoBack();
-  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'ludo' }]);
+  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'baucua' }]);
   return { ok: true };
 }
 

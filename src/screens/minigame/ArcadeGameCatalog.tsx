@@ -3,7 +3,7 @@ import { memo, useState } from '@lynx-js/react';
 import { NavIcon, type NavIconName } from '../../components/NavIcons';
 import type { TranslateFn } from '../../utils/time';
 
-export type ActiveHubGame = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
+export type ActiveHubGame = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo' | 'baucua';
 export type ArcadeCatalogCategory = 'all' | 'board' | 'card' | 'action';
 
 export interface ArcadeCatalogGameMeta {
@@ -70,7 +70,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     descKey: 'minigame.catalog.descKittens',
     category: 'card',
     categoryLabelKey: 'minigame.catalog.catCard',
-    playersTag: '2-5P',
+    playersTag: '2-10P',
     modeTagKey: 'minigame.catalog.tagKittens',
     bannerSrc: './minigames/kittens/poster_kittens_studio_hd.webp',
     icon: 'alert-circle',
@@ -105,6 +105,20 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#059669',
     fallbackGradient: 'linear-gradient(135deg, #047857 0%, #059669 55%, #7c3aed 100%)',
+  },
+  {
+    id: 'baucua',
+    labelKey: 'minigame.switchBaucua',
+    descKey: 'minigame.catalog.descBaucua',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '2-8P',
+    modeTagKey: 'minigame.catalog.tagBaucua',
+    bannerSrc: './minigames/baucua/poster.webp',
+    icon: 'gourd',
+    iconFilled: true,
+    accentHex: '#dc2626',
+    fallbackGradient: 'linear-gradient(135deg, #991b1b 0%, #dc2626 52%, #ca8a04 100%)',
   },
 ];
 

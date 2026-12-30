@@ -43,9 +43,9 @@ const DEFAULT_S3_ENV_FILES = [
 ];
 
 const DEFAULT_CHANGELOG_VI = [
-  'Nâng cấp lớn Gunny II Boss ải 3 Vua Bom Mathias (3 pha chiến đấu, Khiên Dung Nham, Mưa Thiên Thạch, Tia Laser Dung Nham, Cuồng Nộ 2 hành động và cơ chế phá nộ chuẩn điểm yếu) kèm chuỗi hiệu ứng VFX/SFX chiến trường mới.',
-  'Bổ sung 2 Boss huyền thoại mới với sprite vẽ tay độ phân giải cao: Nữ Hoàng Băng Giá (ải 4, Băng Đảo Tuyết Sơn) và Hắc Long Hủy Diệt (ải 5, Cầu Treo Gà Rừng), cùng 5 chế độ Boss PvE (Chiến Dịch, Liên Đấu 3/5 Boss, Ác Mộng, Đột Kích 20 Lượt, Biến Thể Hỗn Loạn).',
-  'Mở rộng toàn game Gunny II lên tối đa 4 người chơi cho cả PvP (1v1, 2v2, 3P FFA, 4P FFA) và PvE Co-op 1-4 người có tự động cân bằng Boss theo đội hình, đóng gói offline trọn bộ 131 tài nguyên đồ họa .webp.',
+  'Ra mắt tựa game thứ 7: Bầu Cua Tôm Cá 3D Studio-HD với 3 xúc xắc 3D, chạm kéo Nặn Bát chân thực, 3 chế độ chơi Tết (Tết Truyền Thống, Lễ Hội Nổ Hũ, Làm Cái Tranh Tài), Hũ Nổ Lì Xì Tam Bảo, 3 Thẻ Phép Tết, hỗ trợ 2-8 người chơi cùng 12 tài nguyên đồ họa .webp offline.',
+  'Nâng cấp toàn diện Bảng Xếp Hạng & Bậc Hạng v2: ra mắt Bảng Vàng Tổng Arcade hợp nhất 7 tựa game theo Điểm Sức Mạnh, hệ thống 7 bậc hạng ELO từ Đồng đến Thách Đấu, lọc chế độ/tìm kiếm người chơi và hiển thị thứ hạng trực tiếp trong màn Tài khoản.',
+  'Mở rộng Mèo Nổ Đại Chiến HD lên Party Pack 2-10 người chơi với bộ bài tự co giãn mượt mà trên điện thoại, đồng thời cân bằng lại 3 Boss cuối Gunny II (Vua Bom Mathias, Nữ Hoàng Băng Giá, Hắc Long Hủy Diệt) và hiển thị rõ ràng cơ chế Boss, hiệu ứng chiến trường, thanh trạng thái bất lợi cùng lý do mất máu/hạ gục chính xác (đóng gói offline trọn bộ 143 ảnh .webp).',
 ];
 
 export function parseEnvFileContent(text) {

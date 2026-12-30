@@ -1,5 +1,9 @@
 import { lazy, Suspense, type MutableRefObject } from 'react';
 import type {
+  BauCuaOverlayConfig,
+  BauCuaOverlayScoreReport,
+} from './baucua/baucuaTypes';
+import type {
   GunnyLaunchConfig,
   GunnyScoreReport,
 } from './gunny/gunnyTypes';
@@ -36,6 +40,9 @@ const BomberGameOverlay = lazy(
 const LudoGameOverlay = lazy(
   () => import(/* webpackChunkName: "ludo-game" */ './ludo/LudoGameOverlay'),
 );
+const BauCuaGameOverlay = lazy(
+  () => import(/* webpackChunkName: "baucua-game" */ './baucua/BauCuaGameOverlay'),
+);
 
 export interface MinigameOverlayHostProps {
   containerMode: 'viewport' | 'contained';
@@ -65,10 +72,14 @@ export interface MinigameOverlayHostProps {
   ludoBackHandlerRef: MutableRefObject<(() => boolean) | null>;
   onLudoScoreUpdated: (report: LudoOverlayScoreReport) => void;
   onCloseLudo: () => void;
+  baucuaConfig?: BauCuaOverlayConfig | null;
+  baucuaBackHandlerRef?: MutableRefObject<(() => boolean) | null>;
+  onBaucuaScoreUpdated?: (report: BauCuaOverlayScoreReport) => void;
+  onCloseBaucua?: () => void;
 }
 
 /**
- * Shared lazy-loaded overlay host for all 6 playable React 19 mini-games,
+ * Shared lazy-loaded overlay host for all 7 playable React 19 mini-games,
  * mounted identically by both `android-web-shell` and `web-preview`.
  */
 export function MinigameOverlayHost({
@@ -99,6 +110,10 @@ export function MinigameOverlayHost({
   ludoBackHandlerRef,
   onLudoScoreUpdated,
   onCloseLudo,
+  baucuaConfig,
+  baucuaBackHandlerRef,
+  onBaucuaScoreUpdated,
+  onCloseBaucua,
 }: MinigameOverlayHostProps) {
   return (
     <>
@@ -182,6 +197,20 @@ export function MinigameOverlayHost({
             backHandlerRef={ludoBackHandlerRef}
             onScoreUpdated={onLudoScoreUpdated}
             onClose={onCloseLudo}
+          />
+        </Suspense>
+      )}
+
+      {baucuaConfig && onCloseBaucua && (
+        <Suspense fallback={null}>
+          <BauCuaGameOverlay
+            config={baucuaConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={baucuaBackHandlerRef}
+            onScoreUpdated={onBaucuaScoreUpdated}
+            onClose={onCloseBaucua}
           />
         </Suspense>
       )}

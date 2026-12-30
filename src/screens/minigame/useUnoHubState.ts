@@ -21,6 +21,8 @@ import {
   type UnoGameMode,
   type UnoLeaderboardEntry,
   type UnoLeaderboardModeFilter,
+  type UnoLeaderboardPlayerFilter,
+  type UnoLeaderboardSort,
   type UnoMatchHistoryItem,
   type UnoPartyRuleFlagKey,
   type UnoRoomSummary,
@@ -78,10 +80,15 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
   const [tableTheme, setTableTheme] = useState<UnoTableThemeId>('emerald');
   const [launching, setLaunching] = useState(false);
 
+  const [lbFilter, setLbFilter] = useState<UnoLeaderboardPlayerFilter>('all');
   const [lbMode, setLbMode] = useState<UnoLeaderboardModeFilter>('all');
+  const [lbSort, setLbSort] = useState<UnoLeaderboardSort>('elo');
+  const [lbSearch, setLbSearch] = useState<string>('');
   const [lbEntries, setLbEntries] = useState<UnoLeaderboardEntry[]>([]);
   const [lbMyEntry, setLbMyEntry] = useState<UnoLeaderboardEntry | null>(null);
+  const [lbTotal, setLbTotal] = useState<number>(0);
   const [lbLoading, setLbLoading] = useState(false);
+  const [lbLoadingMore, setLbLoadingMore] = useState(false);
   const [lbError, setLbError] = useState<string | null>(null);
   const [history, setHistory] = useState<UnoMatchHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -113,8 +120,12 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
     try {
       const [lbRes, histRes] = await Promise.all([
         getUnoLeaderboard({
+          filter: lbFilter,
           mode: lbMode,
+          sort: lbSort,
+          search: lbSearch,
           limit: 20,
+          offset: 0,
           authToken,
           guestToken: effectiveGuestToken,
         }),
@@ -127,6 +138,7 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
       if (!mountedRef.current) return;
       setLbEntries(lbRes.entries);
       setLbMyEntry(lbRes.myEntry);
+      setLbTotal(lbRes.total);
       setHistory(histRes);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -137,7 +149,47 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
         setHistoryLoading(false);
       }
     }
-  }, [lbMode, authToken, effectiveGuestToken, mountedRef]);
+  }, [lbFilter, lbMode, lbSort, lbSearch, authToken, effectiveGuestToken, mountedRef]);
+
+  const loadMoreLeaderboard = useCallback(async () => {
+    'background only';
+    if (lbLoadingMore || lbEntries.length >= lbTotal) return;
+    setLbLoadingMore(true);
+    try {
+      const lbRes = await getUnoLeaderboard({
+        filter: lbFilter,
+        mode: lbMode,
+        sort: lbSort,
+        search: lbSearch,
+        limit: 20,
+        offset: lbEntries.length,
+        authToken,
+        guestToken: effectiveGuestToken,
+      });
+      if (!mountedRef.current) return;
+      setLbEntries((prev) => {
+        const seen = new Set(prev.map((e) => `${e.playerType}:${e.playerId}`));
+        return [...prev, ...lbRes.entries.filter((e) => !seen.has(`${e.playerType}:${e.playerId}`))];
+      });
+      setLbTotal(lbRes.total);
+      if (lbRes.myEntry) setLbMyEntry(lbRes.myEntry);
+    } catch {
+      // Non-fatal pagination error
+    } finally {
+      if (mountedRef.current) setLbLoadingMore(false);
+    }
+  }, [
+    lbLoadingMore,
+    lbEntries.length,
+    lbTotal,
+    lbFilter,
+    lbMode,
+    lbSort,
+    lbSearch,
+    authToken,
+    effectiveGuestToken,
+    mountedRef,
+  ]);
 
   useEffect(() => {
     if (active) {
@@ -331,11 +383,19 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
     tableTheme,
     setTableTheme,
     launching,
+    lbFilter,
+    setLbFilter,
     lbMode,
     setLbMode,
+    lbSort,
+    setLbSort,
+    lbSearch,
+    setLbSearch,
     lbEntries,
     lbMyEntry,
+    lbTotal,
     lbLoading,
+    lbLoadingMore,
     lbError,
     history,
     historyLoading,
@@ -345,6 +405,7 @@ export function useUnoHubState(params: UseUnoHubStateParams) {
     lobbyMode,
     setLobbyMode,
     fetchLeaderboardAndHistory,
+    loadMoreLeaderboard,
     handleClosedEvent,
     handleScoreEvent,
     handlePlaySoloAi,

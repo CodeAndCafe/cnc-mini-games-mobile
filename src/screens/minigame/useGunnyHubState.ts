@@ -4,6 +4,7 @@ import {
   GUNNY_BOSS_OPTIONS,
   GUNNY_PVP_FORMAT_OPTIONS,
   createGunnyRoom,
+  getGunnyHistory,
   getGunnyLeaderboard,
   openGunnyOverlay,
   readLocalGunnyStats,
@@ -15,8 +16,10 @@ import {
   type GunnyGameMode,
   type GunnyLeaderboardEntry,
   type GunnyLeaderboardFilter,
+  type GunnyLeaderboardModeFilter,
   type GunnyLeaderboardSort,
   type GunnyMapId,
+  type GunnyMatchHistoryItem,
   type GunnyPveMode,
   type GunnyPvpFormat,
   type GunnyPvpFormatOption,
@@ -83,11 +86,17 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
   const [launching, setLaunching] = useState(false);
 
   const [lbFilter, setLbFilter] = useState<GunnyLeaderboardFilter>('all');
+  const [lbMode, setLbMode] = useState<GunnyLeaderboardModeFilter>('all');
   const [lbSort, setLbSort] = useState<GunnyLeaderboardSort>('elo');
+  const [lbSearch, setLbSearch] = useState<string>('');
   const [lbEntries, setLbEntries] = useState<GunnyLeaderboardEntry[]>([]);
   const [lbMyEntry, setLbMyEntry] = useState<GunnyLeaderboardEntry | null>(null);
+  const [lbTotal, setLbTotal] = useState<number>(0);
   const [lbLoading, setLbLoading] = useState(false);
+  const [lbLoadingMore, setLbLoadingMore] = useState(false);
   const [lbError, setLbError] = useState<string | null>(null);
+  const [history, setHistory] = useState<GunnyMatchHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [localStats, setLocalStats] = useState<LocalGunnyStats>(() => readLocalGunnyStats());
 
   const [lobbyOpen, setLobbyOpen] = useState(false);
@@ -110,25 +119,81 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
   const fetchLeaderboard = useCallback(async () => {
     'background only';
     setLbLoading(true);
+    setHistoryLoading(true);
     setLbError(null);
     try {
-      const res = await getGunnyLeaderboard({
-        filter: lbFilter,
-        sort: lbSort,
-        limit: 20,
-        authToken,
-        guestToken: effectiveGuestToken,
-      });
+      const [res, histRes] = await Promise.all([
+        getGunnyLeaderboard({
+          filter: lbFilter,
+          mode: lbMode,
+          sort: lbSort,
+          search: lbSearch,
+          limit: 20,
+          offset: 0,
+          authToken,
+          guestToken: effectiveGuestToken,
+        }),
+        getGunnyHistory({
+          limit: 8,
+          authToken,
+          guestToken: effectiveGuestToken,
+        }).catch(() => [] as GunnyMatchHistoryItem[]),
+      ]);
       if (!mountedRef.current) return;
       setLbEntries(res.entries);
       setLbMyEntry(res.myEntry);
+      setLbTotal(res.total);
+      setHistory(histRes);
     } catch (err) {
       if (!mountedRef.current) return;
       setLbError(err instanceof Error ? err.message : 'leaderboard_error');
     } finally {
-      if (mountedRef.current) setLbLoading(false);
+      if (mountedRef.current) {
+        setLbLoading(false);
+        setHistoryLoading(false);
+      }
     }
-  }, [lbFilter, lbSort, authToken, effectiveGuestToken, mountedRef]);
+  }, [lbFilter, lbMode, lbSort, lbSearch, authToken, effectiveGuestToken, mountedRef]);
+
+  const loadMoreLeaderboard = useCallback(async () => {
+    'background only';
+    if (lbLoadingMore || lbEntries.length >= lbTotal) return;
+    setLbLoadingMore(true);
+    try {
+      const res = await getGunnyLeaderboard({
+        filter: lbFilter,
+        mode: lbMode,
+        sort: lbSort,
+        search: lbSearch,
+        limit: 20,
+        offset: lbEntries.length,
+        authToken,
+        guestToken: effectiveGuestToken,
+      });
+      if (!mountedRef.current) return;
+      setLbEntries((prev) => {
+        const seen = new Set(prev.map((e) => `${e.playerType}:${e.playerId}`));
+        return [...prev, ...res.entries.filter((e) => !seen.has(`${e.playerType}:${e.playerId}`))];
+      });
+      setLbTotal(res.total);
+      if (res.myEntry) setLbMyEntry(res.myEntry);
+    } catch {
+      // Non-fatal pagination error
+    } finally {
+      if (mountedRef.current) setLbLoadingMore(false);
+    }
+  }, [
+    lbLoadingMore,
+    lbEntries.length,
+    lbTotal,
+    lbFilter,
+    lbMode,
+    lbSort,
+    lbSearch,
+    authToken,
+    effectiveGuestToken,
+    mountedRef,
+  ]);
 
   useEffect(() => {
     if (active) {
@@ -377,18 +442,27 @@ export function useGunnyHubState(params: UseGunnyHubStateParams) {
     launching,
     lbFilter,
     setLbFilter,
+    lbMode,
+    setLbMode,
     lbSort,
     setLbSort,
+    lbSearch,
+    setLbSearch,
     lbEntries,
     lbMyEntry,
+    lbTotal,
     lbLoading,
+    lbLoadingMore,
     lbError,
+    history,
+    historyLoading,
     localStats,
     lobbyOpen,
     setLobbyOpen,
     lobbyMode,
     setLobbyMode,
     fetchLeaderboard,
+    loadMoreLeaderboard,
     handleClosedEvent,
     handleScoreEvent,
     handleLaunchBattle,

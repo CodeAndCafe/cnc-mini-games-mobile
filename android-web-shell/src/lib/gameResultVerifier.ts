@@ -3,6 +3,7 @@ import type { KittensCard, KittensMatchState } from '../components/kittens/kitte
 import type { MonopolyGameState } from '../components/monopoly/monopolyTypes';
 import type { UnoCard, UnoMatchState } from '../components/uno/unoTypes';
 import type { LocaleCode } from '../shell/shellTypes';
+import { verifyBauCuaResult } from './baucuaResultVerifier';
 import {
   verifyBomberResult,
   type BomberVerifiableMode,
@@ -37,6 +38,7 @@ export {
   generateFreshLocalMatchId,
   normalizeServerVerifiedResult,
   sha256Hex,
+  verifyBauCuaResult,
   verifyBomberResult,
   verifyLudoResult,
   type BomberVerifiableMode,

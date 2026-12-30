@@ -1,0 +1,719 @@
+/* Bau Cua Tom Ca 3D Studio-HD Mobile Overlay Styles.
+ * Portrait-tuned (360-390px), solid crimson-gold Tet lacquer, zero legacy amber hex. */
+
+.baucua-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background-color: #2c070b;
+  color: #fefce8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.baucua-overlay--contained {
+  position: absolute;
+}
+
+.bc-table-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.bc-table-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 35%, rgba(127, 29, 29, 0.42), rgba(30, 5, 8, 0.88) 78%);
+  pointer-events: none;
+}
+
+.bc-vfx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.bc-shell {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px 10px 10px;
+  gap: 6px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.bc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bc-topbar-left,
+.bc-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bc-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(254, 240, 138, 0.28);
+  background: rgba(69, 10, 10, 0.86);
+  color: #fef08a;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bc-mode-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bc-mode-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fef08a;
+  letter-spacing: 0.2px;
+}
+
+.bc-round-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fecdd3;
+}
+
+.bc-jackpot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #991b1b, #ca8a04);
+  border: 1px solid #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fffbeb;
+}
+
+.bc-jackpot-pill img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.bc-event-banner {
+  padding: 5px 10px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: linear-gradient(90deg, #b91c1c, #ca8a04, #b91c1c);
+  color: #fffbeb;
+  border: 1px solid #fde047;
+  flex-shrink: 0;
+}
+
+.bc-note-banner {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.85);
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* 2-8P Horizontally Scrollable Player Strip */
+.bc-players-rail {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+}
+
+.bc-player-pill {
+  min-width: 102px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(69, 10, 10, 0.82);
+  border: 1px solid rgba(254, 240, 138, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.bc-player-pill--me {
+  border-color: #eab308;
+  background: rgba(127, 29, 29, 0.92);
+}
+
+.bc-player-pill--dealer {
+  border-color: #fde047;
+  box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.4);
+}
+
+.bc-player-pill-top,
+.bc-player-pill-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.bc-player-name {
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: #fef9c3;
+}
+
+.bc-streak-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.bc-delta-pos {
+  color: #4ade80;
+  font-weight: 800;
+}
+
+.bc-delta-neg {
+  color: #fda4af;
+  font-weight: 800;
+}
+
+/* 3D Dice & Interactive Bowl Arena */
+.bc-dice-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.bc-dice-stage--shaking {
+  animation: bcStageShake 0.16s infinite alternate;
+}
+
+@keyframes bcStageShake {
+  0% { transform: translate3d(-2px, 1px, 0); }
+  100% { transform: translate3d(2px, -1px, 0); }
+}
+
+.bc-lucky-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.9);
+  border: 1px solid #eab308;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.bc-lucky-pill-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.bc-plate-arena {
+  position: relative;
+  width: 182px;
+  height: 138px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bc-plate-img {
+  position: absolute;
+  width: 176px;
+  height: 132px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.bc-cubes-cluster {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: -4px;
+}
+
+.bc-cube-scene {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  perspective: 260px;
+}
+
+.bc-cube {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bc-cube-face {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+  background: linear-gradient(145deg, #fffdf4, #fef3c7);
+  border: 1.5px solid #ca8a04;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  box-sizing: border-box;
+  padding: 3px;
+}
+
+.bc-cube-face--golden {
+  background: linear-gradient(145deg, #fef08a, #ca8a04);
+  border-color: #fffbeb;
+  box-shadow: 0 0 10px rgba(234, 179, 8, 0.85);
+}
+
+.bc-cube-face-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.bc-cube-face--front  { transform: rotateY(0deg) translateZ(21px); }
+.bc-cube-face--right  { transform: rotateY(90deg) translateZ(21px); }
+.bc-cube-face--back   { transform: rotateY(180deg) translateZ(21px); }
+.bc-cube-face--left   { transform: rotateY(-90deg) translateZ(21px); }
+.bc-cube-face--top    { transform: rotateX(90deg) translateZ(21px); }
+.bc-cube-face--bottom { transform: rotateX(-90deg) translateZ(21px); }
+
+.bc-golden-die-tag {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  z-index: 4;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #ca8a04;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+/* 3D Ceramic Bowl + Interactive Nan Bat */
+.bc-bowl-wrap {
+  position: absolute;
+  z-index: 6;
+  width: 164px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+  touch-action: none;
+}
+
+.bc-bowl-wrap--idle {
+  transform: translate3d(96px, -62px, 0) rotate(14deg) scale(0.76);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.bc-bowl-wrap--shaking {
+  transform: translate3d(0, -6px, 0) scale(1);
+  animation: bcBowlShake 0.14s infinite alternate;
+  cursor: grab;
+}
+
+@keyframes bcBowlShake {
+  0% { transform: translate3d(-7px, -10px, 0) rotate(-6deg); }
+  100% { transform: translate3d(7px, -2px, 0) rotate(6deg); }
+}
+
+.bc-bowl-wrap--peeking {
+  transform: translate3d(0, -4px, 0);
+  cursor: grab;
+}
+
+.bc-bowl-wrap--open {
+  transform: translate3d(135px, -110px, 0) rotate(24deg) scale(0.72);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bc-bowl-img {
+  width: 158px;
+  height: 126px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.bc-nan-bat-hint {
+  position: absolute;
+  bottom: -6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(153, 27, 27, 0.94);
+  border: 1px solid #fde047;
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bc-result-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bc-result-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.9);
+  border: 1px solid rgba(254, 240, 138, 0.35);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fef9c3;
+}
+
+.bc-result-chip--gold {
+  background: #ca8a04;
+  color: #fff;
+  border-color: #fef08a;
+}
+
+.bc-triple-banner {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #dc2626, #eab308);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* 3x2 Illustrated Betting Mat */
+.bc-mat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 176px;
+}
+
+.bc-mat-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.86), rgba(69, 10, 10, 0.94));
+  border: 1.5px solid rgba(234, 179, 8, 0.42);
+  color: #fefce8;
+  cursor: pointer;
+}
+
+.bc-mat-tile--lucky {
+  border-color: #fde047;
+}
+
+.bc-mat-tile--charm {
+  border-color: #38bdf8;
+  box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.bc-mat-tile--picking {
+  border-color: #4ade80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.55);
+}
+
+.bc-mat-tile--win {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.95), rgba(161, 98, 7, 0.95));
+  border-color: #fef08a;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.65);
+}
+
+.bc-tile-img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.bc-tile-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fef08a;
+}
+
+.bc-tile-star,
+.bc-tile-charm-tag,
+.bc-tile-hit-tag {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.bc-tile-star {
+  top: 4px;
+  left: 4px;
+  background: #ca8a04;
+  color: #fff;
+}
+
+.bc-tile-charm-tag {
+  bottom: 4px;
+  left: 4px;
+  background: #0284c7;
+  color: #fff;
+}
+
+.bc-tile-hit-tag {
+  top: 4px;
+  right: 4px;
+  background: #16a34a;
+  color: #fff;
+}
+
+.bc-tile-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.bc-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.bc-chip-badge--mine {
+  background: #ca8a04;
+  color: #fff;
+}
+
+.bc-chip-badge--mine img {
+  width: 12px;
+  height: 12px;
+}
+
+.bc-chip-badge--others {
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+}
+
+/* Bottom Dock */
+.bc-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(44, 7, 11, 0.94);
+  border: 1px solid rgba(234, 179, 8, 0.35);
+  flex-shrink: 0;
+}
+
+.bc-road-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  cursor: pointer;
+}
+
+.bc-road-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+.bc-road-empty {
+  font-size: 10.5px;
+  color: #fecdd3;
+}
+
+.bc-road-items {
+  display: flex;
+  gap: 5px;
+}
+
+.bc-road-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.75);
+}
+
+.bc-road-cell img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.bc-charms-row,
+.bc-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+}
+
+.bc-charm-btn,
+.bc-util-btn {
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(254, 240, 138, 0.3);
+  background: rgba(127, 29, 29, 0.85);
+  color: #fef9c3;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bc-charm-btn--active {
+  background: #ca8a04;
+  border-color: #fef08a;
+  color: #fff;
+}
+
+.bc-charm-btn:disabled,
+.bc-util-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bc-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(234, 179, 8, 0.4);
+  background: rgba(69, 10, 10, 0.9);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bc-chip-btn--active {
+  background: #ca8a04;
+  border-color: #fef08a;
+  color: #fff;
+}
+
+.bc-chip-btn img {
+  width: 15px;
+  height: 15px;
+}
+
+.bc-dealer-banner {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(161, 98, 7, 0.32);
+  border: 1px solid #eab308;
+  font-size: 11px;
+  text-align: center;
+  color: #fef9c3;
+}
+
+.bc-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bc-bet-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+  color: #fecdd3;
+}
+
+.bc-bet-summary strong {
+  color: #fef08a;
+}
+
+.bc-btn {
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: none;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.bc-btn--primary {
+  background: linear-gradient(135deg, #dc2626, #ca8a04);
+  color: #fff;
+}
+
+.bc-btn--gold {
+  background: linear-gradient(135deg, #ca8a04, #eab308);
+  color: #2c070b;
+}
+
+.bc-btn--ghost {
+  background: rgba(127, 29, 29, 0.75);
+  color: #fef08a;
+  border: 1px solid rgba(254, 240, 138, 0.35);
+}

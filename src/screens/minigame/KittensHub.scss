@@ -488,3 +488,105 @@
   font-size: 11.5px;
   color: var(--color-05);
 }
+
+.kittens-players-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kittens-party-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(124, 58, 237, 0.18);
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(124, 58, 237, 0.48);
+}
+
+.kittens-party-tag-text {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7c3aed;
+}
+
+.theme-dark .kittens-party-tag-text {
+  color: #d8b4fe;
+}
+
+.kittens-players-scroll {
+  width: 100%;
+  height: 48px;
+}
+
+.kittens-players-strip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.kittens-player-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+  flex-shrink: 0;
+}
+
+.kittens-player-pill--active {
+  background-color: #ea580c;
+  border-color: #fb923c;
+}
+
+.kittens-player-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-01);
+}
+
+.kittens-player-text--active {
+  color: #ffffff;
+}
+
+.kittens-mode-callout--party {
+  margin-top: 6px;
+  background-color: rgba(124, 58, 237, 0.12);
+  border-color: rgba(124, 58, 237, 0.42);
+}
+
+.kittens-mode-callout--party .kittens-mode-callout-text {
+  color: #6d28d9;
+}
+
+.theme-dark .kittens-mode-callout--party .kittens-mode-callout-text {
+  color: #d8b4fe;
+}
+
+.kittens-lobby-tag--party {
+  background-color: rgba(124, 58, 237, 0.22);
+}
+
+.kittens-lobby-tag-text--party {
+  color: #7c3aed;
+}
+
+.theme-dark .kittens-lobby-tag-text--party {
+  color: #d8b4fe;
+}
+
+.kittens-lobby-players-scroll {
+  width: 100%;
+  max-height: 224px;
+}

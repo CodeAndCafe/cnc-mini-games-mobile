@@ -390,6 +390,19 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
   }
 
   // Resolve splash damage, status effects & post-blast gravity settling
+  const ballSourceVi =
+    ballStyle === 'dragon_fire'
+      ? 'Cầu Lửa Hắc Long'
+      : ballStyle === 'cryo'
+        ? 'Băng Tiễn Nữ Hoàng'
+        : ballStyle === 'acid'
+          ? 'Mưa Axit'
+          : ballStyle === 'boss_cannon'
+            ? `Pháo ${shooter.name}`
+            : isFrost
+              ? 'Đạn Băng'
+              : weapon.nameVi;
+
   for (const target of state.actors) {
     if (!target.alive) continue;
     const targetCenterY = target.y - target.hitboxHeight * 0.45;
@@ -398,7 +411,12 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
     const inBlast = effectiveDist < blastRadius;
 
     let dmgApplied = 0;
+    let hpDamage = 0;
     let shieldAbsorbed = 0;
+    let shieldBroken = false;
+    let weakPointHit = false;
+    let staggerAdded = 0;
+    let rageInterrupted = false;
     let isCrit = false;
     let thawed = false;
     let froze = false;
@@ -410,13 +428,14 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
 
       if (isFrost) {
         if (target.kind === 'boss' && target.rageState === 'charging') {
-          // Locked Gunny v2 contract: Frost adds +400 stagger without freezing (so follow-up shots & interrupt recoil work!)
-          const threshold = target.bossRageThreshold ?? 750;
+          // Locked Gunny v2 contract: Frost adds +400 stagger WITHOUT freezing (popup shows "+400 PHÁ NỘ!")
+          const threshold = target.bossRageThreshold ?? 650;
           target.rageDamageTaken = (target.rageDamageTaken ?? 0) + 400;
+          staggerAdded = 400;
           if (target.rageDamageTaken >= threshold) {
             target.rageState = 'stunned';
+            rageInterrupted = true;
           }
-          froze = true;
         } else {
           target.status.frozenTurns = target.kind === 'boss' ? 1 : 2;
           froze = true;
@@ -445,16 +464,19 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
 
         // Boss charging weak-point bonus (1.6x dmg + 2x stagger toward scaled bossRageThreshold)
         if (target.kind === 'boss' && target.rageState === 'charging') {
-          const threshold = target.bossRageThreshold ?? 750;
+          const threshold = target.bossRageThreshold ?? 650;
           if (hitWeakPointActorId === target.id) {
             dmgApplied = Math.round(dmgApplied * 1.6);
             isCrit = true;
-            target.rageDamageTaken = (target.rageDamageTaken ?? 0) + dmgApplied * 2;
+            weakPointHit = true;
+            staggerAdded = dmgApplied * 2;
           } else {
-            target.rageDamageTaken = (target.rageDamageTaken ?? 0) + dmgApplied;
+            staggerAdded = dmgApplied;
           }
+          target.rageDamageTaken = (target.rageDamageTaken ?? 0) + staggerAdded;
           if (target.rageDamageTaken >= threshold) {
             target.rageState = 'stunned';
+            rageInterrupted = true;
           }
         }
 
@@ -464,16 +486,20 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
           isCrit = false;
         }
 
-        // Boss energy shield absorbs incoming damage before HP (unless armor pierce halves shield?)
-        let hpDamage = dmgApplied;
+        // Boss energy shield absorbs incoming damage before HP (record real hpDamage + shieldBroken!)
+        hpDamage = dmgApplied;
         if (target.kind === 'boss' && (target.bossShieldHp ?? 0) > 0 && hpDamage > 0) {
           const curShield = target.bossShieldHp ?? 0;
           shieldAbsorbed = Math.min(curShield, hpDamage);
           target.bossShieldHp = Math.max(0, curShield - shieldAbsorbed);
+          if (target.bossShieldHp === 0) shieldBroken = true;
           hpDamage -= shieldAbsorbed;
         }
 
         target.hp = Math.max(0, target.hp - hpDamage);
+        if (hpDamage > 0) {
+          target.lastHitReason = `${ballSourceVi} (-${hpDamage} HP)`;
+        }
         if (target.hp > 0) {
           const danderMult = hasActiveMutator(state, 'overcharge_dander') ? 1.5 : 1.0;
           const rageGain = Math.floor(((res.baseDamage * 0.4 + 5) / 2) * danderMult);
@@ -482,15 +508,17 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
 
         if (isPow && weapon.powAppliesFrost && target.hp > 0) {
           if (target.kind === 'boss' && target.rageState === 'charging') {
-            const threshold = target.bossRageThreshold ?? 750;
+            const threshold = target.bossRageThreshold ?? 650;
             target.rageDamageTaken = (target.rageDamageTaken ?? 0) + 400;
+            staggerAdded += 400;
             if (target.rageDamageTaken >= threshold) {
               target.rageState = 'stunned';
+              rageInterrupted = true;
             }
           } else {
             target.status.frozenTurns = 1;
+            froze = true;
           }
-          froze = true;
         }
         if (isPow && weapon.powAppliesBurn && target.hp > 0) {
           target.status.burnTurns = 2;
@@ -514,6 +542,7 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
         target.hp = 0;
         target.alive = false;
         target.koReason = 'abyss';
+        target.lastHitReason = `Đào hố rơi vực (${ballSourceVi})`;
         target.y = GUNNY_WORLD.ABYSS_Y;
         abyssKo = true;
         if (target.team !== shooter.team) {
@@ -538,9 +567,14 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
     if (inBlast || abyssKo) {
       hits.push({
         targetId: target.id,
-        damage: dmgApplied,
+        damage: hpDamage,
         isCrit,
         ...(shieldAbsorbed > 0 ? { shieldAbsorbed } : {}),
+        ...(shieldBroken ? { shieldBroken: true } : {}),
+        ...(weakPointHit ? { weakPointHit: true } : {}),
+        ...(staggerAdded > 0 ? { staggerAdded } : {}),
+        ...(rageInterrupted ? { rageInterrupted: true } : {}),
+        sourceLabelVi: ballSourceVi,
         ...(thawed ? { thawed: true } : {}),
         ...(froze ? { froze: true } : {}),
         ...(burned ? { burned: true } : {}),

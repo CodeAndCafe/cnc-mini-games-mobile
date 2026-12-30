@@ -11,6 +11,7 @@ import { resetNativeStorageForTest } from '../lib/nativeStorage';
 import { resetSnowfallSuppressionCountForTest } from '../lib/snowfallSurface';
 import { AppearanceLanguageSheet } from '../screens/auth/AppearanceLanguageSheet';
 import { RAUTHY_ACCOUNT_PORTAL_URL } from '../screens/auth/authValidation';
+import { BaucuaLobbySheet } from '../screens/minigame/BaucuaLobbySheet';
 import { BomberLobbySheet } from '../screens/minigame/BomberLobbySheet';
 import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
 import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
@@ -94,9 +95,9 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     expect(queryByText('Tin nhắn')).toBeNull();
     expect(queryByText('Viết bài')).toBeNull();
 
-    // Default home screen is Catalog-First MiniGameScreen (6 game cards, NO pre-expanded Monopoly lobby!)
+    // Default home screen is Catalog-First MiniGameScreen (7 game cards, NO pre-expanded Monopoly lobby!)
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
       expect(getByText('Danh Sách Mini Games')).toBeTruthy();
       expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
       expect(getByText('Gunny II')).toBeTruthy();
@@ -104,6 +105,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Mèo Nổ')).toBeTruthy();
       expect(getByText('Đặt Boom HD')).toBeTruthy();
       expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
+      expect(getByText('Bầu Cua 3D')).toBeTruthy();
     });
     expect(queryByText('Bảng Xếp Hạng Tỷ Phú')).toBeNull();
 
@@ -114,7 +116,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     });
     fireEvent.tap(getAllByText('Tất cả')[0]);
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
     });
 
     // Tapping a game opens ONLY its dedicated hub with "Danh sách game" Back CTA & "Đổi game" quick switch
@@ -136,10 +138,10 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeTruthy();
     });
 
-    // Tapping "Danh sách game" Back returns cleanly to the 6-game Catalog Home
+    // Tapping "Danh sách game" Back returns cleanly to the 7-game Catalog Home
     fireEvent.tap(getByText('Danh sách game'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
       expect(queryByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeNull();
     });
 
@@ -166,19 +168,27 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       emitter.emit?.('androidBack', []);
     });
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(6);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
     });
 
-    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with all 6 .minigame-game-tab tabs
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with Global Hall of Fame + 7 game tabs (8 total)
     fireEvent.tap(getByText('Xếp hạng'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(6);
+      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(8);
+      expect(getByText('Bảng Vàng Tổng')).toBeTruthy();
+      expect(getByText('Bảng Vàng Tổng Arcade')).toBeTruthy();
+      expect(getAllByText('Ai Là Tỷ Phú').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Gunny II').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('UNO HD').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Mèo Nổ').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Đặt Boom HD').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Cờ Cá Ngựa').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Bầu Cua 3D').length).toBeGreaterThanOrEqual(1);
+    });
+    // Switch from Global Hall of Fame -> Monopoly leaderboard
+    fireEvent.tap(getAllByText('Ai Là Tỷ Phú')[0]);
+    await waitFor(() => {
       expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
-      expect(getByText('Gunny II')).toBeTruthy();
-      expect(getByText('UNO HD')).toBeTruthy();
-      expect(getByText('Mèo Nổ')).toBeTruthy();
-      expect(getByText('Đặt Boom HD')).toBeTruthy();
-      expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
     });
 
     // Switch to Account tab -> renders Guest Login/Profile & Theme/Language Settings
@@ -260,6 +270,13 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       if (url.endsWith('/api/minigames/ludo/rooms') && method === 'POST') {
         return Promise.resolve(
           new Response(JSON.stringify({ room: makeWaitingRoom('ld-room-1', 'LD111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/baucua/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('bc-room-1', 'BC111') }), {
             status: 200,
           }),
         );
@@ -523,6 +540,38 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     ).toBe(true);
     expect(ldOnClose).toHaveBeenCalledTimes(1);
     ldView.unmount();
+
+    // 7. BaucuaLobbySheet: create waiting room -> tap backdrop calls /leave
+    const bcOnClose = vi.fn();
+    const bcView = render(
+      <BaucuaLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        mode="classic_tet"
+        maxPlayers={4}
+        aiDifficulty="medium"
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={bcOnClose}
+      />,
+    );
+    fireEvent.tap(bcView.getByText('minigame.createAction'));
+    await flush();
+    expect(bcView.getByText('BC111')).toBeTruthy();
+    fireEvent.tap(bcView.container.querySelector('.minigame-lobby-backdrop')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url.endsWith('/api/minigames/baucua/rooms/bc-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(bcOnClose).toHaveBeenCalledTimes(1);
+    bcView.unmount();
   });
 
   it('launches Rauthy OIDC SSO from ProfileScreen to api-mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {

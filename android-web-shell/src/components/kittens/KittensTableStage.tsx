@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { LocaleCode } from '../../shell/shellTypes';
 import { KittensCardFace } from './KittensCardFace';
 import {
@@ -210,6 +210,17 @@ export function KittensTableStage({
     ? (state.players.find((p) => p.id === myActorId) ?? null)
     : null;
   const opponents = getOrderedOpponents(state, myActorId);
+  const isPartyPack = Boolean(state.isPartyPack || state.players.length >= 6);
+  const isPartyRail = opponents.length >= 5;
+  const alivePlayersCount = state.players.filter((p) => p.alive && !p.eliminated).length;
+  const seatRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!isPartyRail || !state.currentPlayerId) return;
+    const node = seatRefs.current[state.currentPlayerId];
+    node?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [isPartyRail, state.currentPlayerId]);
+
   const isMyTurn = Boolean(myActorId) && state.phase === 'waiting_turn' && state.currentPlayerId === myActorId;
   const canDraw = isMyTurn && Boolean(myPlayer?.alive);
   const activePlayer = state.players.find((p) => p.id === state.currentPlayerId);
@@ -267,6 +278,11 @@ export function KittensTableStage({
         <div className="ek-topbar-center">
           <div className="ek-mode-pill">
             <span className="ek-mode-name">{getKittensModeLabel(state.mode, strings)}</span>
+            {isPartyPack && (
+              <span className="ek-party-pill" data-testid="ek-party-pack-badge">
+                x2
+              </span>
+            )}
             <span className="ek-mode-sep">|</span>
             <span>
               {strings.turnLabel} #{state.turnNumber}
@@ -278,6 +294,11 @@ export function KittensTableStage({
               aria-hidden="true"
             />
             <span className="ek-status-risk">{bombPct}%</span>
+            {state.players.length >= 6 && (
+              <span className="ek-alive-pill" data-testid="ek-alive-counter">
+                👥 {alivePlayersCount}/{state.players.length}
+              </span>
+            )}
             <span
               className="ek-status-dir"
               title={state.direction === 1 ? strings.directionCw : strings.directionCcw}
@@ -320,9 +341,17 @@ export function KittensTableStage({
         </div>
       </header>
 
-      {/* Opponent Seats Top Arc (1..4 opponents) */}
+      {/* Opponent Seats Top Arc (1..4 seats) or Party Pack Horizontal Rail (5..9 seats) */}
       <section
-        className={`ek-opponents-layer${opponents.length >= 4 ? ' ek-opponents-layer--quad' : ''}`}
+        className={`ek-opponents-layer${
+          isPartyRail
+            ? ' ek-opponents-layer--party'
+            : opponents.length >= 4
+              ? ' ek-opponents-layer--quad'
+              : ''
+        }`}
+        data-testid="ek-opponents-layer"
+        data-layout={isPartyRail ? 'party' : opponents.length >= 4 ? 'quad' : 'standard'}
         aria-label="Opponents"
       >
         {opponents.map((opp) => {
@@ -331,6 +360,9 @@ export function KittensTableStage({
           return (
             <div
               key={opp.id}
+              ref={(el) => {
+                seatRefs.current[opp.id] = el;
+              }}
               className={`ek-seat${isActive ? ' ek-seat--active' : ''}${
                 opp.eliminated ? ' ek-seat--dead' : ''
               }${opp.isBlind ? ' ek-seat--blind' : ''}`}

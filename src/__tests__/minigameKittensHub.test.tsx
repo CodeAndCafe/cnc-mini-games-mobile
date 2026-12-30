@@ -8,9 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   KITTENS_AVATAR_OPTIONS,
   KITTENS_DEFAULT_NOPE_WINDOW_MS,
+  KITTENS_MAX_PLAYERS,
+  KITTENS_MIN_PLAYERS,
   KITTENS_MODE_OPTIONS,
   KITTENS_TABLE_THEME_OPTIONS,
   MINIGAME_KITTENS_LOCAL_STATS_KEY,
+  getKittensDeckSizeForPlayers,
+  normalizeKittensMaxPlayers,
   readLocalKittensStats,
   recordLocalKittensResult,
   setApiBaseUrl,
@@ -178,12 +182,13 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       </AppProvider>,
     );
 
-    // All 6 catalog game cards are present on Catalog Home
+    // All 7 catalog game cards are present on Catalog Home
     const catalogCards = container.querySelectorAll('.minigame-catalog-card');
-    expect(catalogCards.length).toBe(6);
+    expect(catalogCards.length).toBe(7);
     expect(getByText('Mèo Nổ')).toBeTruthy();
     expect(getByText('Đặt Boom HD')).toBeTruthy();
     expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
+    expect(getByText('Bầu Cua 3D')).toBeTruthy();
 
     fireEvent.tap(getByText('Mèo Nổ'));
 
@@ -203,8 +208,12 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       ).toBeTruthy();
     });
 
-    // Pick 5 players, Hard AI, 30s turn timer, Ninja Cat avatar, Neon Lab theme
-    fireEvent.tap(getByText('5 người'));
+    // Pick 10 players (Party Pack x2), Hard AI, 30s turn timer, Ninja Cat avatar, Neon Lab theme
+    fireEvent.tap(getByText('10 người'));
+    await waitFor(() => {
+      expect(getByText('Party Pack x2')).toBeTruthy();
+      expect(getByText('180 lá')).toBeTruthy();
+    });
     fireEvent.tap(getByText('Khó'));
     fireEvent.tap(getByText('30s'));
     fireEvent.tap(getByText('Mèo Ninja'));
@@ -216,7 +225,7 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       const openCall = bridgeCalls.find((c) => c.name === 'minigame.openKittens');
       expect(openCall).toBeTruthy();
       expect(openCall?.data.mode).toBe('chaos');
-      expect(openCall?.data.maxPlayers).toBe(5);
+      expect(openCall?.data.maxPlayers).toBe(10);
       expect(openCall?.data.aiDifficulty).toBe('hard');
       expect(openCall?.data.turnTimeoutSec).toBe(30);
       expect(openCall?.data.nopeWindowMs).toBe(KITTENS_DEFAULT_NOPE_WINDOW_MS);
@@ -357,6 +366,14 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
     expect(KITTENS_MODE_OPTIONS).toHaveLength(3);
     expect(KITTENS_TABLE_THEME_OPTIONS).toHaveLength(3);
     expect(KITTENS_AVATAR_OPTIONS).toHaveLength(6);
+    expect(KITTENS_MIN_PLAYERS).toBe(2);
+    expect(KITTENS_MAX_PLAYERS).toBe(10);
+    expect(normalizeKittensMaxPlayers(10)).toBe(10);
+    expect(normalizeKittensMaxPlayers(99)).toBe(10);
+    expect(normalizeKittensMaxPlayers(1)).toBe(2);
+    expect(getKittensDeckSizeForPlayers('classic', 10)).toBe(113);
+    expect(getKittensDeckSizeForPlayers('imploding', 10)).toBe(151);
+    expect(getKittensDeckSizeForPlayers('chaos', 10)).toBe(180);
 
     const root = document.createElement('div');
     const ov = document.createElement('div');

@@ -16,6 +16,8 @@ import {
   type BomberGameMode,
   type BomberLeaderboardEntry,
   type BomberLeaderboardModeFilter,
+  type BomberLeaderboardPlayerFilter,
+  type BomberLeaderboardSort,
   type BomberMapId,
   type BomberMatchHistoryItem,
   type BomberPlayerCount,
@@ -77,10 +79,15 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
   const [aiDifficulty, setAiDifficulty] = useState<BomberAiDifficulty>('medium');
   const [launching, setLaunching] = useState<boolean>(false);
 
+  const [lbFilter, setLbFilter] = useState<BomberLeaderboardPlayerFilter>('all');
   const [lbMode, setLbMode] = useState<BomberLeaderboardModeFilter>('all');
+  const [lbSort, setLbSort] = useState<BomberLeaderboardSort>('elo');
+  const [lbSearch, setLbSearch] = useState<string>('');
   const [lbEntries, setLbEntries] = useState<BomberLeaderboardEntry[]>([]);
   const [lbMyEntry, setLbMyEntry] = useState<BomberLeaderboardEntry | null>(null);
+  const [lbTotal, setLbTotal] = useState<number>(0);
   const [lbLoading, setLbLoading] = useState<boolean>(false);
+  const [lbLoadingMore, setLbLoadingMore] = useState<boolean>(false);
   const [lbError, setLbError] = useState<string | null>(null);
   const [history, setHistory] = useState<BomberMatchHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
@@ -122,8 +129,12 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
     try {
       const [lbRes, histRes] = await Promise.all([
         getBomberLeaderboard({
+          filter: lbFilter,
           mode: lbMode,
+          sort: lbSort,
+          search: lbSearch,
           limit: 20,
+          offset: 0,
           authToken,
           guestToken: effectiveGuestToken,
         }),
@@ -136,6 +147,7 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
       if (!mountedRef.current) return;
       setLbEntries(lbRes.entries);
       setLbMyEntry(lbRes.myEntry);
+      setLbTotal(lbRes.total);
       setHistory(histRes);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -146,7 +158,47 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
         setHistoryLoading(false);
       }
     }
-  }, [lbMode, authToken, effectiveGuestToken, mountedRef]);
+  }, [lbFilter, lbMode, lbSort, lbSearch, authToken, effectiveGuestToken, mountedRef]);
+
+  const loadMoreLeaderboard = useCallback(async () => {
+    'background only';
+    if (lbLoadingMore || lbEntries.length >= lbTotal) return;
+    setLbLoadingMore(true);
+    try {
+      const lbRes = await getBomberLeaderboard({
+        filter: lbFilter,
+        mode: lbMode,
+        sort: lbSort,
+        search: lbSearch,
+        limit: 20,
+        offset: lbEntries.length,
+        authToken,
+        guestToken: effectiveGuestToken,
+      });
+      if (!mountedRef.current) return;
+      setLbEntries((prev) => {
+        const seen = new Set(prev.map((e) => `${e.playerType}:${e.playerId}`));
+        return [...prev, ...lbRes.entries.filter((e) => !seen.has(`${e.playerType}:${e.playerId}`))];
+      });
+      setLbTotal(lbRes.total);
+      if (lbRes.myEntry) setLbMyEntry(lbRes.myEntry);
+    } catch {
+      // Non-fatal pagination error
+    } finally {
+      if (mountedRef.current) setLbLoadingMore(false);
+    }
+  }, [
+    lbLoadingMore,
+    lbEntries.length,
+    lbTotal,
+    lbFilter,
+    lbMode,
+    lbSort,
+    lbSearch,
+    authToken,
+    effectiveGuestToken,
+    mountedRef,
+  ]);
 
   useEffect(() => {
     if (active) {
@@ -353,11 +405,19 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
     aiDifficulty,
     setAiDifficulty,
     launching,
+    lbFilter,
+    setLbFilter,
     lbMode,
     setLbMode,
+    lbSort,
+    setLbSort,
+    lbSearch,
+    setLbSearch,
     lbEntries,
     lbMyEntry,
+    lbTotal,
     lbLoading,
+    lbLoadingMore,
     lbError,
     history,
     historyLoading,
@@ -368,6 +428,7 @@ export function useBomberHubState(params: UseBomberHubStateParams) {
     lobbyMode,
     setLobbyMode,
     fetchLeaderboardAndHistory,
+    loadMoreLeaderboard,
     handleClosedEvent,
     handleScoreEvent,
     handleLaunchGame,

@@ -1,4 +1,4 @@
-export type MinigameSlug = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
+export type MinigameSlug = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo' | 'baucua';
 export type GameOutcome = 'win' | 'loss' | 'draw';
 export type VerificationSource = 'server_verified' | 'local_verified';
 

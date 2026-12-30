@@ -1,23 +1,27 @@
-import type {
-  KittensOverlayAiDifficulty,
-  KittensOverlayAvatarId,
-  KittensOverlayConfig,
-  KittensOverlayMode,
-  KittensOverlayPlayerCount,
-  KittensOverlayScoreReport,
-  KittensOverlayTableThemeId,
-  KittensOverlayTurnTimeoutSec,
+import {
+  KITTENS_MAX_PLAYERS,
+  KITTENS_MIN_PLAYERS,
+  type KittensOverlayAiDifficulty,
+  type KittensOverlayAvatarId,
+  type KittensOverlayConfig,
+  type KittensOverlayMode,
+  type KittensOverlayPlayerCount,
+  type KittensOverlayScoreReport,
+  type KittensOverlayTableThemeId,
+  type KittensOverlayTurnTimeoutSec,
 } from '../../shell/useMinigameOverlayState';
 
-export type {
-  KittensOverlayAiDifficulty,
-  KittensOverlayAvatarId,
-  KittensOverlayConfig,
-  KittensOverlayMode,
-  KittensOverlayPlayerCount,
-  KittensOverlayScoreReport,
-  KittensOverlayTableThemeId,
-  KittensOverlayTurnTimeoutSec,
+export {
+  KITTENS_MAX_PLAYERS,
+  KITTENS_MIN_PLAYERS,
+  type KittensOverlayAiDifficulty,
+  type KittensOverlayAvatarId,
+  type KittensOverlayConfig,
+  type KittensOverlayMode,
+  type KittensOverlayPlayerCount,
+  type KittensOverlayScoreReport,
+  type KittensOverlayTableThemeId,
+  type KittensOverlayTurnTimeoutSec,
 };
 
 export type KittensMode = KittensOverlayMode;
@@ -263,6 +267,8 @@ export interface KittensMatchState {
   turnTimeoutSec: number;
   nopeWindowMs: number;
   totalDeckSize: number;
+  deckScale?: 1 | 2;
+  isPartyPack?: boolean;
   seed: number;
   rngState: number;
   phase: KittensPhase;

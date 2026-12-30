@@ -2,6 +2,12 @@ import {
   getNativeStorageItem,
   setNativeStorageItem,
 } from '../lib/nativeStorage';
+import {
+  computeWinRate,
+  normalizeLeaderboardRank,
+  normalizeRankTier,
+  type RankTierInfo,
+} from '../lib/rankTier';
 import type { LanguageCode, ThemeMode, ThemePresetId } from '../types/models';
 import { readStoredGuestToken } from './minigames';
 import {
@@ -18,6 +24,15 @@ export type UnoAiDifficulty = 'easy' | 'medium' | 'hard';
 export type UnoTargetScore = 0 | 200 | 500;
 export type UnoTurnTimeoutSec = 15 | 20 | 30;
 export type UnoLeaderboardModeFilter = 'all' | UnoGameMode;
+export type UnoLeaderboardPlayerFilter = 'all' | 'member' | 'guest';
+export type UnoLeaderboardSort =
+  | 'elo'
+  | 'wins'
+  | 'no_mercy_wins'
+  | 'uno_catches'
+  | 'mercy_kos'
+  | 'best_round_score'
+  | 'best_streak';
 
 export type UnoPartyRuleFlagKey =
   | 'stackDraw2'
@@ -90,6 +105,7 @@ export interface UnoLeaderboardEntry {
   matchesPlayed: number;
   wins: number;
   losses: number;
+  winRate: number;
   classicWins: number;
   partyWins: number;
   noMercyWins: number;
@@ -99,6 +115,7 @@ export interface UnoLeaderboardEntry {
   totalPoints: number;
   currentStreak: number;
   bestStreak: number;
+  rankTier: RankTierInfo;
   lastPlayedAt?: string | null;
 }
 
@@ -106,7 +123,10 @@ export interface UnoLeaderboardResponse {
   entries: UnoLeaderboardEntry[];
   myEntry: UnoLeaderboardEntry | null;
   total: number;
+  filter: UnoLeaderboardPlayerFilter;
   mode: UnoLeaderboardModeFilter;
+  sort: UnoLeaderboardSort;
+  search: string;
   limit: number;
   offset: number;
 }
@@ -404,19 +424,23 @@ function normalizeUnoLeaderboardEntry(
   const rec = asRecord(raw);
   if (!rec) return null;
   const playerType = rec.playerType === 'guest' ? 'guest' : 'user';
+  const eloRating = Math.max(100, Math.round(asNumber(rec.eloRating ?? rec.elo, 1200)));
+  const matchesPlayed = Math.max(0, asNumber(rec.matchesPlayed ?? rec.gamesPlayed, 0));
+  const wins = Math.max(0, asNumber(rec.wins, 0));
   return {
-    rank: Math.max(1, asNumber(rec.rank, fallbackRank)),
+    rank: normalizeLeaderboardRank(rec.rank, fallbackRank),
     playerType,
     playerId: asString(rec.playerId || rec.id),
     displayName: asString(rec.displayName || rec.username, 'UNO Player'),
     username: asString(rec.username) || null,
     avatarUrl: asString(rec.avatarUrl) || null,
     avatarSeed: asString(rec.avatarSeed) || null,
-    eloRating: asNumber(rec.eloRating ?? rec.elo, 1200),
-    peakElo: asNumber(rec.peakElo ?? rec.eloRating ?? rec.elo, 1200),
-    matchesPlayed: Math.max(0, asNumber(rec.matchesPlayed ?? rec.gamesPlayed, 0)),
-    wins: Math.max(0, asNumber(rec.wins, 0)),
-    losses: Math.max(0, asNumber(rec.losses, 0)),
+    eloRating,
+    peakElo: Math.max(eloRating, Math.round(asNumber(rec.peakElo ?? rec.eloRating ?? rec.elo, eloRating))),
+    matchesPlayed,
+    wins,
+    losses: Math.max(0, asNumber(rec.losses, Math.max(0, matchesPlayed - wins))),
+    winRate: computeWinRate(wins, matchesPlayed, rec.winRate),
     classicWins: Math.max(0, asNumber(rec.classicWins, 0)),
     partyWins: Math.max(0, asNumber(rec.partyWins, 0)),
     noMercyWins: Math.max(0, asNumber(rec.noMercyWins, 0)),
@@ -426,6 +450,7 @@ function normalizeUnoLeaderboardEntry(
     totalPoints: Math.max(0, asNumber(rec.totalPoints, 0)),
     currentStreak: Math.max(0, asNumber(rec.currentStreak, 0)),
     bestStreak: Math.max(0, asNumber(rec.bestStreak, 0)),
+    rankTier: normalizeRankTier(rec.rankTier, eloRating),
     lastPlayedAt: asString(rec.lastPlayedAt) || null,
   };
 }
@@ -594,7 +619,9 @@ export function recordLocalUnoResult(evt: Partial<UnoScoreUpdatedEvent>): LocalU
 }
 
 export interface FetchUnoLeaderboardParams {
+  filter?: UnoLeaderboardPlayerFilter;
   mode?: UnoLeaderboardModeFilter;
+  sort?: UnoLeaderboardSort;
   search?: string;
   limit?: number;
   offset?: number;
@@ -606,12 +633,17 @@ export async function getUnoLeaderboard(
   params: FetchUnoLeaderboardParams = {},
 ): Promise<UnoLeaderboardResponse> {
   'background only';
+  const filter = params.filter ?? 'all';
   const mode = params.mode ?? 'all';
+  const sort = params.sort ?? 'elo';
+  const search = params.search?.trim().slice(0, 40) ?? '';
   const limit = params.limit ?? 20;
   const offset = params.offset ?? 0;
   const parts = [`limit=${limit}`, `offset=${offset}`];
+  if (filter !== 'all') parts.push(`filter=${encodeURIComponent(filter)}`);
   if (mode !== 'all') parts.push(`mode=${encodeURIComponent(mode)}`);
-  if (params.search?.trim()) parts.push(`search=${encodeURIComponent(params.search.trim())}`);
+  if (sort !== 'elo') parts.push(`sort=${encodeURIComponent(sort)}`);
+  if (search) parts.push(`search=${encodeURIComponent(search)}`);
 
   const raw = await apiRequest<unknown>(
     `${API_ENDPOINTS.MINIGAMES}/uno/leaderboard?${parts.join('&')}`,
@@ -638,7 +670,10 @@ export async function getUnoLeaderboard(
     entries,
     myEntry,
     total: asNumber(rec?.total, entries.length),
+    filter,
     mode,
+    sort,
+    search,
     limit,
     offset,
   };

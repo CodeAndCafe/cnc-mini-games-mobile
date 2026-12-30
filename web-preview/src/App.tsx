@@ -195,6 +195,10 @@ export function App() {
               ludoBackHandlerRef={host.ludoBackHandlerRef}
               onLudoScoreUpdated={host.handleLudoScoreUpdated}
               onCloseLudo={host.handleCloseLudo}
+              baucuaConfig={host.baucuaConfig}
+              baucuaBackHandlerRef={host.baucuaBackHandlerRef}
+              onBaucuaScoreUpdated={host.handleBaucuaScoreUpdated}
+              onCloseBaucua={host.handleCloseBaucua}
             />
           </div>
         </div>

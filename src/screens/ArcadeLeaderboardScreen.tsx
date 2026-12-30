@@ -1,35 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from '@lynx-js/react';
 
 import {
+  getArcadeLeaderboard,
+  getArcadeProfileRanks,
+  type ArcadeLeaderboardEntry,
+  type ArcadeLeaderboardFilter,
+  type ArcadeLeaderboardGameFilter,
+  type ArcadeLeaderboardSort,
+  type ArcadeProfileRanksResponse,
+} from '../api/arcadeLeaderboard';
+import {
   createFallbackGuestProfile,
   ensureGuestSession,
-  getMonopolyLeaderboard,
   hydrateStoredGuestSession,
-  readLocalMonopolyStats,
   readStoredGuestProfile,
   readStoredGuestToken,
-  recordLocalMonopolyResult,
   subscribeMinigameHostEvents,
-  type LocalMonopolyStats,
   type MiniGameGuestProfile,
-  type MiniGameLeaderboardEntry,
-  type MonopolyLeaderboardFilter,
-  type MonopolyLeaderboardRuleFilter,
-  type MonopolyLeaderboardSort,
+  type MinigameKind,
 } from '../api/minigames';
 import { NavIcon } from '../components/NavIcons';
 import { useSuppressSnowfallOnSurface } from '../lib/snowfallSurface';
 import { useAuth, useThemeLocale } from '../store/AppContext';
+import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
+import { GlobalLeaderboardSection } from './minigame/GlobalLeaderboardSection';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
 import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
+import { useBaucuaHubState } from './minigame/useBaucuaHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
 import { useLudoHubState } from './minigame/useLudoHubState';
+import { useMonopolyHubState } from './minigame/useMonopolyHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
 import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
@@ -37,8 +43,12 @@ import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
+import './minigame/BaucuaHub.scss';
+import './minigame/ArcadeLeaderboard.scss';
 
-const LEADERBOARD_TABS = [
+type LeaderboardTabId = 'overall' | MinigameKind;
+
+const GAME_LEADERBOARD_TABS = [
   {
     id: 'monopoly' as const,
     labelKey: 'minigame.switchMonopoly',
@@ -93,6 +103,15 @@ const LEADERBOARD_TABS = [
     activeIconColor: '#fef08a',
     filled: true,
   },
+  {
+    id: 'baucua' as const,
+    labelKey: 'minigame.switchBaucua',
+    icon: 'gourd' as const,
+    activeTabCls: 'minigame-game-tab minigame-game-tab--baucua',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--baucua',
+    activeIconColor: '#fef08a',
+    filled: true,
+  },
 ];
 
 export function ArcadeLeaderboardScreen() {
@@ -102,20 +121,24 @@ export function ArcadeLeaderboardScreen() {
   const { t, locale, theme, themePreset } = useThemeLocale();
   const auth = useAuth();
 
-  const [activeGame, setActiveGame] = useState<'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo'>('monopoly');
+  const [activeTab, setActiveTab] = useState<LeaderboardTabId>('overall');
   const [guestProfile, setGuestProfile] = useState<MiniGameGuestProfile | null>(() =>
     auth.isLoggedIn ? null : readStoredGuestProfile() ?? createFallbackGuestProfile(),
   );
   const [, setStatusNote] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  const [lbFilter, setLbFilter] = useState<MonopolyLeaderboardFilter>('all');
-  const [lbRuleMode, setLbRuleMode] = useState<MonopolyLeaderboardRuleFilter>('official');
-  const [lbSort, setLbSort] = useState<MonopolyLeaderboardSort>('elo');
-  const [lbEntries, setLbEntries] = useState<MiniGameLeaderboardEntry[]>([]);
-  const [lbMyEntry, setLbMyEntry] = useState<MiniGameLeaderboardEntry | null>(null);
-  const [lbLoading, setLbLoading] = useState(false);
-  const [lbError, setLbError] = useState<string | null>(null);
-  const [localStats, setLocalStats] = useState<LocalMonopolyStats>(() => readLocalMonopolyStats());
+  // Global Hall of Fame state
+  const [gFilter, setGFilter] = useState<ArcadeLeaderboardFilter>('all');
+  const [gGame, setGGame] = useState<ArcadeLeaderboardGameFilter>('all');
+  const [gSort, setGSort] = useState<ArcadeLeaderboardSort>('arcade_power');
+  const [gSearch, setGSearch] = useState<string>('');
+  const [gEntries, setGEntries] = useState<ArcadeLeaderboardEntry[]>([]);
+  const [gMyEntry, setGMyEntry] = useState<ArcadeLeaderboardEntry | null>(null);
+  const [gProfileRanks, setGProfileRanks] = useState<ArcadeProfileRanksResponse | null>(null);
+  const [gTotal, setGTotal] = useState<number>(0);
+  const [gLoading, setGLoading] = useState<boolean>(false);
+  const [gLoadingMore, setGLoadingMore] = useState<boolean>(false);
+  const [gError, setGError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -168,95 +191,116 @@ export function ArcadeLeaderboardScreen() {
     setStatusNote,
   };
 
-  const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeGame === 'gunny' });
-  const uno = useUnoHubState({ ...sharedHubArgs, active: activeGame === 'uno' });
-  const kittens = useKittensHubState({ ...sharedHubArgs, active: activeGame === 'kittens' });
-  const bomber = useBomberHubState({ ...sharedHubArgs, active: activeGame === 'bomber' });
-  const ludo = useLudoHubState({ ...sharedHubArgs, active: activeGame === 'ludo' });
+  const monopoly = useMonopolyHubState({
+    ...sharedHubArgs,
+    avatarImageUrl: auth.user?.avatarImageUrl,
+    active: activeTab === 'monopoly',
+  });
+  const gunny = useGunnyHubState({ ...sharedHubArgs, active: activeTab === 'gunny' });
+  const uno = useUnoHubState({ ...sharedHubArgs, active: activeTab === 'uno' });
+  const kittens = useKittensHubState({ ...sharedHubArgs, active: activeTab === 'kittens' });
+  const bomber = useBomberHubState({ ...sharedHubArgs, active: activeTab === 'bomber' });
+  const ludo = useLudoHubState({ ...sharedHubArgs, active: activeTab === 'ludo' });
+  const baucua = useBaucuaHubState({ ...sharedHubArgs, active: activeTab === 'baucua' });
 
-  const fetchMonopolyLeaderboard = useCallback(async () => {
+  const fetchGlobalLeaderboard = useCallback(async () => {
     'background only';
-    setLbLoading(true);
-    setLbError(null);
+    setGLoading(true);
+    setGError(null);
     try {
-      const res = await getMonopolyLeaderboard({
-        filter: lbFilter,
-        ruleMode: lbRuleMode,
-        sort: lbSort,
+      const [lbRes, ranksRes] = await Promise.all([
+        getArcadeLeaderboard({
+          filter: gFilter,
+          game: gGame,
+          sort: gSort,
+          search: gSearch,
+          limit: 25,
+          offset: 0,
+          authToken: auth.token,
+          guestToken: effectiveGuestToken,
+        }),
+        getArcadeProfileRanks({
+          authToken: auth.token,
+          guestToken: effectiveGuestToken,
+        }).catch(() => null),
+      ]);
+      if (!mountedRef.current) return;
+      setGEntries(lbRes.entries);
+      setGMyEntry(lbRes.myEntry);
+      setGTotal(lbRes.total);
+      setGProfileRanks(ranksRes);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setGError(err instanceof Error ? err.message : 'leaderboard_error');
+    } finally {
+      if (mountedRef.current) setGLoading(false);
+    }
+  }, [gFilter, gGame, gSort, gSearch, auth.token, effectiveGuestToken]);
+
+  const loadMoreGlobal = useCallback(async () => {
+    'background only';
+    if (gLoadingMore || gEntries.length >= gTotal) return;
+    setGLoadingMore(true);
+    try {
+      const lbRes = await getArcadeLeaderboard({
+        filter: gFilter,
+        game: gGame,
+        sort: gSort,
+        search: gSearch,
         limit: 25,
+        offset: gEntries.length,
         authToken: auth.token,
         guestToken: effectiveGuestToken,
       });
       if (!mountedRef.current) return;
-      setLbEntries(res.entries);
-      setLbMyEntry(res.myEntry);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setLbError(err instanceof Error ? err.message : 'leaderboard_error');
+      setGEntries((prev) => {
+        const seen = new Set(prev.map((e) => `${e.playerType}:${e.playerId}`));
+        return [...prev, ...lbRes.entries.filter((e) => !seen.has(`${e.playerType}:${e.playerId}`))];
+      });
+      setGTotal(lbRes.total);
+      if (lbRes.myEntry) setGMyEntry(lbRes.myEntry);
+    } catch {
+      // Non-fatal pagination error
     } finally {
-      if (mountedRef.current) setLbLoading(false);
+      if (mountedRef.current) setGLoadingMore(false);
     }
-  }, [lbFilter, lbRuleMode, lbSort, auth.token, effectiveGuestToken]);
+  }, [gLoadingMore, gEntries.length, gTotal, gFilter, gGame, gSort, gSearch, auth.token, effectiveGuestToken]);
 
   useEffect(() => {
-    if (activeGame !== 'monopoly') return;
-    void fetchMonopolyLeaderboard();
-  }, [activeGame, fetchMonopolyLeaderboard]);
+    if (activeTab === 'overall') {
+      void fetchGlobalLeaderboard();
+    }
+  }, [activeTab, fetchGlobalLeaderboard]);
 
   useEffect(() => {
     'background only';
     return subscribeMinigameHostEvents({
       onClosed: (payload) => {
-        if (payload?.game === 'gunny') {
-          gunny.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'uno') {
-          uno.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'kittens') {
-          kittens.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'bomber') {
-          bomber.handleClosedEvent();
-          return;
-        }
-        if (payload?.game === 'ludo') {
-          ludo.handleClosedEvent();
-          return;
-        }
-        setLocalStats(readLocalMonopolyStats());
-        void fetchMonopolyLeaderboard();
+        if (activeTab === 'overall') void fetchGlobalLeaderboard();
+        if (payload?.game === 'gunny') return gunny.handleClosedEvent();
+        if (payload?.game === 'uno') return uno.handleClosedEvent();
+        if (payload?.game === 'kittens') return kittens.handleClosedEvent();
+        if (payload?.game === 'bomber') return bomber.handleClosedEvent();
+        if (payload?.game === 'ludo') return ludo.handleClosedEvent();
+        if (payload?.game === 'baucua') return baucua.handleClosedEvent();
+        monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
-        if (evt.game === 'gunny') {
-          gunny.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'uno') {
-          uno.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'kittens') {
-          kittens.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'bomber') {
-          bomber.handleScoreEvent(evt);
-          return;
-        }
-        if (evt.game === 'ludo') {
-          ludo.handleScoreEvent(evt);
-          return;
-        }
-        setLocalStats(recordLocalMonopolyResult(evt));
-        void fetchMonopolyLeaderboard();
+        if (activeTab === 'overall') void fetchGlobalLeaderboard();
+        if (evt.game === 'gunny') return gunny.handleScoreEvent(evt);
+        if (evt.game === 'uno') return uno.handleScoreEvent(evt);
+        if (evt.game === 'kittens') return kittens.handleScoreEvent(evt);
+        if (evt.game === 'bomber') return bomber.handleScoreEvent(evt);
+        if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
+        if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
+        monopoly.handleScoreEvent(evt);
       },
     });
   }, [
-    fetchMonopolyLeaderboard,
+    activeTab,
+    fetchGlobalLeaderboard,
+    monopoly.handleClosedEvent,
+    monopoly.handleScoreEvent,
     gunny.handleClosedEvent,
     gunny.handleScoreEvent,
     uno.handleClosedEvent,
@@ -267,16 +311,48 @@ export function ArcadeLeaderboardScreen() {
     bomber.handleScoreEvent,
     ludo.handleClosedEvent,
     ludo.handleScoreEvent,
+    baucua.handleClosedEvent,
+    baucua.handleScoreEvent,
   ]);
 
-  const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
+  const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
+  const overallSelected = activeTab === 'overall';
 
   return (
     <scroll-view className="screen-scroll" scroll-orientation="vertical">
       <view className="screen-container minigame-screen">
         <view className="minigame-game-switcher">
-          {LEADERBOARD_TABS.map((tab) => {
-            const isSelected = activeGame === tab.id;
+          <view
+            className={
+              overallSelected
+                ? 'minigame-game-tab lb-global-tab lb-global-tab--active'
+                : 'minigame-game-tab lb-global-tab'
+            }
+            accessibility-element={true}
+            accessibility-label={t('minigame.lb.tabGlobal')}
+            accessibility-traits={overallSelected ? 'selected' : 'button'}
+            bindtap={() => setActiveTab('overall')}
+          >
+            <NavIcon
+              name="crown"
+              size={16}
+              color={overallSelected ? '#fef08a' : '#ca8a04'}
+              filled={overallSelected}
+            />
+            <text
+              className={
+                overallSelected
+                  ? 'minigame-game-tab-text lb-global-tab-text--active'
+                  : 'minigame-game-tab-text'
+              }
+              text-maxline="1"
+            >
+              {t('minigame.lb.tabGlobal')}
+            </text>
+          </view>
+
+          {GAME_LEADERBOARD_TABS.map((tab) => {
+            const isSelected = activeTab === tab.id;
             const label = t(tab.labelKey);
             return (
               <view
@@ -285,7 +361,7 @@ export function ArcadeLeaderboardScreen() {
                 accessibility-element={true}
                 accessibility-label={label}
                 accessibility-traits={isSelected ? 'selected' : 'button'}
-                bindtap={() => setActiveGame(tab.id)}
+                bindtap={() => setActiveTab(tab.id)}
               >
                 <NavIcon
                   name={tab.icon}
@@ -304,103 +380,214 @@ export function ArcadeLeaderboardScreen() {
           })}
         </view>
 
-        {activeGame === 'monopoly' ? (
+        {activeTab === 'overall' ? (
+          <GlobalLeaderboardSection
+            {...commonLbProps}
+            entries={gEntries}
+            myEntry={gMyEntry}
+            profileRanks={gProfileRanks}
+            total={gTotal}
+            filter={gFilter}
+            onChangeFilter={setGFilter}
+            gameFilter={gGame}
+            onChangeGameFilter={setGGame}
+            sort={gSort}
+            onChangeSort={setGSort}
+            searchQuery={gSearch}
+            onSubmitSearch={setGSearch}
+            loading={gLoading}
+            loadingMore={gLoadingMore}
+            error={gError}
+            onRefresh={() => {
+              void fetchGlobalLeaderboard();
+            }}
+            onLoadMore={() => {
+              void loadMoreGlobal();
+            }}
+            onJumpToGame={(game) => setActiveTab(game)}
+          />
+        ) : activeTab === 'monopoly' ? (
           <LeaderboardSection
             {...commonLbProps}
-            entries={lbEntries}
-            myEntry={lbMyEntry}
-            localStats={localStats}
-            filter={lbFilter}
-            onChangeFilter={setLbFilter}
-            ruleMode={lbRuleMode}
-            onChangeRuleMode={setLbRuleMode}
-            sort={lbSort}
-            onChangeSort={setLbSort}
-            loading={lbLoading}
-            error={lbError}
+            entries={monopoly.lbEntries}
+            myEntry={monopoly.lbMyEntry}
+            localStats={monopoly.localStats}
+            total={monopoly.lbTotal}
+            filter={monopoly.lbFilter}
+            onChangeFilter={monopoly.setLbFilter}
+            modeFilter={monopoly.lbMode}
+            onChangeModeFilter={monopoly.setLbMode}
+            ruleMode={monopoly.lbRuleMode}
+            onChangeRuleMode={monopoly.setLbRuleMode}
+            sort={monopoly.lbSort}
+            onChangeSort={monopoly.setLbSort}
+            searchQuery={monopoly.lbSearch}
+            onSubmitSearch={monopoly.setLbSearch}
+            history={monopoly.history}
+            historyLoading={monopoly.historyLoading}
+            loading={monopoly.lbLoading}
+            loadingMore={monopoly.lbLoadingMore}
+            error={monopoly.lbError}
             onRefresh={() => {
-              void fetchMonopolyLeaderboard();
+              void monopoly.fetchLeaderboard();
+            }}
+            onLoadMore={() => {
+              void monopoly.loadMoreLeaderboard();
             }}
           />
-        ) : activeGame === 'gunny' ? (
+        ) : activeTab === 'gunny' ? (
           <GunnyLeaderboardSection
             {...commonLbProps}
             entries={gunny.lbEntries}
             myEntry={gunny.lbMyEntry}
             localStats={gunny.localStats}
+            total={gunny.lbTotal}
             filter={gunny.lbFilter}
             onChangeFilter={gunny.setLbFilter}
+            modeFilter={gunny.lbMode}
+            onChangeModeFilter={gunny.setLbMode}
             sort={gunny.lbSort}
             onChangeSort={gunny.setLbSort}
+            searchQuery={gunny.lbSearch}
+            onSubmitSearch={gunny.setLbSearch}
+            history={gunny.history}
+            historyLoading={gunny.historyLoading}
             loading={gunny.lbLoading}
+            loadingMore={gunny.lbLoadingMore}
             error={gunny.lbError}
             onRefresh={() => {
               void gunny.fetchLeaderboard();
             }}
+            onLoadMore={() => {
+              void gunny.loadMoreLeaderboard();
+            }}
           />
-        ) : activeGame === 'uno' ? (
+        ) : activeTab === 'uno' ? (
           <UnoLeaderboardSection
             {...commonLbProps}
             entries={uno.lbEntries}
             myEntry={uno.lbMyEntry}
             localStats={uno.localStats}
+            total={uno.lbTotal}
             history={uno.history}
             historyLoading={uno.historyLoading}
+            playerFilter={uno.lbFilter}
+            onChangePlayerFilter={uno.setLbFilter}
             modeFilter={uno.lbMode}
             onChangeModeFilter={uno.setLbMode}
+            sort={uno.lbSort}
+            onChangeSort={uno.setLbSort}
+            searchQuery={uno.lbSearch}
+            onSubmitSearch={uno.setLbSearch}
             loading={uno.lbLoading}
+            loadingMore={uno.lbLoadingMore}
             error={uno.lbError}
             onRefresh={() => {
               void uno.fetchLeaderboardAndHistory();
             }}
+            onLoadMore={() => {
+              void uno.loadMoreLeaderboard();
+            }}
           />
-        ) : activeGame === 'kittens' ? (
+        ) : activeTab === 'kittens' ? (
           <KittensLeaderboardSection
             {...commonLbProps}
             entries={kittens.lbEntries}
             myEntry={kittens.lbMyEntry}
             localStats={kittens.localStats}
+            total={kittens.lbTotal}
             history={kittens.history}
             historyLoading={kittens.historyLoading}
+            playerFilter={kittens.lbFilter}
+            onChangePlayerFilter={kittens.setLbFilter}
             modeFilter={kittens.lbMode}
             onChangeModeFilter={kittens.setLbMode}
+            sort={kittens.lbSort}
+            onChangeSort={kittens.setLbSort}
+            searchQuery={kittens.lbSearch}
+            onSubmitSearch={kittens.setLbSearch}
             loading={kittens.lbLoading}
+            loadingMore={kittens.lbLoadingMore}
             error={kittens.lbError}
             onRefresh={() => {
               void kittens.fetchLeaderboardAndHistory();
             }}
+            onLoadMore={() => {
+              void kittens.loadMoreLeaderboard();
+            }}
           />
-        ) : activeGame === 'bomber' ? (
+        ) : activeTab === 'bomber' ? (
           <BomberLeaderboardSection
             {...commonLbProps}
             entries={bomber.lbEntries}
             myEntry={bomber.lbMyEntry}
             localStats={bomber.localStats}
+            total={bomber.lbTotal}
             history={bomber.history}
             historyLoading={bomber.historyLoading}
+            playerFilter={bomber.lbFilter}
+            onChangePlayerFilter={bomber.setLbFilter}
             modeFilter={bomber.lbMode}
             onChangeModeFilter={bomber.setLbMode}
+            sort={bomber.lbSort}
+            onChangeSort={bomber.setLbSort}
+            searchQuery={bomber.lbSearch}
+            onSubmitSearch={bomber.setLbSearch}
             loading={bomber.lbLoading}
+            loadingMore={bomber.lbLoadingMore}
             error={bomber.lbError}
             onRefresh={() => {
               void bomber.fetchLeaderboardAndHistory();
             }}
+            onLoadMore={() => {
+              void bomber.loadMoreLeaderboard();
+            }}
           />
-        ) : (
+        ) : activeTab === 'ludo' ? (
           <LudoLeaderboardSection
             {...commonLbProps}
             entries={ludo.lbEntries}
             myEntry={ludo.lbMyEntry}
             localStats={ludo.localStats}
+            total={ludo.lbTotal}
             history={ludo.history}
             historyLoading={ludo.historyLoading}
+            playerFilter={ludo.lbFilter}
+            onChangePlayerFilter={ludo.setLbFilter}
             modeFilter={ludo.lbMode}
             onChangeModeFilter={ludo.setLbMode}
+            sort={ludo.lbSort}
+            onChangeSort={ludo.setLbSort}
+            searchQuery={ludo.lbSearch}
+            onSubmitSearch={ludo.setLbSearch}
             loading={ludo.lbLoading}
+            loadingMore={ludo.lbLoadingMore}
             error={ludo.lbError}
-            onRefresh={() => {
-              void ludo.fetchLeaderboardAndHistory();
-            }}
+            onRefresh={() => void ludo.fetchLeaderboardAndHistory()}
+            onLoadMore={() => void ludo.loadMoreLeaderboard()}
+          />
+        ) : (
+          <BaucuaLeaderboardSection
+            {...commonLbProps}
+            entries={baucua.lbEntries}
+            myEntry={baucua.lbMyEntry}
+            localStats={baucua.localStats}
+            total={baucua.lbTotal}
+            history={baucua.history}
+            historyLoading={baucua.historyLoading}
+            playerFilter={baucua.lbFilter}
+            onChangePlayerFilter={baucua.setLbFilter}
+            modeFilter={baucua.lbMode}
+            onChangeModeFilter={baucua.setLbMode}
+            sort={baucua.lbSort}
+            onChangeSort={baucua.setLbSort}
+            searchQuery={baucua.lbSearch}
+            onSubmitSearch={baucua.setLbSearch}
+            loading={baucua.lbLoading}
+            loadingMore={baucua.lbLoadingMore}
+            error={baucua.lbError}
+            onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
+            onLoadMore={() => void baucua.loadMoreLeaderboard()}
           />
         )}
       </view>

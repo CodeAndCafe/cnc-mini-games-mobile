@@ -111,7 +111,7 @@ export interface KittensUiStrings {
 
 const KITTENS_STRINGS_VI: KittensUiStrings = {
   title: 'Mèo Nổ Đại Chiến',
-  modeClassic: 'Bản Gốc 56',
+  modeClassic: 'Bản Gốc',
   modeImploding: 'Mèo Tự Hủy',
   modeChaos: 'Hỗn Chiến Pro',
   turnLabel: 'Lượt',

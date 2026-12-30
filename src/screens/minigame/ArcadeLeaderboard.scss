@@ -1,0 +1,489 @@
+/* Shared Arcade Leaderboard v2, Rank Tier & Hall of Fame styles.
+ * MiniGameScreen.scss (998L) MUST remain untouched. Solid surfaces only, zero legacy amber hex. */
+
+.lb-total-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--surface-control-tonal);
+  flex-shrink: 0;
+}
+
+.lb-total-pill-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-05);
+}
+
+.lb-tier-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border-width: 1px;
+  border-style: solid;
+  flex-shrink: 0;
+}
+
+.lb-tier-pill--sm {
+  padding: 1px 6px;
+}
+
+.lb-tier-pill-text {
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.lb-tier-pill-text--sm {
+  font-size: 9.5px;
+}
+
+.lb-tier-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.lb-tier-progress-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lb-tier-progress-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-05);
+}
+
+.lb-tier-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--surface-control-tonal);
+  overflow: hidden;
+}
+
+.lb-tier-progress-fill {
+  height: 5px;
+  border-radius: 999px;
+}
+
+.lb-search-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.lb-search-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.lb-search-submit-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background-color: var(--accent, #2563eb);
+  flex-shrink: 0;
+}
+
+.lb-search-submit-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.lb-mode-scroll {
+  width: 100%;
+}
+
+.lb-mode-strip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.lb-chip-active--global {
+  background-color: #ca8a04;
+}
+
+.lb-chip-active--monopoly {
+  background-color: #2563eb;
+}
+
+.lb-chip-active--gunny {
+  background-color: #ea580c;
+}
+
+.lb-chip-active--uno {
+  background-color: #e11d48;
+}
+
+.lb-chip-active--kittens {
+  background-color: #db2777;
+}
+
+.lb-chip-active--bomber {
+  background-color: #d97706;
+}
+
+.lb-chip-active--ludo {
+  background-color: #059669;
+}
+
+.lb-chip-active--baucua {
+  background-color: #dc2626;
+}
+
+.lb-chip-text--active {
+  color: #ffffff;
+}
+
+.lb-self-card-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  background-color: var(--surface-elevated);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+}
+
+.lb-self-card-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lb-me-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: rgba(37, 99, 235, 0.16);
+  flex-shrink: 0;
+}
+
+.lb-me-pill-text {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #2563eb;
+}
+
+.minigame-lb-row--me {
+  background-color: rgba(37, 99, 235, 0.12);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+.minigame-podium-card--me {
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: rgba(37, 99, 235, 0.55);
+}
+
+.lb-podium-badges {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.lb-row-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lb-row-sub-metric {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-05);
+}
+
+.lb-load-more-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+}
+
+.lb-load-more-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-01);
+}
+
+/* Unified Match History Section (used by all 6 games) */
+.lb-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--border-subtle);
+}
+
+.lb-history-heading {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.lb-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-history-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+}
+
+.lb-history-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.lb-history-top {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.lb-history-result {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.lb-history-result--won {
+  color: #059669;
+}
+
+.lb-history-result--lost {
+  color: #e11d48;
+}
+
+.lb-history-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--surface-elevated);
+}
+
+.lb-history-pill-text {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-05);
+}
+
+.lb-history-sub {
+  font-size: 11px;
+  color: var(--color-05);
+}
+
+.lb-history-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lb-history-elo {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-05);
+}
+
+.lb-history-elo--pos {
+  color: #059669;
+}
+
+.lb-history-elo--neg {
+  color: #dc2626;
+}
+
+.lb-history-stats {
+  font-size: 10.5px;
+  color: var(--color-05);
+}
+
+/* Global Hall of Fame Top Banner Tab inside ArcadeLeaderboardScreen */
+.lb-global-tab {
+  flex: 1 1 100%;
+  min-width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background-color: var(--surface-elevated);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+}
+
+.lb-global-tab--active {
+  background-image: linear-gradient(135deg, #b45309 0%, #ca8a04 52%, #e11d48 100%);
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(202, 138, 4, 0.34);
+}
+
+.lb-global-tab-text--active {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* 6-Game Overview Grid inside Hall of Fame & ProfileScreen */
+.lb-six-game-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lb-six-game-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.lb-six-game-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lb-six-game-tile {
+  width: calc(50% - 4px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border-subtle);
+  box-sizing: border-box;
+}
+
+.lb-six-game-tile-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.lb-six-game-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-01);
+  flex: 1;
+}
+
+.lb-six-game-rank {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+
+.lb-six-game-meta {
+  font-size: 10.5px;
+  color: var(--color-05);
+}
+
+/* ProfileScreen Server-Backed Arcade Rank Card */
+.profile-rank-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.profile-rank-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.profile-rank-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-rank-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.profile-rank-summary-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--surface-elevated);
+}
+
+.profile-rank-big {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--accent-ink);
+}
+
+.profile-rank-sub {
+  font-size: 11.5px;
+  color: var(--color-05);
+}
+
+.profile-rank-offline-note {
+  font-size: 11px;
+  color: var(--color-05);
+}

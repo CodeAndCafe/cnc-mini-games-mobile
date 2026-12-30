@@ -325,6 +325,7 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
         kills: asNum(a.kills, 0),
         pitKos: asNum(a.pitKos, 0),
         bestHit: asNum(a.bestHit, 0),
+        ...(typeof a.lastHitReason === 'string' ? { lastHitReason: a.lastHitReason } : {}),
       };
     })
     .filter((a): a is GunnyActor => a !== null);
@@ -342,6 +343,42 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
     ? st.winnerTeam
     : null;
   const nonMinionCount = actors.filter((a) => a.kind !== 'minion').length;
+
+  const normStatusTicks = (rawTicks: unknown): GunnyGameState['statusTicks'] => {
+    if (!Array.isArray(rawTicks)) return undefined;
+    return rawTicks
+      .map((item) => {
+        const t = asRecord(item);
+        if (!t) return null;
+        const actorId = asStr(t.actorId);
+        const matched = actors.find((a) => a.id === actorId);
+        const rawKind = asStr(t.kind, 'burn');
+        const kind =
+          rawKind === 'frozen_skip' || rawKind === 'abyss_walk' ? rawKind : 'burn';
+        return {
+          kind,
+          actorId,
+          actorName: asStr(t.displayName || t.actorName, matched?.name ?? 'Gunner'),
+          x: asNum(t.x, matched?.x ?? 800),
+          y: asNum(t.y, matched?.y ?? 480),
+          damage: Math.max(0, Math.round(asNum(t.damage, 0))),
+          newHp: Math.max(0, Math.round(asNum(t.newHp, matched?.hp ?? 0))),
+          labelVi: asStr(t.labelVi, kind === 'frozen_skip' ? 'Đóng Băng - Mất Lượt!' : 'Thiêu Đốt'),
+        };
+      })
+      .filter((x): x is NonNullable<GunnyGameState['statusTicks']>[number] => x !== null);
+  };
+
+  const rawReplay = asRecord(st.lastShotReplay) as GunnyGameState['lastShotReplay'];
+  const normalizedReplay = rawReplay
+    ? {
+        ...rawReplay,
+        ...(Array.isArray((rawReplay as unknown as Record<string, unknown>).statusTicks)
+          ? { statusTicks: normStatusTicks((rawReplay as unknown as Record<string, unknown>).statusTicks) }
+          : {}),
+      }
+    : null;
+  const normalizedTicks = normStatusTicks(st.statusTicks);
 
   return {
     matchId: asStr(st.matchId, 'gunny-online'),
@@ -400,7 +437,9 @@ export function normalizeServerGunnyState(raw: unknown): GunnyGameState | null {
     crystalWalls: Array.isArray(st.crystalWalls)
       ? (st.crystalWalls as GunnyGameState['crystalWalls'])
       : [],
-    lastShotReplay: (asRecord(st.lastShotReplay) as GunnyGameState['lastShotReplay']) ?? null,
+    lastShotReplay: normalizedReplay,
+    ...(normalizedTicks ? { statusTicks: normalizedTicks } : {}),
+    ...(typeof st.lastBossMechanic === 'string' ? { lastBossMechanic: st.lastBossMechanic } : {}),
     telegraphBanner: asStr(st.bossBannerAlert || st.telegraphBanner) || null,
     winnerTeam: rawWinner,
     bossCleared: Boolean(

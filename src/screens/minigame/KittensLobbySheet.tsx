@@ -311,6 +311,13 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
                     {t('minigame.kittens.nopeWindowInfo')}
                   </text>
                 </view>
+                {activeRoom.maxPlayers >= 6 && (
+                  <view className="kittens-lobby-tag kittens-lobby-tag--party">
+                    <text className="kittens-lobby-tag-text kittens-lobby-tag-text--party">
+                      {t('minigame.kittens.partyPackBadge')}
+                    </text>
+                  </view>
+                )}
               </view>
             </view>
 
@@ -321,38 +328,40 @@ export const KittensLobbySheet = memo(function KittensLobbySheet({
               })}
             </text>
 
-            <view className="minigame-room-players">
-              {activeRoom.players.map((p, idx) => (
-                <view key={p.id || `seat-${idx}`} className="minigame-room-player-row">
-                  <view className="kittens-lobby-player-meta">
-                    <text className="minigame-room-player-name" text-maxline="1">
-                      {p.displayName}
-                    </text>
-                    <text className="kittens-lobby-player-sub" text-maxline="1">
-                      {`${t('minigame.kittens.seatLabel', {
-                        seat: p.seatIndex + 1,
-                      })} | ${getAvatarName(p.avatarId, locale)}`}
-                    </text>
+            <scroll-view className="kittens-lobby-players-scroll" scroll-orientation="vertical">
+              <view className="minigame-room-players">
+                {activeRoom.players.map((p, idx) => (
+                  <view key={p.id || `seat-${idx}`} className="minigame-room-player-row">
+                    <view className="kittens-lobby-player-meta">
+                      <text className="minigame-room-player-name" text-maxline="1">
+                        {p.displayName}
+                      </text>
+                      <text className="kittens-lobby-player-sub" text-maxline="1">
+                        {`${t('minigame.kittens.seatLabel', {
+                          seat: p.seatIndex + 1,
+                        })} | ${getAvatarName(p.avatarId, locale)}`}
+                      </text>
+                    </view>
+                    <view className="minigame-room-badges">
+                      {p.isHost && (
+                        <view className="minigame-role-pill minigame-role-pill--member">
+                          <text className="minigame-role-pill-text minigame-role-pill-text--member">
+                            {t('minigame.hostBadge')}
+                          </text>
+                        </view>
+                      )}
+                      {p.isAi && (
+                        <view className="minigame-role-pill minigame-role-pill--guest">
+                          <text className="minigame-role-pill-text minigame-role-pill-text--guest">
+                            {t('minigame.botBadge')}
+                          </text>
+                        </view>
+                      )}
+                    </view>
                   </view>
-                  <view className="minigame-room-badges">
-                    {p.isHost && (
-                      <view className="minigame-role-pill minigame-role-pill--member">
-                        <text className="minigame-role-pill-text minigame-role-pill-text--member">
-                          {t('minigame.hostBadge')}
-                        </text>
-                      </view>
-                    )}
-                    {p.isAi && (
-                      <view className="minigame-role-pill minigame-role-pill--guest">
-                        <text className="minigame-role-pill-text minigame-role-pill-text--guest">
-                          {t('minigame.botBadge')}
-                        </text>
-                      </view>
-                    )}
-                  </view>
-                </view>
-              ))}
-            </view>
+                ))}
+              </view>
+            </scroll-view>
 
             <text className="muted-text minigame-lobby-hint">
               {t('minigame.kittens.fillAiHint')}

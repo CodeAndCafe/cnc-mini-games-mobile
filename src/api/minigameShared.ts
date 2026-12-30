@@ -1,6 +1,6 @@
 import { getLynxRuntime } from './runtime';
 
-export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo';
+export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo' | 'baucua';
 
 export interface MinigameScoreUpdatedEvent {
   game?: MinigameKind;
@@ -33,6 +33,11 @@ export interface MinigameScoreUpdatedEvent {
   timesCaptured?: number;
   doubleRolls?: number;
   totalTurns?: number;
+  coins?: number;
+  netProfit?: number;
+  tripleHits?: number;
+  jackpotsWon?: number;
+  dealerWins?: number;
   boardTheme?: 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
   myRank?: number;
   won?: boolean;
@@ -57,7 +62,10 @@ export interface MinigameScoreUpdatedEvent {
     | 'survival'
     | 'ai_battle'
     | 'classic_vn'
-    | 'turbo_arcade';
+    | 'turbo_arcade'
+    | 'classic_tet'
+    | 'festival_chaos'
+    | 'dealer_duel';
   isOfflineLocal?: boolean;
 }
 
@@ -83,6 +91,7 @@ function parseMinigameKind(raw: unknown): MinigameKind {
   if (raw === 'kittens') return 'kittens';
   if (raw === 'bomber') return 'bomber';
   if (raw === 'ludo') return 'ludo';
+  if (raw === 'baucua') return 'baucua';
   return 'monopoly';
 }
 
@@ -140,15 +149,20 @@ export function subscribeMinigameHostEvents(handlers: {
         rawMode === 'survival' ||
         rawMode === 'ai_battle' ||
         rawMode === 'classic_vn' ||
-        rawMode === 'turbo_arcade'
+        rawMode === 'turbo_arcade' ||
+        rawMode === 'classic_tet' ||
+        rawMode === 'festival_chaos' ||
+        rawMode === 'dealer_duel'
           ? rawMode
-          : game === 'ludo'
-            ? 'classic_vn'
-            : game === 'bomber'
-              ? 'campaign'
-              : game === 'uno' || game === 'kittens'
-                ? 'classic'
-                : 'solo_ai';
+          : game === 'baucua'
+            ? 'festival_chaos'
+            : game === 'ludo'
+              ? 'classic_vn'
+              : game === 'bomber'
+                ? 'campaign'
+                : game === 'uno' || game === 'kittens'
+                  ? 'classic'
+                  : 'solo_ai';
       const rawEggs = Array.isArray(rec.easterEggsFound)
         ? rec.easterEggsFound.filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
         : undefined;
@@ -183,6 +197,11 @@ export function subscribeMinigameHostEvents(handlers: {
         timesCaptured: asNumber(rec.timesCaptured, 0),
         doubleRolls: asNumber(rec.doubleRolls, 0),
         totalTurns: asNumber(rec.totalTurns, 0),
+        coins: asNumber(rec.coins, 0),
+        netProfit: asNumber(rec.netProfit, 0),
+        tripleHits: asNumber(rec.tripleHits, 0),
+        jackpotsWon: asNumber(rec.jackpotsWon, 0),
+        dealerWins: asNumber(rec.dealerWins, 0),
         boardTheme:
           rec.boardTheme === 'jade_cafe' ||
           rec.boardTheme === 'sakura_festival' ||

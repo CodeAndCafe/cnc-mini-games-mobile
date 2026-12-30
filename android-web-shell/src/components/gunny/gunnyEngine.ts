@@ -1,7 +1,5 @@
-import {
-  generateFreshLocalMatchId,
-  type GameResultEnvelope,
-} from '../../lib/gameResultVerifier';
+import { generateFreshLocalMatchId } from '../../lib/gameResultVerifier';
+import { consumeTurnEndDebuffs } from './gunnyBossFeedback';
 import {
   applyInterWaveRecovery,
   getBossWaveSequence,
@@ -11,6 +9,7 @@ import {
   makeBossScaledStats,
   pickChaosMutators,
 } from './gunnyBossModes';
+export { buildGunnyScoreReport } from './gunnyBossModes';
 import { GUNNY_BOSSES, GUNNY_ITEMS, GUNNY_MAPS, GUNNY_WEAPONS } from './gunnyCatalog';
 import {
   getLaunchSpeed,
@@ -31,7 +30,7 @@ import {
   type GunnyPveMode,
   type GunnyPvpFormat,
   type GunnyReplayProjectile,
-  type GunnyScoreReport,
+  type GunnyStatusTickEvent,
   type GunnyTeamId,
   type ItemId,
   type MapId,
@@ -254,8 +253,12 @@ export function cloneGunnyState(state: GunnyGameState): GunnyGameState {
           ...(state.lastShotReplay.bossEvents
             ? { bossEvents: state.lastShotReplay.bossEvents.map((e) => ({ ...e })) }
             : {}),
+          ...(state.lastShotReplay.statusTicks
+            ? { statusTicks: state.lastShotReplay.statusTicks.map((t) => ({ ...t })) }
+            : {}),
         }
       : null,
+    ...(state.statusTicks ? { statusTicks: state.statusTicks.map((t) => ({ ...t })) } : {}),
   };
 }
 
@@ -629,6 +632,7 @@ export function checkMatchEnd(state: GunnyGameState): boolean {
 
 export function advanceTurnQueue(state: GunnyGameState): void {
   if (checkMatchEnd(state)) return;
+  const ticks: GunnyStatusTickEvent[] = [];
 
   for (let guard = 0; guard < 12; guard += 1) {
     const living = state.actors.filter((a) => a.alive && a.kind !== 'minion');
@@ -647,27 +651,57 @@ export function advanceTurnQueue(state: GunnyGameState): void {
     state.turnNumber += 1;
     advanceWind(state);
 
-    // Tick status effects at start of actor turn
+    // Tick self-buffs at start of turn (sealTurns & fatigueTurns expire at turn END, not before acting!)
     if (nextActor.flyCooldown > 0) nextActor.flyCooldown -= 1;
     if (nextActor.status.stealthTurns > 0) nextActor.status.stealthTurns -= 1;
     if (nextActor.status.noHoleTurns > 0) nextActor.status.noHoleTurns -= 1;
-    if (nextActor.status.sealTurns > 0) nextActor.status.sealTurns -= 1;
-    if (nextActor.status.fatigueTurns > 0) nextActor.status.fatigueTurns -= 1;
 
     if (nextActor.status.burnTurns > 0) {
-      const burnDmg = Math.min(Math.max(0, nextActor.hp - 2), nextActor.status.burnDamage || 95);
+      const burnDmg = Math.min(Math.max(0, nextActor.hp - 2), nextActor.status.burnDamage || 85);
       nextActor.hp = Math.max(2, nextActor.hp - burnDmg);
       nextActor.status.burnTurns -= 1;
+      if (burnDmg > 0) {
+        nextActor.lastHitReason = `Thiêu Đốt (-${burnDmg} HP)`;
+        ticks.push({
+          kind: 'burn',
+          actorId: nextActor.id,
+          actorName: nextActor.name,
+          x: Math.round(nextActor.x),
+          y: Math.round(nextActor.y),
+          damage: burnDmg,
+          newHp: nextActor.hp,
+          labelVi: `-${burnDmg} · Thiêu Đốt`,
+        });
+      }
     }
 
     // Frozen actor automatically skips turn & adds baseDelay
     if (nextActor.status.frozenTurns > 0) {
       nextActor.status.frozenTurns -= 1;
+      consumeTurnEndDebuffs(nextActor);
       nextActor.delay += computeBaseDelay(nextActor.agility, nextActor.attack);
+      ticks.push({
+        kind: 'frozen_skip',
+        actorId: nextActor.id,
+        actorName: nextActor.name,
+        x: Math.round(nextActor.x),
+        y: Math.round(nextActor.y),
+        damage: 0,
+        newHp: nextActor.hp,
+        labelVi: 'Đóng Băng - Mất Lượt!',
+      });
       continue;
     }
 
     resetTurnModifiers(nextActor);
+    if (ticks.length > 0) {
+      state.statusTicks = ticks;
+      if (state.lastShotReplay) {
+        state.lastShotReplay.statusTicks = [...(state.lastShotReplay.statusTicks ?? []), ...ticks];
+      }
+    } else {
+      state.statusTicks = [];
+    }
     return;
   }
 }
@@ -709,6 +743,11 @@ export function applyGunnyAction(
         actor.hp = 0;
         actor.alive = false;
         actor.koReason = 'abyss';
+        actor.lastHitReason = 'Rơi xuống vực thẳm!';
+        state.statusTicks = [
+          { kind: 'abyss_walk', actorId: actor.id, actorName: actor.name, x: Math.round(actor.x), y: GUNNY_WORLD.ABYSS_Y - 40, damage: 0, newHp: 0, labelVi: 'Rơi Vực Thẳm!' },
+        ];
+        consumeTurnEndDebuffs(actor);
         advanceTurnQueue(state);
         state.version += 1;
         return { ok: true, state };
@@ -832,6 +871,7 @@ export function applyGunnyAction(
     actor.delay += 100;
     const danderGain = hasActiveMutator(state, 'overcharge_dander') ? 60 : 40;
     actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + danderGain);
+    consumeTurnEndDebuffs(actor);
     if (state.pveMode === 'timed_raid' && actor.team === 1) {
       state.raidTurnsUsed = (state.raidTurnsUsed ?? 0) + 1;
     }
@@ -908,6 +948,7 @@ export function applyGunnyAction(
   }
   const secsUsed = Math.max(0, Math.min(20, Math.round(action.turnSecondsUsed ?? 5)));
   actor.delay += computeBaseDelay(actor.agility, actor.attack) + weapon.delay + secsUsed * 15;
+  consumeTurnEndDebuffs(actor);
 
   state.lastShotReplay = {
     seq: (prevState.lastShotReplay?.seq ?? 0) + 1,
@@ -928,66 +969,4 @@ export function applyGunnyAction(
   advanceTurnQueue(state);
   state.version += 1;
   return { ok: true, state };
-}
-
-export function buildGunnyScoreReport(
-  state: GunnyGameState,
-  myActorId: string | null,
-  verifiedResult?: GameResultEnvelope | null,
-): GunnyScoreReport {
-  const me = myActorId ? state.actors.find((a) => a.id === myActorId) ?? null : null;
-  const isDraw = verifiedResult ? verifiedResult.isDraw : state.winnerTeam === null;
-  const won = isDraw
-    ? false
-    : verifiedResult
-      ? verifiedResult.outcome === 'win'
-      : Boolean(me && state.winnerTeam === me.team);
-  const damageDealt = me?.damageDealt ?? 0;
-  const pitKos = me?.pitKos ?? 0;
-  const bossCleared = Boolean(state.bossCleared && won);
-  const myStanding =
-    verifiedResult && myActorId
-      ? verifiedResult.standings.find((s) => s.playerId === myActorId) ?? null
-      : null;
-  const modeMods = getPveModeModifiers(state.pveMode, state.bossRushCount ?? 3);
-  const speedBonus =
-    bossCleared && state.pveMode === 'timed_raid' && (state.raidTurnLimit ?? 20) > 0
-      ? Math.max(0, (state.raidTurnLimit ?? 20) - (state.raidTurnsUsed ?? 0)) * 120
-      : 0;
-  const score =
-    myStanding?.score ??
-    Math.round(
-      (Math.round(damageDealt * 1.4) +
-        pitKos * 600 +
-        (bossCleared ? 1800 : 0) +
-        (won ? 900 : isDraw ? 500 : 200) +
-        speedBonus) *
-        (state.mode === 'boss_raid' ? modeMods.scoreMult : 1.0),
-    );
-  const eloDelta =
-    myStanding?.eloDelta ??
-    (isDraw
-      ? 0
-      : won
-        ? bossCleared
-          ? state.pveMode === 'nightmare'
-            ? 42
-            : 32
-          : 24
-        : -14);
-
-  return {
-    game: 'gunny',
-    won,
-    isDraw,
-    score,
-    damageDealt,
-    pitKos,
-    bossCleared,
-    mode: state.mode,
-    ...(state.pveMode ? { pveMode: state.pveMode } : {}),
-    ...(state.pvpFormat ? { pvpFormat: state.pvpFormat } : {}),
-    eloDelta,
-    ...(verifiedResult ? { verifiedResult, dedupeKey: verifiedResult.dedupeKey } : {}),
-  };
 }

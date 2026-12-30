@@ -4,8 +4,10 @@ import {
   KITTENS_DEFAULT_NOPE_WINDOW_MS,
   KITTENS_DEFAULT_TURN_TIMEOUT_SEC,
 } from './kittensDecks';
-import type {
-  KittensActionPayload,
+import {
+  KITTENS_MAX_PLAYERS,
+  KITTENS_MIN_PLAYERS,
+  type KittensActionPayload,
   KittensAvatarId,
   KittensCard,
   KittensCardCode,
@@ -244,6 +246,8 @@ export function normalizeServerKittensMatchState(raw: unknown): KittensMatchStat
     turnTimeoutSec: Math.max(10, Math.floor(asNum(r.turnTimeoutSec, KITTENS_DEFAULT_TURN_TIMEOUT_SEC))),
     nopeWindowMs: Math.max(500, Math.floor(asNum(r.nopeWindowMs, KITTENS_DEFAULT_NOPE_WINDOW_MS))),
     totalDeckSize: Math.max(0, Math.floor(asNum(r.totalDeckSize, 56))),
+    deckScale: r.deckScale === 2 || players.length >= 6 ? 2 : 1,
+    isPartyPack: typeof r.isPartyPack === 'boolean' ? r.isPartyPack : players.length >= 6,
     seed: Math.floor(asNum(r.seed, 0)),
     rngState: Math.floor(asNum(r.rngState, 0)),
     phase,
@@ -345,8 +349,10 @@ export function normalizeServerKittensSnapshot(raw: unknown): KittensRoomSnapsho
     rawStatus === 'waiting' || rawStatus === 'finished' ? rawStatus : 'playing';
   const rawDiff = asStr(r.aiDifficulty, 'medium') as KittensDifficulty;
   const maxRaw = Math.round(asNum(r.maxPlayers, gameState?.players.length ?? 4));
-  const maxPlayers: KittensPlayerCount =
-    maxRaw <= 2 ? 2 : maxRaw === 3 ? 3 : maxRaw >= 5 ? 5 : 4;
+  const maxPlayers = Math.max(
+    KITTENS_MIN_PLAYERS,
+    Math.min(KITTENS_MAX_PLAYERS, maxRaw),
+  ) as KittensPlayerCount;
 
   const rematchRoomId =
     typeof r.rematchRoomId === 'string' && r.rematchRoomId.trim()

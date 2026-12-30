@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from '@lynx-js/react';
 
 import {
+  ARCADE_GAME_KEYS,
   claimGuestSessionToAccount,
+  computeArcadePower,
+  computeRankTier,
   createFallbackGuestProfile,
   ensureGuestSession,
+  formatWinRate,
+  getArcadeProfileRanks,
   hydrateStoredGuestSession,
   logoutAuth,
+  readLocalBauCuaStats,
   readLocalBomberStats,
   readLocalGunnyStats,
   readLocalKittensStats,
@@ -16,12 +22,17 @@ import {
   readStoredGuestToken,
   resolveMediaUrl,
   updateGuestNickname,
+  type ArcadeProfileRanksResponse,
   type MiniGameGuestProfile,
+  type MinigameKind,
 } from '../../api/client';
 import { LynxInput } from '../../components/LynxInput';
 import { NavIcon } from '../../components/NavIcons';
 import { APP_DISPLAY_NAME, APP_VERSION_LABEL } from '../../lib/appVersion';
+import { RANK_TIER_VISUALS } from '../../lib/rankTier';
 import { useApp } from '../../store/AppContext';
+import { RankTierBadge } from '../minigame/LeaderboardPrimitives';
+import '../minigame/ArcadeLeaderboard.scss';
 import {
   AccountDivider,
   AccountGroupCard,
@@ -70,6 +81,8 @@ export function ProfileScreen() {
   const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [appearanceSheetOpen, setAppearanceSheetOpen] = useState(false);
   const [userIdCopied, setUserIdCopied] = useState(false);
+  const [serverRanks, setServerRanks] = useState<ArcadeProfileRanksResponse | null>(null);
+  const [ranksOfflineFallback, setRanksOfflineFallback] = useState(false);
 
   const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
@@ -112,6 +125,32 @@ export function ProfileScreen() {
       cancelled = true;
     };
   }, [auth.isLoggedIn]);
+
+  const effectiveGuestToken = auth.isLoggedIn
+    ? null
+    : guestProfile?.guestToken || readStoredGuestToken();
+
+  const fetchServerRanks = useCallback(async () => {
+    'background only';
+    try {
+      const data = await getArcadeProfileRanks({
+        authToken: auth.token,
+        guestToken: effectiveGuestToken,
+      });
+      if (isMountedRef.current) {
+        setServerRanks(data);
+        setRanksOfflineFallback(false);
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setRanksOfflineFallback(true);
+      }
+    }
+  }, [auth.token, effectiveGuestToken]);
+
+  useEffect(() => {
+    void fetchServerRanks();
+  }, [fetchServerRanks]);
 
   const { refreshProfile } = auth;
   useEffect(() => {
@@ -180,6 +219,7 @@ export function ProfileScreen() {
       if (isMountedRef.current && res.claimed) {
         setHasClaimableGuest(false);
         setClaimBanner({ text: t('minigame.claimedSuccess') });
+        void fetchServerRanks();
       }
     } catch {
       if (isMountedRef.current) {
@@ -188,7 +228,7 @@ export function ProfileScreen() {
     } finally {
       if (isMountedRef.current) setClaimingGuest(false);
     }
-  }, [claimingGuest, auth.token, t]);
+  }, [claimingGuest, auth.token, t, fetchServerRanks]);
 
   const handleRauthySso = useCallback(async () => {
     'background only';
@@ -229,20 +269,134 @@ export function ProfileScreen() {
   const kittensLocal = readLocalKittensStats();
   const bomberLocal = readLocalBomberStats();
   const ludoLocal = readLocalLudoStats();
+  const baucuaLocal = readLocalBauCuaStats();
   const totalLocalMatches =
     monopolyLocal.gamesPlayed +
     gunnyLocal.gamesPlayed +
     unoLocal.matchesPlayed +
     kittensLocal.matchesPlayed +
     bomberLocal.matchesPlayed +
-    ludoLocal.matchesPlayed;
+    ludoLocal.matchesPlayed +
+    baucuaLocal.matchesPlayed;
   const totalLocalWins =
     monopolyLocal.wins +
     gunnyLocal.wins +
     unoLocal.wins +
     kittensLocal.wins +
     bomberLocal.wins +
-    ludoLocal.wins;
+    ludoLocal.wins +
+    baucuaLocal.wins;
+
+  const localGameSummary: Record<MinigameKind, { elo: number; matches: number; wins: number }> = {
+    monopoly: { elo: monopolyLocal.elo, matches: monopolyLocal.gamesPlayed, wins: monopolyLocal.wins },
+    gunny: { elo: gunnyLocal.elo, matches: gunnyLocal.gamesPlayed, wins: gunnyLocal.wins },
+    uno: { elo: unoLocal.eloRating, matches: unoLocal.matchesPlayed, wins: unoLocal.wins },
+    kittens: { elo: kittensLocal.eloRating, matches: kittensLocal.matchesPlayed, wins: kittensLocal.wins },
+    bomber: { elo: bomberLocal.eloRating, matches: bomberLocal.matchesPlayed, wins: bomberLocal.wins },
+    ludo: { elo: ludoLocal.eloRating, matches: ludoLocal.matchesPlayed, wins: ludoLocal.wins },
+    baucua: { elo: baucuaLocal.eloRating, matches: baucuaLocal.matchesPlayed, wins: baucuaLocal.wins },
+  };
+  const localPlayedElos = ARCADE_GAME_KEYS.filter((k) => localGameSummary[k].matches > 0).map(
+    (k) => localGameSummary[k].elo,
+  );
+  const localPower = computeArcadePower(localPlayedElos, totalLocalWins).arcadePower;
+  const overallServer = serverRanks?.overall ?? null;
+  const displayPower = overallServer?.arcadePower ?? localPower;
+  const displayTier = overallServer?.rankTier ?? computeRankTier(displayPower);
+  const displayRank = overallServer?.rank ?? 0;
+  const displayMatches = overallServer?.totalMatches ?? totalLocalMatches;
+  const displayWins = overallServer?.totalWins ?? totalLocalWins;
+  const displayWinRate = formatWinRate(displayWins, displayMatches, overallServer?.winRate);
+  const tierVisual = RANK_TIER_VISUALS[displayTier.id];
+
+  const GAME_NAME_KEY: Record<MinigameKind, string> = {
+    monopoly: 'minigame.switchMonopoly',
+    gunny: 'minigame.switchGunny',
+    uno: 'minigame.switchUno',
+    kittens: 'minigame.switchKittens',
+    bomber: 'minigame.switchBomber',
+    ludo: 'minigame.switchLudo',
+    baucua: 'minigame.switchBaucua',
+  };
+
+  const renderArcadeRankCard = () => (
+    <view className="card-surface profile-rank-card">
+      <view className="profile-rank-head">
+        <view className="profile-rank-title-row">
+          <NavIcon name="crown" size={16} color="#ca8a04" filled={true} />
+          <text className="profile-rank-title">{t('minigame.lb.profileRankTitle')}</text>
+        </view>
+        <RankTierBadge tier={displayTier} size="sm" />
+      </view>
+
+      <view className="profile-rank-summary-row">
+        <view className="minigame-self-rank-left">
+          <text className="profile-rank-big">
+            {displayRank > 0
+              ? t('minigame.rankHash', { rank: displayRank })
+              : t('minigame.unranked')}
+          </text>
+          <text className="profile-rank-sub">
+            {`${t('minigame.lb.powerVal', { power: displayPower })} | ${t('minigame.winsGames', {
+              wins: displayWins,
+              games: displayMatches,
+            })} (${displayWinRate})`}
+          </text>
+        </view>
+        {serverRanks && serverRanks.totalArcadePlayers > 0 && (
+          <view className="lb-total-pill">
+            <text className="lb-total-pill-text">
+              {t('minigame.lb.totalPlayers', { count: serverRanks.totalArcadePlayers })}
+            </text>
+          </view>
+        )}
+      </view>
+
+      <view className="lb-tier-progress-wrap">
+        <view className="lb-tier-progress-track">
+          <view
+            className="lb-tier-progress-fill"
+            style={{
+              width: `${Math.max(4, Math.min(100, displayTier.progressPct))}%`,
+              backgroundColor: tierVisual.accentHex,
+            }}
+          />
+        </view>
+      </view>
+
+      <view className="lb-six-game-grid">
+        {ARCADE_GAME_KEYS.map((gameKey) => {
+          const srv = serverRanks?.games[gameKey];
+          const loc = localGameSummary[gameKey];
+          const gElo = srv ? srv.elo : loc.elo;
+          const gRank = srv && srv.ranked && srv.rank > 0 ? srv.rank : 0;
+          const gTier = srv ? srv.rankTier : computeRankTier(gElo);
+          return (
+            <view key={`pr-${gameKey}`} className="lb-six-game-tile">
+              <view className="lb-six-game-tile-head">
+                <text className="lb-six-game-name" text-maxline="1">
+                  {t(GAME_NAME_KEY[gameKey])}
+                </text>
+                <text className="lb-six-game-rank">
+                  {gRank > 0 ? t('minigame.rankHash', { rank: gRank }) : '--'}
+                </text>
+              </view>
+              <view className="lb-six-game-tile-head">
+                <RankTierBadge tier={gTier} size="sm" />
+                <text className="lb-six-game-meta">
+                  {t('minigame.eloLabel', { elo: gElo })}
+                </text>
+              </view>
+            </view>
+          );
+        })}
+      </view>
+
+      {ranksOfflineFallback && !serverRanks && (
+        <text className="profile-rank-offline-note">{t('minigame.lb.profileOfflineNote')}</text>
+      )}
+    </view>
+  );
 
   const cleanUsername = auth.user?.username?.trim() || '';
   const displayName = auth.isLoggedIn
@@ -330,6 +484,8 @@ export function ProfileScreen() {
                   </view>
                 )}
               </view>
+
+              {renderArcadeRankCard()}
 
               <view className="card-surface auth-card">
                 <view className="auth-brand-header">
@@ -518,6 +674,8 @@ export function ProfileScreen() {
                   </view>
                 )}
               </view>
+
+              {renderArcadeRankCard()}
 
               <AccountSection label={t('pages.profile.sectionSystem')}>
                 <AccountGroupCard>

@@ -1,4 +1,9 @@
 import {
+  getBossProximityThreshold,
+  getHazardTelegraphDetailVi,
+  getHazardZonesContainingActor,
+} from './gunnyBossFeedback';
+import {
   GUNNY_WORLD,
   type BossId,
   type GunnyActor,
@@ -209,19 +214,38 @@ export function ingestBossVfxEvents(
         break;
 
       case 'magma_shield':
+      case 'cryo_shield':
+      case 'dragon_shield':
         vfx.effects.push({
           kind: 'shield_pulse',
           x,
           y,
-          radius: 130,
-          width: 8,
-          color: palette.primary,
-          secondaryColor: palette.secondary,
+          radius: 135,
+          width: 9,
+          color: ev.kind === 'cryo_shield' ? '#38bdf8' : ev.kind === 'dragon_shield' ? '#a855f7' : palette.primary,
+          secondaryColor: ev.kind === 'cryo_shield' ? '#e0f2fe' : palette.secondary,
           life: 0,
-          maxLife: 0.85,
+          maxLife: 0.95,
         });
         maxShake = Math.max(maxShake, 10);
         pushCue('boss_telegraph');
+        break;
+
+      case 'shield_break':
+      case 'rage_interrupt':
+        vfx.effects.push({
+          kind: 'shockwave',
+          x,
+          y,
+          radius: 230,
+          width: 10,
+          color: '#38bdf8',
+          secondaryColor: '#fef08a',
+          life: 0,
+          maxLife: 0.85,
+        });
+        maxShake = Math.max(maxShake, 13);
+        pushCue('boss_shield_break');
         break;
 
       case 'rage_charge':
@@ -242,44 +266,35 @@ export function ingestBossVfxEvents(
         pushCue('boss_warn');
         break;
 
-      case 'rage_interrupt':
-        vfx.effects.push({
-          kind: 'shockwave',
-          x,
-          y,
-          radius: 220,
-          width: 9,
-          color: '#38bdf8',
-          secondaryColor: '#fef08a',
-          life: 0,
-          maxLife: 0.75,
-        });
-        maxShake = Math.max(maxShake, 12);
-        pushCue('boss_shield_break');
-        break;
-
       case 'rage_wipe':
       case 'quake':
+      case 'frost_nova':
       case 'shatter':
       case 'proximity_slam':
       case 'bombling_explode':
+      case 'minion_melee':
         vfx.effects.push({
           kind: 'shockwave',
           x,
           y,
-          radius: ev.kind === 'rage_wipe' ? 540 : 280,
+          radius:
+            ev.kind === 'rage_wipe'
+              ? 540
+              : ev.kind === 'minion_melee'
+                ? 135
+                : 280,
           width: ev.kind === 'rage_wipe' ? 16 : 9,
-          color: ev.kind === 'shatter' ? '#38bdf8' : palette.primary,
-          secondaryColor: '#fef08a',
+          color: ev.kind === 'shatter' || ev.kind === 'frost_nova' ? '#38bdf8' : palette.primary,
+          secondaryColor: ev.kind === 'frost_nova' ? '#e0f2fe' : '#fef08a',
           life: 0,
-          maxLife: ev.kind === 'rage_wipe' ? 1.1 : 0.75,
+          maxLife: ev.kind === 'rage_wipe' ? 1.15 : 0.85,
         });
         if (ev.kind === 'rage_wipe') {
           vfx.tintColor = 'rgba(220, 38, 38, 0.42)';
           vfx.tintAlpha = 1.0;
         }
-        maxShake = Math.max(maxShake, ev.kind === 'rage_wipe' ? 24 : 16);
-        pushCue('boss_quake_heavy');
+        maxShake = Math.max(maxShake, ev.kind === 'rage_wipe' ? 24 : ev.kind === 'minion_melee' ? 8 : 16);
+        pushCue(ev.kind === 'minion_melee' ? 'explosion' : 'boss_quake_heavy');
         break;
 
       case 'boss_wave_spawn':
@@ -346,20 +361,44 @@ export function drawHazardZones(
   ctx: CanvasRenderingContext2D,
   zones: GunnyHazardZone[] | undefined,
   nowSec: number,
+  myActor?: GunnyActor | null,
+  boss?: GunnyActor | null,
 ): void {
-  if (!zones || zones.length === 0) return;
   const pulse = 0.55 + 0.45 * Math.sin(nowSec * 7.5);
+
+  // Pulsing Proximity Slam danger line when player nears Boss
+  if (boss && boss.alive && myActor && myActor.alive && Math.abs(myActor.x - boss.x) <= 290) {
+    const lineX = boss.bossId === 'ant_queen' ? 1140 : boss.x - getBossProximityThreshold(boss);
+    ctx.save();
+    ctx.strokeStyle = `rgba(244, 63, 94, ${(0.55 + pulse * 0.45).toFixed(2)})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(lineX, Math.max(80, boss.y - 220));
+    ctx.lineTo(lineX, boss.y + 30);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fda4af';
+    ctx.fillText('VÙNG CẬN CHIẾN', lineX, Math.max(96, boss.y - 226));
+    ctx.restore();
+  }
+
+  if (!zones || zones.length === 0) return;
+  const dangerSet = new Set(getHazardZonesContainingActor(myActor ?? null, zones).map((z) => z.id));
 
   for (const zone of zones) {
     ctx.save();
-    const isIce = zone.kind === 'frost_nova';
-    const isLaser = zone.kind === 'laser';
-    const strokeHex = isIce ? '#38bdf8' : isLaser ? '#c084fc' : '#ef4444';
+    const isIce = zone.kind === 'frost_nova' || (boss?.bossId === 'frost_empress' && zone.kind === 'laser');
+    const isLaser = zone.kind === 'laser' && !isIce;
+    const playerInside = dangerSet.has(zone.id);
+    const strokeHex = playerInside ? '#fb7185' : isIce ? '#38bdf8' : isLaser ? '#c084fc' : '#ef4444';
     const fillRgba = isIce
-      ? `rgba(56, 189, 248, ${(0.14 + pulse * 0.14).toFixed(3)})`
+      ? `rgba(56, 189, 248, ${(0.16 + pulse * 0.16).toFixed(3)})`
       : isLaser
-        ? `rgba(192, 132, 252, ${(0.14 + pulse * 0.14).toFixed(3)})`
-        : `rgba(239, 68, 68, ${(0.16 + pulse * 0.16).toFixed(3)})`;
+        ? `rgba(192, 132, 252, ${(0.16 + pulse * 0.16).toFixed(3)})`
+        : `rgba(239, 68, 68, ${(0.18 + pulse * 0.18).toFixed(3)})`;
 
     if (zone.kind === 'flame_sweep' || zone.kind === 'laser') {
       const halfW = Math.max(48, (zone.width ?? zone.radius * 2) / 2);
@@ -371,7 +410,7 @@ export function drawHazardZones(
       ctx.fillRect(zone.x - halfW, topY, halfW * 2, zone.y + 40 - topY);
 
       ctx.strokeStyle = strokeHex;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = playerInside ? 4.5 : 3;
       ctx.setLineDash([10, 7]);
       ctx.strokeRect(zone.x - halfW, zone.y - 16, halfW * 2, 32);
       ctx.setLineDash([]);
@@ -390,7 +429,7 @@ export function drawHazardZones(
       ctx.fill();
 
       ctx.strokeStyle = strokeHex;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = playerInside ? 4.5 : 3;
       ctx.setLineDash([9, 6]);
       ctx.beginPath();
       ctx.ellipse(zone.x, zone.y, zone.radius, Math.max(20, zone.radius * 0.28), 0, 0, Math.PI * 2);
@@ -398,26 +437,76 @@ export function drawHazardZones(
       ctx.setLineDash([]);
     }
 
-    // Countdown warning badge
-    const badgeY = Math.max(48, zone.y - 46);
-    const badgeText = `${zone.kind === 'frost_nova' ? 'BĂNG' : zone.kind === 'laser' ? 'TIA' : 'NGUY'} ${zone.turnsLeft}T`;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    // Full Vietnamese telegraph damage & debuff badge (+ NÉ NGAY! alert if player stands inside)
+    const badgeY = Math.max(54, zone.y - 52);
+    const detailText = `${getHazardTelegraphDetailVi(zone)} · ${zone.turnsLeft}T`;
+    ctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    const textW = Math.max(96, Math.min(240, detailText.length * 6.4 + 20));
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.strokeStyle = strokeHex;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect?.(zone.x - 38, badgeY - 12, 76, 22, 11);
+    ctx.roundRect?.(zone.x - textW / 2, badgeY - 12, textW, 22, 11);
     if (!ctx.roundRect) {
-      ctx.rect(zone.x - 38, badgeY - 12, 76, 22);
+      ctx.rect(zone.x - textW / 2, badgeY - 12, textW, 22);
     }
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef08a';
-    ctx.fillText(badgeText, zone.x, badgeY + 3);
+    ctx.fillText(detailText, zone.x, badgeY + 3);
+
+    if (playerInside) {
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.roundRect?.(zone.x - 46, badgeY - 38, 92, 22, 11);
+      if (!ctx.roundRect) ctx.rect(zone.x - 46, badgeY - 38, 92, 22);
+      ctx.fill();
+      ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('⚠ NÉ NGAY!', zone.x, badgeY - 23);
+    }
     ctx.restore();
   }
+}
+
+export function drawOffscreenWeakPointArrow(
+  ctx: CanvasRenderingContext2D,
+  boss: GunnyActor | null,
+  camX: number,
+  camY: number,
+  zoom: number,
+  cw: number,
+  ch: number,
+  nowSec: number,
+): void {
+  if (!boss || !boss.alive || boss.rageState !== 'charging') return;
+  const wpX = boss.x + (boss.facing === -1 ? -46 : 12);
+  const wpY = boss.y - boss.hitboxHeight - 44;
+  const screenX = (wpX - camX) * zoom + cw / 2;
+  const screenY = (wpY - camY) * zoom + ch / 2;
+  if (screenX >= 24 && screenX <= cw - 24 && screenY >= 24 && screenY <= ch - 24) return;
+
+  const isRight = screenX > cw / 2;
+  const clampedY = Math.max(88, Math.min(ch - 96, screenY));
+  const pillX = isRight ? cw - 122 : 12;
+  const pulse = 0.78 + 0.22 * Math.sin(nowSec * 10);
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.fillStyle = '#b91c1c';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect?.(pillX, clampedY - 14, 110, 28, 14);
+  if (!ctx.roundRect) ctx.rect(pillX, clampedY - 14, 110, 28);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText(isRight ? 'ĐIỂM YẾU x1.6 →' : '← ĐIỂM YẾU x1.6', pillX + 55, clampedY + 4);
+  ctx.restore();
 }
 
 export function drawBossAurasAndShields(
@@ -431,29 +520,30 @@ export function drawBossAurasAndShields(
   const baseRad = Math.max(actor.hitboxHalfW, actor.hitboxHeight * 0.55) + 18;
   const palette = resolveBossPalette(actor.bossId);
 
-  // 1. Phase 2/3 & Enrage Swirling Aura
+  // 1. Distinct Elemental Auras across Phase 1, 2, 3 & Enrage
   const phase = actor.bossPhase ?? 1;
-  if (phase >= 2 || actor.bossEnraged) {
-    const pulse = 1 + Math.sin(nowSec * (actor.bossEnraged ? 11 : 6)) * 0.08;
+  {
+    const pulse = 1 + Math.sin(nowSec * (actor.bossEnraged ? 11 : phase >= 2 ? 6.5 : 3.4)) * (phase >= 2 ? 0.09 : 0.05);
+    const auraScale = actor.bossEnraged ? 1.52 : phase >= 2 ? 1.38 : 1.15;
     ctx.save();
-    const grad = ctx.createRadialGradient(cx, cy, baseRad * 0.3, cx, cy, baseRad * 1.45 * pulse);
+    const grad = ctx.createRadialGradient(cx, cy, baseRad * 0.25, cx, cy, baseRad * auraScale * pulse);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.65, actor.bossEnraged ? 'rgba(239, 68, 68, 0.28)' : palette.tint);
+    grad.addColorStop(0.65, actor.bossEnraged ? 'rgba(239, 68, 68, 0.34)' : palette.tint);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(cx, cy, baseRad * 1.45 * pulse, 0, Math.PI * 2);
+    ctx.arc(cx, cy, baseRad * auraScale * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Orbiting energy motes
-    const moteCount = actor.bossEnraged ? 8 : 5;
+    // Orbiting elemental motes (P1: 3 subtle, P2: 6 bright, P3 Enraged: 9 intense)
+    const moteCount = actor.bossEnraged ? 9 : phase >= 2 ? 6 : 3;
     for (let i = 0; i < moteCount; i += 1) {
-      const ang = nowSec * (actor.bossEnraged ? 3.4 : 2.1) + (i * Math.PI * 2) / moteCount;
-      const mx = cx + Math.cos(ang) * (baseRad * 1.08);
+      const ang = nowSec * (actor.bossEnraged ? 3.5 : phase >= 2 ? 2.2 : 1.2) + (i * Math.PI * 2) / moteCount;
+      const mx = cx + Math.cos(ang) * (baseRad * (phase >= 2 ? 1.1 : 0.96));
       const my = cy + Math.sin(ang) * (baseRad * 0.72);
       ctx.fillStyle = i % 2 === 0 ? palette.primary : palette.secondary;
       ctx.beginPath();
-      ctx.arc(mx, my, actor.bossEnraged ? 5 : 3.5, 0, Math.PI * 2);
+      ctx.arc(mx, my, actor.bossEnraged ? 5.2 : phase >= 2 ? 3.8 : 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

@@ -2,6 +2,12 @@ import {
   getNativeStorageItem,
   setNativeStorageItem,
 } from '../lib/nativeStorage';
+import {
+  computeWinRate,
+  normalizeLeaderboardRank,
+  normalizeRankTier,
+  type RankTierInfo,
+} from '../lib/rankTier';
 import type { LanguageCode, ThemeMode, ThemePresetId } from '../types/models';
 import { readStoredGuestToken } from './minigames';
 import {
@@ -11,13 +17,24 @@ import {
   getNativeModulesRuntime,
 } from './runtime';
 
+export const KITTENS_MIN_PLAYERS = 2;
+export const KITTENS_MAX_PLAYERS = 10;
 export type KittensGameMode = 'classic' | 'imploding' | 'chaos';
 export type KittensTableThemeId = 'cat_cafe' | 'neon_lab' | 'bomb_bunker';
 export type KittensAvatarId = 'bomber' | 'defuser' | 'ninja' | 'wizard' | 'taco' | 'king';
 export type KittensAiDifficulty = 'easy' | 'medium' | 'hard';
-export type KittensPlayerCount = 2 | 3 | 4 | 5;
+export type KittensPlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type KittensTurnTimeoutSec = 15 | 20 | 30;
 export type KittensLeaderboardModeFilter = 'all' | KittensGameMode;
+export type KittensLeaderboardPlayerFilter = 'all' | 'member' | 'guest';
+export type KittensLeaderboardSort =
+  | 'elo'
+  | 'wins'
+  | 'chaos_wins'
+  | 'defuses_used'
+  | 'nopes_played'
+  | 'combos_played'
+  | 'best_streak';
 
 export interface KittensModeOption {
   id: KittensGameMode;
@@ -66,6 +83,7 @@ export interface KittensLeaderboardEntry {
   matchesPlayed: number;
   wins: number;
   losses: number;
+  winRate: number;
   classicWins: number;
   implodingWins: number;
   chaosWins: number;
@@ -74,6 +92,7 @@ export interface KittensLeaderboardEntry {
   combosPlayed: number;
   currentStreak: number;
   bestStreak: number;
+  rankTier: RankTierInfo;
   lastPlayedAt?: string | null;
 }
 
@@ -81,7 +100,10 @@ export interface KittensLeaderboardResponse {
   entries: KittensLeaderboardEntry[];
   myEntry: KittensLeaderboardEntry | null;
   total: number;
+  filter: KittensLeaderboardPlayerFilter;
   mode: KittensLeaderboardModeFilter;
+  sort: KittensLeaderboardSort;
+  search: string;
   limit: number;
   offset: number;
 }
@@ -209,10 +231,10 @@ export const KITTENS_DEFAULT_NOPE_WINDOW_MS = 4000;
 
 export const KITTENS_MODE_OPTIONS: ReadonlyArray<KittensModeOption> = [
   {
-    id: 'classic', nameVi: 'Bản Gốc 56 Lá', nameEn: 'Base Original', nameJa: 'クラシック公式',
-    descVi: 'Mèo Nổ kinh điển 2-5 người: Gỡ Bom, Nope chồng lệnh, Combo 2/3/5 lá',
-    descEn: 'Official 2-5P deck: Defuse, stackable Nope wars, 2/3/5-card combos',
-    descJa: '公式2-5人戦: 解除・Nope連打・2/3/5枚コンボの王道ルール',
+    id: 'classic', nameVi: 'Bản Gốc', nameEn: 'Base Original', nameJa: 'クラシック公式',
+    descVi: 'Mèo Nổ kinh điển 2-10 người (Party Pack x2 từ 6P): Gỡ Bom, Nope chồng lệnh, Combo 2/3/5 lá',
+    descEn: 'Official 2-10P deck: Defuse, stackable Nope wars, 2/3/5-card combos',
+    descJa: '公式2-10人戦: 解除・Nope連打・2/3/5枚コンボの王道ルール',
     deckSize: 56, defaultTheme: 'cat_cafe', accent: '#ea580c',
   },
   {
@@ -320,10 +342,20 @@ export function normalizeKittensAiDifficulty(raw: unknown): KittensAiDifficulty 
 
 export function normalizeKittensMaxPlayers(raw: unknown): KittensPlayerCount {
   const n = Math.round(asNumber(raw, 4));
-  if (n <= 2) return 2;
-  if (n === 3) return 3;
-  if (n >= 5) return 5;
-  return 4;
+  return Math.max(KITTENS_MIN_PLAYERS, Math.min(KITTENS_MAX_PLAYERS, n)) as KittensPlayerCount;
+}
+
+export function getKittensDeckSizeForPlayers(mode: KittensGameMode, numPlayers: number): number {
+  const safeBase = mode === 'chaos' ? 78 : mode === 'imploding' ? 65 : 46;
+  const scale = numPlayers >= 6 ? 2 : 1;
+  const defuses = numPlayers <= 2 ? 4 : numPlayers <= 5 ? 6 : numPlayers + 2;
+  const hazards =
+    mode === 'imploding'
+      ? Math.max(1, numPlayers - 2) + 1
+      : mode === 'chaos'
+        ? (numPlayers >= 6 ? numPlayers + 1 : numPlayers) + 1
+        : Math.max(1, numPlayers - 1);
+  return safeBase * scale + defuses + hazards;
 }
 
 export function normalizeKittensTurnTimeout(raw: unknown): KittensTurnTimeoutSec {
@@ -349,19 +381,23 @@ function normalizeKittensLeaderboardEntry(
   const rec = asRecord(raw);
   if (!rec) return null;
   const playerType = rec.playerType === 'guest' ? 'guest' : 'user';
+  const eloRating = Math.max(100, Math.round(asNumber(rec.eloRating ?? rec.elo, 1200)));
+  const matchesPlayed = Math.max(0, asNumber(rec.matchesPlayed ?? rec.gamesPlayed, 0));
+  const wins = Math.max(0, asNumber(rec.wins, 0));
   return {
-    rank: Math.max(1, asNumber(rec.rank, fallbackRank)),
+    rank: normalizeLeaderboardRank(rec.rank, fallbackRank),
     playerType,
     playerId: asString(rec.playerId || rec.id),
     displayName: asString(rec.displayName || rec.username, 'Kittens Player'),
     username: asString(rec.username) || null,
     avatarUrl: asString(rec.avatarUrl) || null,
     avatarSeed: asString(rec.avatarSeed) || null,
-    eloRating: asNumber(rec.eloRating ?? rec.elo, 1200),
-    peakElo: asNumber(rec.peakElo ?? rec.eloRating ?? rec.elo, 1200),
-    matchesPlayed: Math.max(0, asNumber(rec.matchesPlayed ?? rec.gamesPlayed, 0)),
-    wins: Math.max(0, asNumber(rec.wins, 0)),
-    losses: Math.max(0, asNumber(rec.losses, 0)),
+    eloRating,
+    peakElo: Math.max(eloRating, Math.round(asNumber(rec.peakElo ?? rec.eloRating ?? rec.elo, eloRating))),
+    matchesPlayed,
+    wins,
+    losses: Math.max(0, asNumber(rec.losses, Math.max(0, matchesPlayed - wins))),
+    winRate: computeWinRate(wins, matchesPlayed, rec.winRate),
     classicWins: Math.max(0, asNumber(rec.classicWins, 0)),
     implodingWins: Math.max(0, asNumber(rec.implodingWins, 0)),
     chaosWins: Math.max(0, asNumber(rec.chaosWins, 0)),
@@ -370,6 +406,7 @@ function normalizeKittensLeaderboardEntry(
     combosPlayed: Math.max(0, asNumber(rec.combosPlayed, 0)),
     currentStreak: Math.max(0, asNumber(rec.currentStreak, 0)),
     bestStreak: Math.max(0, asNumber(rec.bestStreak, 0)),
+    rankTier: normalizeRankTier(rec.rankTier, eloRating),
     lastPlayedAt: asString(rec.lastPlayedAt) || null,
   };
 }
@@ -544,7 +581,9 @@ export function recordLocalKittensResult(
 }
 
 export interface FetchKittensLeaderboardParams {
+  filter?: KittensLeaderboardPlayerFilter;
   mode?: KittensLeaderboardModeFilter;
+  sort?: KittensLeaderboardSort;
   search?: string;
   limit?: number;
   offset?: number;
@@ -556,12 +595,17 @@ export async function getKittensLeaderboard(
   params: FetchKittensLeaderboardParams = {},
 ): Promise<KittensLeaderboardResponse> {
   'background only';
+  const filter = params.filter ?? 'all';
   const mode = params.mode ?? 'all';
+  const sort = params.sort ?? 'elo';
+  const search = params.search?.trim().slice(0, 40) ?? '';
   const limit = params.limit ?? 20;
   const offset = params.offset ?? 0;
   const parts = [`limit=${limit}`, `offset=${offset}`];
+  if (filter !== 'all') parts.push(`filter=${encodeURIComponent(filter)}`);
   if (mode !== 'all') parts.push(`mode=${encodeURIComponent(mode)}`);
-  if (params.search?.trim()) parts.push(`search=${encodeURIComponent(params.search.trim())}`);
+  if (sort !== 'elo') parts.push(`sort=${encodeURIComponent(sort)}`);
+  if (search) parts.push(`search=${encodeURIComponent(search)}`);
 
   const raw = await apiRequest<unknown>(
     `${API_ENDPOINTS.MINIGAMES}/kittens/leaderboard?${parts.join('&')}`,
@@ -588,7 +632,10 @@ export async function getKittensLeaderboard(
     entries,
     myEntry,
     total: asNumber(rec?.total, entries.length),
+    filter,
     mode,
+    sort,
+    search,
     limit,
     offset,
   };

@@ -499,4 +499,80 @@ describe('KittensGameOverlay interactive UI, Nope banner, Defuse/Alter modals, b
     expect(container.querySelector('[data-testid="kittens-game-overlay"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-testid^="ek-seat-"]').length).toBe(4);
   });
+
+  it('supports 10-player Party Pack bridge mount, horizontal opponent rail, alive counter, 2-col target grid, and 10P server snapshot', async () => {
+    const cfg10 = makeBaseKittensConfig({ mode: 'classic', maxPlayers: 10 });
+    const seeded10 = createLocalKittensMatchFromOverlay(cfg10, 9101);
+    seeded10.phase = 'waiting_turn';
+    seeded10.currentPlayerIndex = 0;
+    seeded10.players[0].hand = [
+      makeKittensCard('favor', 901),
+      makeKittensCard('defuse', 902),
+    ];
+    syncDerivedKittensState(seeded10);
+
+    act(() => {
+      root!.render(
+        <KittensGameOverlay
+          config={{
+            ...cfg10,
+            initialState: {
+              id: 'local-ek-10p',
+              maxPlayers: 10,
+              myActorId: 'p-self',
+              gameState: seeded10,
+            } as unknown as Record<string, unknown>,
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await flushMicrotasks();
+
+    const oppLayer = container.querySelector('[data-testid="ek-opponents-layer"]');
+    expect(oppLayer?.getAttribute('data-layout')).toBe('party');
+    expect(container.querySelectorAll('[data-testid^="ek-seat-"]').length).toBe(9);
+    expect(container.querySelector('[data-testid="ek-party-pack-badge"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="ek-alive-counter"]')?.textContent).toContain('10/10');
+
+    // Click Favor card -> opens 2-column grid target picker for 9 opponents!
+    const favorCard = container.querySelector('[data-testid="ek-hand-card-favor_901"]') as HTMLElement;
+    expect(favorCard).not.toBeNull();
+    act(() => {
+      favorCard.click();
+    });
+    await flushMicrotasks();
+
+    const targetList = container.querySelector('[data-testid="ek-target-list"]');
+    expect(targetList?.getAttribute('data-grid')).toBe('true');
+    expect(targetList?.querySelectorAll('.ek-target-option').length).toBe(9);
+
+    // Server snapshot normalization preserves maxPlayers: 10, deckScale: 2, isPartyPack: true
+    const snap10 = normalizeServerKittensSnapshot({
+      room: {
+        id: 'room-10p',
+        code: 'PTY10',
+        status: 'playing',
+        mode: 'chaos',
+        maxPlayers: 10,
+        gameState: {
+          matchId: 'm-10p',
+          mode: 'chaos',
+          totalDeckSize: 180,
+          deckScale: 2,
+          isPartyPack: true,
+          players: Array.from({ length: 10 }, (_, idx) => ({
+            id: `p-${idx}`,
+            displayName: `Cat ${idx + 1}`,
+            hand: [],
+            cardCount: 8,
+            alive: true,
+          })),
+        },
+      },
+    });
+    expect(snap10?.maxPlayers).toBe(10);
+    expect(snap10?.gameState?.deckScale).toBe(2);
+    expect(snap10?.gameState?.isPartyPack).toBe(true);
+  });
 });

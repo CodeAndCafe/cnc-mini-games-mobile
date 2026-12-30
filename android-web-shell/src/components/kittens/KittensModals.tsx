@@ -424,7 +424,11 @@ export function KittensModals({
           <div className="ek-modal-card">
             <h3 className="ek-modal-title">{strings.pickTargetTitle}</h3>
             <p className="ek-modal-desc">{strings.pickTargetDesc}</p>
-            <div className="ek-target-list">
+            <div
+              className={`ek-target-list${targetCandidates.length >= 5 ? ' ek-target-list--grid' : ''}`}
+              data-testid="ek-target-list"
+              data-grid={targetCandidates.length >= 5 ? 'true' : 'false'}
+            >
               {targetCandidates.map((opp) => (
                 <button
                   key={opp.id}
@@ -574,6 +578,9 @@ export function KittensModals({
               <span className="ek-rule-badge">
                 {state.totalDeckSize} {strings.cardsSuffix}
               </span>
+              {(state.isPartyPack || state.players.length >= 6) && (
+                <span className="ek-rule-badge ek-rule-badge--mode">Party Pack x2</span>
+              )}
             </div>
             <ul className="ek-rules-list">
               <li>💣 {strings.ruleCoreSummary}</li>

@@ -1,3 +1,4 @@
+import type { GameResultEnvelope } from '../../lib/gameResultVerifier';
 import { GUNNY_BOSS_ORDER, GUNNY_BOSSES } from './gunnyCatalog';
 import type {
   BossId,
@@ -6,6 +7,7 @@ import type {
   GunnyGameState,
   GunnyMutatorId,
   GunnyPveMode,
+  GunnyScoreReport,
   ItemId,
 } from './gunnyTypes';
 
@@ -220,22 +222,87 @@ export function makeBossScaledStats(
 }
 
 export function getPhaseTransitionShieldEvent(boss: GunnyActor, nextPhase: number): GunnyBossEvent {
-  const shieldMax = boss.bossShieldMaxHp ?? 800;
+  const shieldMax = boss.bossShieldMaxHp ?? 650;
   boss.bossShieldHp = shieldMax;
-  const label =
-    boss.bossId === 'frost_empress'
-      ? `${boss.name} kích hoạt Khiên Băng Pha ${nextPhase} (${shieldMax} HP)!`
-      : boss.bossId === 'sky_dragon'
-        ? `${boss.name} dựng Khiên Vảy Rồng Pha ${nextPhase} (${shieldMax} HP)!`
-        : `${boss.name} kích hoạt Khiên Dung Nham Pha ${nextPhase} (${shieldMax} HP)!`;
+  const isFrost = boss.bossId === 'frost_empress';
+  const isDragon = boss.bossId === 'sky_dragon';
+  const kind = isFrost ? 'cryo_shield' : isDragon ? 'dragon_shield' : 'magma_shield';
+  const label = isFrost
+    ? `${boss.name} kích hoạt Khiên Băng Pha ${nextPhase} (${shieldMax} HP)!`
+    : isDragon
+      ? `${boss.name} dựng Khiên Vảy Rồng Pha ${nextPhase} (${shieldMax} HP)!`
+      : `${boss.name} kích hoạt Khiên Dung Nham Pha ${nextPhase} (${shieldMax} HP)!`;
   return {
-    kind: 'magma_shield',
+    kind,
     label,
+    mechanicSummaryVi: label,
     x: boss.x,
     y: boss.y - boss.hitboxHeight * 0.5,
     radius: Math.max(boss.hitboxHalfW + 32, 86),
     phase: nextPhase,
     intensity: 'heavy',
     sfxCue: 'boss_phase_roar',
+  };
+}
+
+export function buildGunnyScoreReport(
+  state: GunnyGameState,
+  myActorId: string | null,
+  verifiedResult?: GameResultEnvelope | null,
+): GunnyScoreReport {
+  const me = myActorId ? state.actors.find((a) => a.id === myActorId) ?? null : null;
+  const isDraw = verifiedResult ? verifiedResult.isDraw : state.winnerTeam === null;
+  const won = isDraw
+    ? false
+    : verifiedResult
+      ? verifiedResult.outcome === 'win'
+      : Boolean(me && state.winnerTeam === me.team);
+  const damageDealt = me?.damageDealt ?? 0;
+  const pitKos = me?.pitKos ?? 0;
+  const bossCleared = Boolean(state.bossCleared && won);
+  const myStanding =
+    verifiedResult && myActorId
+      ? verifiedResult.standings.find((s) => s.playerId === myActorId) ?? null
+      : null;
+  const modeMods = getPveModeModifiers(state.pveMode, state.bossRushCount ?? 3);
+  const speedBonus =
+    bossCleared && state.pveMode === 'timed_raid' && (state.raidTurnLimit ?? 20) > 0
+      ? Math.max(0, (state.raidTurnLimit ?? 20) - (state.raidTurnsUsed ?? 0)) * 120
+      : 0;
+  const score =
+    myStanding?.score ??
+    Math.round(
+      (Math.round(damageDealt * 1.4) +
+        pitKos * 600 +
+        (bossCleared ? 1800 : 0) +
+        (won ? 900 : isDraw ? 500 : 200) +
+        speedBonus) *
+        (state.mode === 'boss_raid' ? modeMods.scoreMult : 1.0),
+    );
+  const eloDelta =
+    myStanding?.eloDelta ??
+    (isDraw
+      ? 0
+      : won
+        ? bossCleared
+          ? state.pveMode === 'nightmare'
+            ? 42
+            : 32
+          : 24
+        : -14);
+
+  return {
+    game: 'gunny',
+    won,
+    isDraw,
+    score,
+    damageDealt,
+    pitKos,
+    bossCleared,
+    mode: state.mode,
+    ...(state.pveMode ? { pveMode: state.pveMode } : {}),
+    ...(state.pvpFormat ? { pvpFormat: state.pvpFormat } : {}),
+    eloDelta,
+    ...(verifiedResult ? { verifiedResult, dedupeKey: verifiedResult.dedupeKey } : {}),
   };
 }

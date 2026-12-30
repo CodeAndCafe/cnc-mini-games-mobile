@@ -3,8 +3,10 @@ import {
   buildHazardCards,
   buildSafeBaseDeck,
   getDefaultThemeForKittensMode,
+  getKittensDeckScale,
   getTotalDefuseCount,
   isHazardCard,
+  isKittensPartyPack,
   isSinglePlayableAction,
   KITTENS_AVATAR_ORDER,
   KITTENS_BOT_NAMES,
@@ -18,8 +20,10 @@ import {
   requiresTarget,
   shuffleKittensCards,
 } from './kittensDecks';
-import type {
-  CreateKittensMatchOptions,
+import {
+  KITTENS_MAX_PLAYERS,
+  KITTENS_MIN_PLAYERS,
+  type CreateKittensMatchOptions,
   KittensCard,
   KittensCardCode,
   KittensConservationResult,
@@ -472,11 +476,11 @@ export function syncDerivedKittensState(state: KittensMatchState): void {
 }
 
 export function createKittensMatch(opts: CreateKittensMatchOptions): KittensMatchState {
-  const n = Math.max(2, Math.min(5, opts.playerCount));
+  const n = Math.max(KITTENS_MIN_PLAYERS, Math.min(KITTENS_MAX_PLAYERS, opts.playerCount));
   const mode = opts.mode;
   const theme = opts.tableTheme ?? getDefaultThemeForKittensMode(mode);
   const seed = (opts.seed ?? Date.now()) >>> 0;
-  const shuffledSafe = shuffleKittensCards(buildSafeBaseDeck(mode), seed || 1);
+  const shuffledSafe = shuffleKittensCards(buildSafeBaseDeck(mode, n), seed || 1);
   let rngState = shuffledSafe.rngState;
   const safeDeck = shuffledSafe.cards;
 
@@ -541,6 +545,8 @@ export function createKittensMatch(opts: CreateKittensMatchOptions): KittensMatc
         ? opts.nopeWindowMs
         : KITTENS_DEFAULT_NOPE_WINDOW_MS,
     totalDeckSize,
+    deckScale: getKittensDeckScale(n),
+    isPartyPack: isKittensPartyPack(n),
     seed,
     rngState,
     phase: 'waiting_turn',

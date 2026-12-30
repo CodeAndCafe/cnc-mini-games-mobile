@@ -18,25 +18,23 @@ import {
   ArcadeGameDetailBar,
   type ActiveHubGame,
 } from './minigame/ArcadeGameCatalog';
+import { BaucuaHubCard } from './minigame/BaucuaHubCard';
+import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
 import { BomberHubCard } from './minigame/BomberHubCard';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
-import { BomberLobbySheet } from './minigame/BomberLobbySheet';
 import { GunnyHubCard } from './minigame/GunnyHubCard';
 import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
-import { GunnyLobbySheet } from './minigame/GunnyLobbySheet';
 import { KittensHubCard } from './minigame/KittensHubCard';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
-import { KittensLobbySheet } from './minigame/KittensLobbySheet';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
 import { LudoHubCard } from './minigame/LudoHubCard';
 import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
-import { LudoLobbySheet } from './minigame/LudoLobbySheet';
 import { MiniGameHubCard } from './minigame/MiniGameHubCard';
 import { MiniGameIdentityBar } from './minigame/MiniGameIdentityBar';
-import { RoomLobbySheet } from './minigame/RoomLobbySheet';
+import { MiniGameLobbySheets } from './minigame/MiniGameLobbySheets';
 import { UnoHubCard } from './minigame/UnoHubCard';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
-import { UnoLobbySheet } from './minigame/UnoLobbySheet';
+import { useBaucuaHubState } from './minigame/useBaucuaHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
 import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
@@ -49,7 +47,9 @@ import './minigame/UnoHub.scss';
 import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
+import './minigame/BaucuaHub.scss';
 import './minigame/ArcadeCatalog.scss';
+import './minigame/ArcadeLeaderboard.scss';
 
 export function MiniGameScreen() {
   if (__MAIN_THREAD__) return null;
@@ -142,6 +142,7 @@ export function MiniGameScreen() {
   const kittens = useKittensHubState({ ...sharedHubArgs, active: selectedGame === 'kittens' });
   const bomber = useBomberHubState({ ...sharedHubArgs, active: selectedGame === 'bomber' });
   const ludo = useLudoHubState({ ...sharedHubArgs, active: selectedGame === 'ludo' });
+  const baucua = useBaucuaHubState({ ...sharedHubArgs, active: selectedGame === 'baucua' });
 
   useEffect(() => {
     'background only';
@@ -152,6 +153,7 @@ export function MiniGameScreen() {
         if (payload?.game === 'kittens') return kittens.handleClosedEvent();
         if (payload?.game === 'bomber') return bomber.handleClosedEvent();
         if (payload?.game === 'ludo') return ludo.handleClosedEvent();
+        if (payload?.game === 'baucua') return baucua.handleClosedEvent();
         monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
@@ -160,6 +162,7 @@ export function MiniGameScreen() {
         if (evt.game === 'kittens') return kittens.handleScoreEvent(evt);
         if (evt.game === 'bomber') return bomber.handleScoreEvent(evt);
         if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
+        if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
         monopoly.handleScoreEvent(evt);
       },
     });
@@ -176,6 +179,8 @@ export function MiniGameScreen() {
     bomber.handleScoreEvent,
     ludo.handleClosedEvent,
     ludo.handleScoreEvent,
+    baucua.handleClosedEvent,
+    baucua.handleScoreEvent,
   ]);
 
   useEffect(() => {
@@ -185,7 +190,8 @@ export function MiniGameScreen() {
       !uno.lobbyOpen &&
       !kittens.lobbyOpen &&
       !bomber.lobbyOpen &&
-      !ludo.lobbyOpen
+      !ludo.lobbyOpen &&
+      !baucua.lobbyOpen
     ) {
       return;
     }
@@ -196,6 +202,7 @@ export function MiniGameScreen() {
       kittens.setLobbyOpen(false);
       bomber.setLobbyOpen(false);
       ludo.setLobbyOpen(false);
+      baucua.setLobbyOpen(false);
       return true;
     });
   }, [
@@ -211,6 +218,8 @@ export function MiniGameScreen() {
     bomber.setLobbyOpen,
     ludo.lobbyOpen,
     ludo.setLobbyOpen,
+    baucua.lobbyOpen,
+    baucua.setLobbyOpen,
     registerBackHandler,
   ]);
 
@@ -270,6 +279,18 @@ export function MiniGameScreen() {
         setStatusNote({ text: t('minigame.claimedSuccess') });
         if (selectedGame === 'monopoly') {
           void monopoly.fetchLeaderboard();
+        } else if (selectedGame === 'gunny') {
+          void gunny.fetchLeaderboard();
+        } else if (selectedGame === 'uno') {
+          void uno.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'kittens') {
+          void kittens.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'bomber') {
+          void bomber.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'ludo') {
+          void ludo.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'baucua') {
+          void baucua.fetchLeaderboardAndHistory();
         }
       }
     } catch {
@@ -279,17 +300,21 @@ export function MiniGameScreen() {
     } finally {
       if (mountedRef.current) setClaimingGuest(false);
     }
-  }, [claimingGuest, auth.token, t, selectedGame, monopoly.fetchLeaderboard]);
-
-  const commonLbProps = { t, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
-  const commonSheetProps = {
+  }, [
+    claimingGuest,
+    auth.token,
     t,
-    locale,
-    authToken: auth.token,
-    guestToken: effectiveGuestToken,
-    selfPlayerId,
-    onCopyCode: copyTextToClipboard,
-  };
+    selectedGame,
+    monopoly.fetchLeaderboard,
+    gunny.fetchLeaderboard,
+    uno.fetchLeaderboardAndHistory,
+    kittens.fetchLeaderboardAndHistory,
+    bomber.fetchLeaderboardAndHistory,
+    ludo.fetchLeaderboardAndHistory,
+    baucua.fetchLeaderboardAndHistory,
+  ]);
+
+  const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
 
   return (
     <>
@@ -385,17 +410,24 @@ export function MiniGameScreen() {
                 entries={monopoly.lbEntries}
                 myEntry={monopoly.lbMyEntry}
                 localStats={monopoly.localStats}
+                total={monopoly.lbTotal}
                 filter={monopoly.lbFilter}
                 onChangeFilter={monopoly.setLbFilter}
+                modeFilter={monopoly.lbMode}
+                onChangeModeFilter={monopoly.setLbMode}
                 ruleMode={monopoly.lbRuleMode}
                 onChangeRuleMode={monopoly.setLbRuleMode}
                 sort={monopoly.lbSort}
                 onChangeSort={monopoly.setLbSort}
+                searchQuery={monopoly.lbSearch}
+                onSubmitSearch={monopoly.setLbSearch}
+                history={monopoly.history}
+                historyLoading={monopoly.historyLoading}
                 loading={monopoly.lbLoading}
+                loadingMore={monopoly.lbLoadingMore}
                 error={monopoly.lbError}
-                onRefresh={() => {
-                  void monopoly.fetchLeaderboard();
-                }}
+                onRefresh={() => void monopoly.fetchLeaderboard()}
+                onLoadMore={() => void monopoly.loadMoreLeaderboard()}
               />
             </>
           ) : selectedGame === 'gunny' ? (
@@ -445,15 +477,22 @@ export function MiniGameScreen() {
                 entries={gunny.lbEntries}
                 myEntry={gunny.lbMyEntry}
                 localStats={gunny.localStats}
+                total={gunny.lbTotal}
                 filter={gunny.lbFilter}
                 onChangeFilter={gunny.setLbFilter}
+                modeFilter={gunny.lbMode}
+                onChangeModeFilter={gunny.setLbMode}
                 sort={gunny.lbSort}
                 onChangeSort={gunny.setLbSort}
+                searchQuery={gunny.lbSearch}
+                onSubmitSearch={gunny.setLbSearch}
+                history={gunny.history}
+                historyLoading={gunny.historyLoading}
                 loading={gunny.lbLoading}
+                loadingMore={gunny.lbLoadingMore}
                 error={gunny.lbError}
-                onRefresh={() => {
-                  void gunny.fetchLeaderboard();
-                }}
+                onRefresh={() => void gunny.fetchLeaderboard()}
+                onLoadMore={() => void gunny.loadMoreLeaderboard()}
               />
             </>
           ) : selectedGame === 'uno' ? (
@@ -494,15 +533,22 @@ export function MiniGameScreen() {
                 entries={uno.lbEntries}
                 myEntry={uno.lbMyEntry}
                 localStats={uno.localStats}
+                total={uno.lbTotal}
                 history={uno.history}
                 historyLoading={uno.historyLoading}
+                playerFilter={uno.lbFilter}
+                onChangePlayerFilter={uno.setLbFilter}
                 modeFilter={uno.lbMode}
                 onChangeModeFilter={uno.setLbMode}
+                sort={uno.lbSort}
+                onChangeSort={uno.setLbSort}
+                searchQuery={uno.lbSearch}
+                onSubmitSearch={uno.setLbSearch}
                 loading={uno.lbLoading}
+                loadingMore={uno.lbLoadingMore}
                 error={uno.lbError}
-                onRefresh={() => {
-                  void uno.fetchLeaderboardAndHistory();
-                }}
+                onRefresh={() => void uno.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void uno.loadMoreLeaderboard()}
               />
             </>
           ) : selectedGame === 'kittens' ? (
@@ -541,15 +587,22 @@ export function MiniGameScreen() {
                 entries={kittens.lbEntries}
                 myEntry={kittens.lbMyEntry}
                 localStats={kittens.localStats}
+                total={kittens.lbTotal}
                 history={kittens.history}
                 historyLoading={kittens.historyLoading}
+                playerFilter={kittens.lbFilter}
+                onChangePlayerFilter={kittens.setLbFilter}
                 modeFilter={kittens.lbMode}
                 onChangeModeFilter={kittens.setLbMode}
+                sort={kittens.lbSort}
+                onChangeSort={kittens.setLbSort}
+                searchQuery={kittens.lbSearch}
+                onSubmitSearch={kittens.setLbSearch}
                 loading={kittens.lbLoading}
+                loadingMore={kittens.lbLoadingMore}
                 error={kittens.lbError}
-                onRefresh={() => {
-                  void kittens.fetchLeaderboardAndHistory();
-                }}
+                onRefresh={() => void kittens.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void kittens.loadMoreLeaderboard()}
               />
             </>
           ) : selectedGame === 'bomber' ? (
@@ -594,18 +647,25 @@ export function MiniGameScreen() {
                 entries={bomber.lbEntries}
                 myEntry={bomber.lbMyEntry}
                 localStats={bomber.localStats}
+                total={bomber.lbTotal}
                 history={bomber.history}
                 historyLoading={bomber.historyLoading}
+                playerFilter={bomber.lbFilter}
+                onChangePlayerFilter={bomber.setLbFilter}
                 modeFilter={bomber.lbMode}
                 onChangeModeFilter={bomber.setLbMode}
+                sort={bomber.lbSort}
+                onChangeSort={bomber.setLbSort}
+                searchQuery={bomber.lbSearch}
+                onSubmitSearch={bomber.setLbSearch}
                 loading={bomber.lbLoading}
+                loadingMore={bomber.lbLoadingMore}
                 error={bomber.lbError}
-                onRefresh={() => {
-                  void bomber.fetchLeaderboardAndHistory();
-                }}
+                onRefresh={() => void bomber.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void bomber.loadMoreLeaderboard()}
               />
             </>
-          ) : (
+          ) : selectedGame === 'ludo' ? (
             <>
               <LudoHubCard
                 t={t}
@@ -619,9 +679,7 @@ export function MiniGameScreen() {
                 aiDifficulty={ludo.aiDifficulty}
                 onSelectDifficulty={ludo.setAiDifficulty}
                 launching={ludo.launching}
-                onPlaySoloAi={() => {
-                  void ludo.handlePlaySoloAi();
-                }}
+                onPlaySoloAi={() => void ludo.handlePlaySoloAi()}
                 onOpenCreateRoom={() => {
                   ludo.setLobbyMode('create');
                   ludo.setLobbyOpen(true);
@@ -637,15 +695,68 @@ export function MiniGameScreen() {
                 entries={ludo.lbEntries}
                 myEntry={ludo.lbMyEntry}
                 localStats={ludo.localStats}
+                total={ludo.lbTotal}
                 history={ludo.history}
                 historyLoading={ludo.historyLoading}
+                playerFilter={ludo.lbFilter}
+                onChangePlayerFilter={ludo.setLbFilter}
                 modeFilter={ludo.lbMode}
                 onChangeModeFilter={ludo.setLbMode}
+                sort={ludo.lbSort}
+                onChangeSort={ludo.setLbSort}
+                searchQuery={ludo.lbSearch}
+                onSubmitSearch={ludo.setLbSearch}
                 loading={ludo.lbLoading}
+                loadingMore={ludo.lbLoadingMore}
                 error={ludo.lbError}
-                onRefresh={() => {
-                  void ludo.fetchLeaderboardAndHistory();
+                onRefresh={() => void ludo.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void ludo.loadMoreLeaderboard()}
+              />
+            </>
+          ) : (
+            <>
+              <BaucuaHubCard
+                t={t}
+                locale={locale}
+                mode={baucua.mode}
+                onSelectMode={baucua.setMode}
+                maxPlayers={baucua.maxPlayers}
+                onSelectMaxPlayers={baucua.setMaxPlayers}
+                aiDifficulty={baucua.aiDifficulty}
+                onSelectDifficulty={baucua.setAiDifficulty}
+                launching={baucua.launching}
+                onPlaySoloAi={() => void baucua.handlePlaySoloAi()}
+                onOpenCreateRoom={() => {
+                  baucua.setLobbyMode('create');
+                  baucua.setLobbyOpen(true);
                 }}
+                onOpenJoinRoom={() => {
+                  baucua.setLobbyMode('join');
+                  baucua.setLobbyOpen(true);
+                }}
+              />
+
+              <BaucuaLeaderboardSection
+                {...commonLbProps}
+                entries={baucua.lbEntries}
+                myEntry={baucua.lbMyEntry}
+                localStats={baucua.localStats}
+                total={baucua.lbTotal}
+                history={baucua.history}
+                historyLoading={baucua.historyLoading}
+                playerFilter={baucua.lbFilter}
+                onChangePlayerFilter={baucua.setLbFilter}
+                modeFilter={baucua.lbMode}
+                onChangeModeFilter={baucua.setLbMode}
+                sort={baucua.lbSort}
+                onChangeSort={baucua.setLbSort}
+                searchQuery={baucua.lbSearch}
+                onSubmitSearch={baucua.setLbSearch}
+                loading={baucua.lbLoading}
+                loadingMore={baucua.lbLoadingMore}
+                error={baucua.lbError}
+                onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
+                onLoadMore={() => void baucua.loadMoreLeaderboard()}
               />
             </>
           )}
@@ -654,108 +765,20 @@ export function MiniGameScreen() {
         </view>
       </scroll-view>
 
-      <RoomLobbySheet
-        open={monopoly.lobbyOpen}
-        initialMode={monopoly.lobbyMode}
+      <MiniGameLobbySheets
         t={t}
+        locale={locale}
         authToken={auth.token}
         guestToken={effectiveGuestToken}
         selfPlayerId={selfPlayerId}
-        selectedToken={monopoly.selectedToken}
-        maxPlayers={monopoly.playerCount}
-        botDifficulty={monopoly.botDifficulty}
-        ruleMode={monopoly.ruleMode}
-        rules={monopoly.activeRules}
-        onApplyPreset={monopoly.handleApplyRulePreset}
         onCopyCode={copyTextToClipboard}
-        onLaunchOnlineRoom={(room) => {
-          void monopoly.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => monopoly.setLobbyOpen(false)}
-      />
-
-      <GunnyLobbySheet
-        {...commonSheetProps}
-        open={gunny.lobbyOpen}
-        initialMode={gunny.lobbyMode}
-        gameMode={gunny.mode}
-        mapId={gunny.mapId}
-        bossId={gunny.bossId}
-        weaponId={gunny.weaponId}
-        avatarId={gunny.avatarId}
-        teamSize={gunny.teamSize}
-        pvpFormat={gunny.pvpFormat}
-        pvpMaxPlayers={gunny.pvpMaxPlayers}
-        pveSquadSize={gunny.pveSquadSize}
-        pveMode={gunny.pveMode}
-        bossRushCount={gunny.bossRushCount}
-        botDifficulty={gunny.botDifficulty}
-        onLaunchOnlineRoom={(room) => {
-          void gunny.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => gunny.setLobbyOpen(false)}
-      />
-
-      <UnoLobbySheet
-        {...commonSheetProps}
-        open={uno.lobbyOpen}
-        initialMode={uno.lobbyMode}
-        mode={uno.mode}
-        rules={uno.rules}
-        maxPlayers={uno.maxPlayers}
-        targetScore={uno.targetScore}
-        turnTimeoutSec={uno.turnTimeoutSec}
-        aiDifficulty={uno.aiDifficulty}
-        tableTheme={uno.tableTheme}
-        avatarId={uno.avatarId}
-        onLaunchOnlineRoom={(room) => {
-          void uno.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => uno.setLobbyOpen(false)}
-      />
-
-      <KittensLobbySheet
-        {...commonSheetProps}
-        open={kittens.lobbyOpen}
-        initialMode={kittens.lobbyMode}
-        mode={kittens.mode}
-        maxPlayers={kittens.maxPlayers}
-        turnTimeoutSec={kittens.turnTimeoutSec}
-        aiDifficulty={kittens.aiDifficulty}
-        tableTheme={kittens.tableTheme}
-        avatarId={kittens.avatarId}
-        onLaunchOnlineRoom={(room) => {
-          void kittens.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => kittens.setLobbyOpen(false)}
-      />
-
-      <BomberLobbySheet
-        {...commonSheetProps}
-        open={bomber.lobbyOpen}
-        initialMode={bomber.lobbyMode}
-        mapId={bomber.mapId}
-        characterId={bomber.characterId}
-        maxPlayers={bomber.maxPlayers}
-        aiDifficulty={bomber.aiDifficulty}
-        onLaunchOnlineRoom={(room) => {
-          void bomber.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => bomber.setLobbyOpen(false)}
-      />
-
-      <LudoLobbySheet
-        {...commonSheetProps}
-        open={ludo.lobbyOpen}
-        initialMode={ludo.lobbyMode}
-        mode={ludo.mode}
-        boardTheme={ludo.boardTheme}
-        maxPlayers={ludo.maxPlayers}
-        aiDifficulty={ludo.aiDifficulty}
-        onLaunchOnlineRoom={(room) => {
-          void ludo.handleLaunchOnlineRoom(room);
-        }}
-        onClose={() => ludo.setLobbyOpen(false)}
+        monopoly={monopoly}
+        gunny={gunny}
+        uno={uno}
+        kittens={kittens}
+        bomber={bomber}
+        ludo={ludo}
+        baucua={baucua}
       />
     </>
   );
