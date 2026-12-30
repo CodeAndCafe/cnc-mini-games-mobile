@@ -5,7 +5,7 @@
  *
  * Excludes native-only `main.lynx.bundle` and source maps (`*.map`), asserts
  * critical runtime assets (`index.html`, `main.web.bundle`, single `.wasm`,
- * and all 143 mini-game `.webp` artworks) are present, rejects dead chunks,
+ * and all 150 mini-game `.webp` artworks) are present, rejects dead chunks,
  * and verifies 100% SHA-256 parity across all synced files.
  */
 
@@ -26,7 +26,7 @@ const FORBIDDEN_DEAD_CHUNKS = [
   'legacy-wasm-js',
 ];
 const MAX_MARKUP_ENCODER_STUB_BYTES = 2048;
-const MIN_MINIGAME_WEBP_ASSETS = 143;
+const MIN_MINIGAME_WEBP_ASSETS = 150;
 
 function shouldSkip(entryName) {
   if (entryName === 'main.lynx.bundle') return true;

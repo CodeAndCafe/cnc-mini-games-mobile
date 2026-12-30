@@ -12,6 +12,7 @@ import {
   type ArcadeLobbySummary,
 } from '../../api/minigameLobbyShared';
 import { getMonopolyRoom, type MonopolyRoomSummary } from '../../api/minigames';
+import { getSkygardenRoom, type SkygardenRoomSummary } from '../../api/skygardenMinigame';
 import { getUnoRoom, type UnoRoomSummary } from '../../api/unoMinigame';
 
 export type PendingRejoinRoom =
@@ -21,7 +22,8 @@ export type PendingRejoinRoom =
   | { game: 'kittens'; room: KittensRoomSummary }
   | { game: 'bomber'; room: BomberRoomSummary }
   | { game: 'ludo'; room: LudoRoomSummary }
-  | { game: 'baucua'; room: BauCuaRoomSummary };
+  | { game: 'baucua'; room: BauCuaRoomSummary }
+  | { game: 'skygarden'; room: SkygardenRoomSummary };
 
 export async function fetchRoomForRejoin(
   item: ArcadeLobbyMyRoomItem,
@@ -47,6 +49,11 @@ export async function fetchRoomForRejoin(
         return { game: 'ludo', room: await getLudoRoom(idOrCode, authToken, guestToken) };
       case 'baucua':
         return { game: 'baucua', room: await getBauCuaRoom(idOrCode, authToken, guestToken) };
+      case 'skygarden':
+        return {
+          game: 'skygarden',
+          room: await getSkygardenRoom(idOrCode, authToken, guestToken),
+        };
     }
   } catch {
     return null;

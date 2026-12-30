@@ -1,0 +1,132 @@
+/* Vuon May (Sky Garden) Hub Styling (imported after BaucuaHub.scss; MiniGameScreen.scss untouched).
+ * Vivid sky-cerulean and emerald palette, crisp Light/Dark contrast, zero blur, zero legacy amber. */
+
+.minigame-game-tab--skygarden {
+  background-image: linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #059669 100%);
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.34);
+}
+
+.minigame-game-tab-text--skygarden {
+  color: #ffffff;
+}
+
+.skygarden-hero-banner {
+  background-color: #0c4a6e;
+}
+
+.skygarden-hero-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-image: linear-gradient(135deg, #0369a1 0%, #0284c7 55%, #059669 100%);
+}
+
+.skygarden-hero-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(12, 74, 110, 0.14) 0%,
+    rgba(12, 74, 110, 0.62) 55%,
+    rgba(12, 42, 68, 0.94) 100%
+  );
+}
+
+.skygarden-featured-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: rgba(5, 150, 105, 0.94);
+}
+
+.skygarden-featured-text {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.4px;
+}
+
+.skygarden-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skygarden-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: var(--surface-control-tonal);
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.skygarden-mode-card--active {
+  background-color: rgba(2, 132, 199, 0.14);
+  border-color: #0284c7;
+}
+
+.skygarden-mode-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skygarden-mode-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-01);
+  flex: 1;
+}
+
+.skygarden-mode-name--active {
+  color: #0284c7;
+}
+
+.skygarden-mode-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.skygarden-mode-tag-text {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.skygarden-mode-desc {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--color-05);
+}
+
+.skygarden-seg-btn--active {
+  background-color: #0284c7;
+}
+
+.skygarden-seg-text--active {
+  color: #ffffff;
+}
+
+.skygarden-primary-cta {
+  background-image: linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #059669 100%);
+}

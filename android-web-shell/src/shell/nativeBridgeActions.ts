@@ -16,6 +16,10 @@ import {
   parseMonopolyLaunchConfig,
   type MonopolyLaunchConfig,
 } from '../components/monopoly/monopolyTypes';
+import {
+  parseSkygardenOverlayConfig,
+  type SkygardenOverlayConfig,
+} from '../components/skygarden/skygardenTypes';
 import { readLiveNativeSafeAreaInsets } from './bootProps';
 import {
   measureHostViewportHeight,
@@ -441,7 +445,9 @@ export function applyOverlayBridgeAction(params: {
     | 'minigame.openLudo'
     | 'minigame.closeLudo'
     | 'minigame.openBauCua'
-    | 'minigame.closeBauCua';
+    | 'minigame.closeBauCua'
+    | 'minigame.openSkygarden'
+    | 'minigame.closeSkygarden';
   data: Record<string, unknown> | undefined;
   activeLocaleRef: MutableRefObject<LocaleCode>;
   activeThemeRef: MutableRefObject<ThemeMode>;
@@ -463,6 +469,8 @@ export function applyOverlayBridgeAction(params: {
     setLudoConfig: (cfg: LudoOverlayConfig | null) => void;
     baucuaConfigRef: MutableRefObject<BauCuaOverlayConfig | null>;
     setBaucuaConfig: (cfg: BauCuaOverlayConfig | null) => void;
+    skygardenConfigRef: MutableRefObject<SkygardenOverlayConfig | null>;
+    setSkygardenConfig: (cfg: SkygardenOverlayConfig | null) => void;
   };
   syncCanGoBack: () => void;
 }) {
@@ -563,10 +571,24 @@ export function applyOverlayBridgeAction(params: {
     params.syncCanGoBack();
     return { ok: true };
   }
-  params.minigame.baucuaConfigRef.current = null;
-  params.minigame.setBaucuaConfig(null);
+  if (params.name === 'minigame.closeBauCua') {
+    params.minigame.baucuaConfigRef.current = null;
+    params.minigame.setBaucuaConfig(null);
+    params.syncCanGoBack();
+    params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'baucua' }]);
+    return { ok: true };
+  }
+  if (params.name === 'minigame.openSkygarden') {
+    const parsed = parseSkygardenOverlayConfig(params.data, defaults);
+    params.minigame.skygardenConfigRef.current = parsed;
+    params.minigame.setSkygardenConfig(parsed);
+    params.syncCanGoBack();
+    return { ok: true };
+  }
+  params.minigame.skygardenConfigRef.current = null;
+  params.minigame.setSkygardenConfig(null);
   params.syncCanGoBack();
-  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'baucua' }]);
+  params.lynxView?.sendGlobalEvent('minigameClosed', [{ game: 'skygarden' }]);
   return { ok: true };
 }
 

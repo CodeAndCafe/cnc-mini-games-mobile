@@ -1,6 +1,14 @@
 import { getLynxRuntime } from './runtime';
 
-export type MinigameKind = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo' | 'baucua';
+export type MinigameKind =
+  | 'monopoly'
+  | 'gunny'
+  | 'uno'
+  | 'kittens'
+  | 'bomber'
+  | 'ludo'
+  | 'baucua'
+  | 'skygarden';
 
 export interface MinigameScoreUpdatedEvent {
   game?: MinigameKind;
@@ -38,6 +46,11 @@ export interface MinigameScoreUpdatedEvent {
   tripleHits?: number;
   jackpotsWon?: number;
   dealerWins?: number;
+  prosperityScore?: number;
+  totalHarvests?: number;
+  rareHarvests?: number;
+  hybridsBred?: number;
+  airshipsLaunched?: number;
   boardTheme?: 'royal_wood' | 'jade_cafe' | 'sakura_festival' | 'neon_arcade';
   myRank?: number;
   won?: boolean;
@@ -65,7 +78,10 @@ export interface MinigameScoreUpdatedEvent {
     | 'turbo_arcade'
     | 'classic_tet'
     | 'festival_chaos'
-    | 'dealer_duel';
+    | 'dealer_duel'
+    | 'zen_garden'
+    | 'harvest_festival'
+    | 'coop_beanstalk';
   isOfflineLocal?: boolean;
 }
 
@@ -92,6 +108,7 @@ function parseMinigameKind(raw: unknown): MinigameKind {
   if (raw === 'bomber') return 'bomber';
   if (raw === 'ludo') return 'ludo';
   if (raw === 'baucua') return 'baucua';
+  if (raw === 'skygarden') return 'skygarden';
   return 'monopoly';
 }
 
@@ -152,10 +169,15 @@ export function subscribeMinigameHostEvents(handlers: {
         rawMode === 'turbo_arcade' ||
         rawMode === 'classic_tet' ||
         rawMode === 'festival_chaos' ||
-        rawMode === 'dealer_duel'
+        rawMode === 'dealer_duel' ||
+        rawMode === 'zen_garden' ||
+        rawMode === 'harvest_festival' ||
+        rawMode === 'coop_beanstalk'
           ? rawMode
-          : game === 'baucua'
-            ? 'festival_chaos'
+          : game === 'skygarden'
+            ? 'zen_garden'
+            : game === 'baucua'
+              ? 'festival_chaos'
             : game === 'ludo'
               ? 'classic_vn'
               : game === 'bomber'
@@ -202,6 +224,11 @@ export function subscribeMinigameHostEvents(handlers: {
         tripleHits: asNumber(rec.tripleHits, 0),
         jackpotsWon: asNumber(rec.jackpotsWon, 0),
         dealerWins: asNumber(rec.dealerWins, 0),
+        prosperityScore: asNumber(rec.prosperityScore, 0),
+        totalHarvests: asNumber(rec.totalHarvests, 0),
+        rareHarvests: asNumber(rec.rareHarvests, 0),
+        hybridsBred: asNumber(rec.hybridsBred, 0),
+        airshipsLaunched: asNumber(rec.airshipsLaunched, 0),
         boardTheme:
           rec.boardTheme === 'jade_cafe' ||
           rec.boardTheme === 'sakura_festival' ||

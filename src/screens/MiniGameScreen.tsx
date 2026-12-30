@@ -17,23 +17,10 @@ import {
   ArcadeGameDetailBar,
   type ActiveHubGame,
 } from './minigame/ArcadeGameCatalog';
-import { BaucuaHubCard } from './minigame/BaucuaHubCard';
-import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
-import { BomberHubCard } from './minigame/BomberHubCard';
-import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
-import { GunnyHubCard } from './minigame/GunnyHubCard';
-import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
-import { KittensHubCard } from './minigame/KittensHubCard';
-import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
-import { LeaderboardSection } from './minigame/LeaderboardSection';
-import { LudoHubCard } from './minigame/LudoHubCard';
-import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
-import { MiniGameHubCard } from './minigame/MiniGameHubCard';
+import { MiniGameActiveHubSwitch } from './minigame/MiniGameActiveHubSwitch';
 import { MiniGameIdentityBar } from './minigame/MiniGameIdentityBar';
 import { MiniGameLobbySheets } from './minigame/MiniGameLobbySheets';
 import { QuickRejoinStrip } from './minigame/UnifiedLobbyControls';
-import { UnoHubCard } from './minigame/UnoHubCard';
-import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import {
   useArcadeLobbySummary,
   useQuickRejoinRoom,
@@ -44,6 +31,7 @@ import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
 import { useLudoHubState } from './minigame/useLudoHubState';
 import { useMonopolyHubState } from './minigame/useMonopolyHubState';
+import { useSkygardenHubState } from './minigame/useSkygardenHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
 import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
@@ -52,6 +40,7 @@ import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
 import './minigame/BaucuaHub.scss';
+import './minigame/SkygardenHub.scss';
 import './minigame/ArcadeCatalog.scss';
 import './minigame/ArcadeLeaderboard.scss';
 
@@ -146,25 +135,33 @@ export function MiniGameScreen() {
   const bomber = useBomberHubState({ ...sharedHubArgs, active: selectedGame === 'bomber' });
   const ludo = useLudoHubState({ ...sharedHubArgs, active: selectedGame === 'ludo' });
   const baucua = useBaucuaHubState({ ...sharedHubArgs, active: selectedGame === 'baucua' });
+  const skygarden = useSkygardenHubState({ ...sharedHubArgs, active: selectedGame === 'skygarden' });
 
   const anyLobbyOpen =
-    monopoly.lobbyOpen || gunny.lobbyOpen || uno.lobbyOpen || kittens.lobbyOpen ||
-    bomber.lobbyOpen || ludo.lobbyOpen || baucua.lobbyOpen;
+    monopoly.lobbyOpen ||
+    gunny.lobbyOpen ||
+    uno.lobbyOpen ||
+    kittens.lobbyOpen ||
+    bomber.lobbyOpen ||
+    ludo.lobbyOpen ||
+    baucua.lobbyOpen ||
+    skygarden.lobbyOpen;
   const { summary: lobbySummary, refresh: refreshLobbySummary } = useArcadeLobbySummary({
     active: !anyLobbyOpen,
     authToken: auth.token,
     guestToken: effectiveGuestToken,
   });
-  const { pendingRejoin, rejoiningRoomId, handleQuickRejoin, clearPendingRejoin } = useQuickRejoinRoom({
-    mountedRef,
-    authToken: auth.token,
-    guestToken: effectiveGuestToken,
-    notFoundText: t('minigame.lobby.roomNotFound'),
-    onSelectGame: setSelectedGame,
-    onStatusError: (text) => setStatusNote({ text, isError: true }),
-    onRefreshSummary: refreshLobbySummary,
-    hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua },
-  });
+  const { pendingRejoin, rejoiningRoomId, handleQuickRejoin, clearPendingRejoin } =
+    useQuickRejoinRoom({
+      mountedRef,
+      authToken: auth.token,
+      guestToken: effectiveGuestToken,
+      notFoundText: t('minigame.lobby.roomNotFound'),
+      onSelectGame: setSelectedGame,
+      onStatusError: (text) => setStatusNote({ text, isError: true }),
+      onRefreshSummary: refreshLobbySummary,
+      hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua, skygarden },
+    });
 
   useEffect(() => {
     'background only';
@@ -177,6 +174,7 @@ export function MiniGameScreen() {
         if (payload?.game === 'bomber') return bomber.handleClosedEvent();
         if (payload?.game === 'ludo') return ludo.handleClosedEvent();
         if (payload?.game === 'baucua') return baucua.handleClosedEvent();
+        if (payload?.game === 'skygarden') return skygarden.handleClosedEvent();
         monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
@@ -186,10 +184,12 @@ export function MiniGameScreen() {
         if (evt.game === 'bomber') return bomber.handleScoreEvent(evt);
         if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
         if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
+        if (evt.game === 'skygarden') return skygarden.handleScoreEvent(evt);
         monopoly.handleScoreEvent(evt);
       },
     });
   }, [
+    refreshLobbySummary,
     monopoly.handleClosedEvent,
     monopoly.handleScoreEvent,
     gunny.handleClosedEvent,
@@ -204,20 +204,12 @@ export function MiniGameScreen() {
     ludo.handleScoreEvent,
     baucua.handleClosedEvent,
     baucua.handleScoreEvent,
+    skygarden.handleClosedEvent,
+    skygarden.handleScoreEvent,
   ]);
 
   useEffect(() => {
-    if (
-      !monopoly.lobbyOpen &&
-      !gunny.lobbyOpen &&
-      !uno.lobbyOpen &&
-      !kittens.lobbyOpen &&
-      !bomber.lobbyOpen &&
-      !ludo.lobbyOpen &&
-      !baucua.lobbyOpen
-    ) {
-      return;
-    }
+    if (!anyLobbyOpen) return;
     return registerBackHandler('minigame-lobby-sheet', 45, () => {
       monopoly.setLobbyOpen(false);
       gunny.setLobbyOpen(false);
@@ -226,23 +218,19 @@ export function MiniGameScreen() {
       bomber.setLobbyOpen(false);
       ludo.setLobbyOpen(false);
       baucua.setLobbyOpen(false);
+      skygarden.setLobbyOpen(false);
       return true;
     });
   }, [
-    monopoly.lobbyOpen,
+    anyLobbyOpen,
     monopoly.setLobbyOpen,
-    gunny.lobbyOpen,
     gunny.setLobbyOpen,
-    uno.lobbyOpen,
     uno.setLobbyOpen,
-    kittens.lobbyOpen,
     kittens.setLobbyOpen,
-    bomber.lobbyOpen,
     bomber.setLobbyOpen,
-    ludo.lobbyOpen,
     ludo.setLobbyOpen,
-    baucua.lobbyOpen,
     baucua.setLobbyOpen,
+    skygarden.setLobbyOpen,
     registerBackHandler,
   ]);
 
@@ -314,6 +302,8 @@ export function MiniGameScreen() {
           void ludo.fetchLeaderboardAndHistory();
         } else if (selectedGame === 'baucua') {
           void baucua.fetchLeaderboardAndHistory();
+        } else if (selectedGame === 'skygarden') {
+          void skygarden.fetchLeaderboardAndHistory();
         }
       }
     } catch {
@@ -335,9 +325,8 @@ export function MiniGameScreen() {
     bomber.fetchLeaderboardAndHistory,
     ludo.fetchLeaderboardAndHistory,
     baucua.fetchLeaderboardAndHistory,
+    skygarden.fetchLeaderboardAndHistory,
   ]);
-
-  const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
 
   return (
     <>
@@ -410,394 +399,22 @@ export function MiniGameScreen() {
                 onSelectGame={handleSelectGame}
               />
 
-              {selectedGame === 'monopoly' ? (
-            <>
-              <MiniGameHubCard
+              <MiniGameActiveHubSwitch
+                selectedGame={selectedGame}
                 t={t}
                 locale={locale}
-                selectedToken={monopoly.selectedToken}
-                onSelectToken={monopoly.setSelectedToken}
-                playerCount={monopoly.playerCount}
-                onSelectPlayerCount={monopoly.setPlayerCount}
-                botDifficulty={monopoly.botDifficulty}
-                onSelectDifficulty={monopoly.setBotDifficulty}
-                ruleMode={monopoly.ruleMode}
-                onSelectRuleMode={monopoly.setRuleMode}
-                rules={monopoly.activeRules}
-                onApplyPreset={monopoly.handleApplyRulePreset}
-                onToggleRuleFlag={monopoly.handleToggleRuleFlag}
-                onSelectTurnLimit={monopoly.handleSelectTurnLimit}
-                launching={monopoly.launching}
-                onPlaySoloAi={() => {
-                  void monopoly.handlePlaySoloAi();
-                }}
-                onOpenCreateRoom={() => {
-                  monopoly.setLobbyMode('create');
-                  monopoly.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  monopoly.setLobbyMode('join');
-                  monopoly.setLobbyOpen(true);
-                }}
+                selfPlayerId={selfPlayerId}
+                selfDisplayName={selfDisplayName}
+                selfIsGuest={!auth.isLoggedIn}
+                monopoly={monopoly}
+                gunny={gunny}
+                uno={uno}
+                kittens={kittens}
+                bomber={bomber}
+                ludo={ludo}
+                baucua={baucua}
+                skygarden={skygarden}
               />
-
-              <LeaderboardSection
-                {...commonLbProps}
-                entries={monopoly.lbEntries}
-                myEntry={monopoly.lbMyEntry}
-                localStats={monopoly.localStats}
-                total={monopoly.lbTotal}
-                filter={monopoly.lbFilter}
-                onChangeFilter={monopoly.setLbFilter}
-                modeFilter={monopoly.lbMode}
-                onChangeModeFilter={monopoly.setLbMode}
-                ruleMode={monopoly.lbRuleMode}
-                onChangeRuleMode={monopoly.setLbRuleMode}
-                sort={monopoly.lbSort}
-                onChangeSort={monopoly.setLbSort}
-                searchQuery={monopoly.lbSearch}
-                onSubmitSearch={monopoly.setLbSearch}
-                history={monopoly.history}
-                historyLoading={monopoly.historyLoading}
-                loading={monopoly.lbLoading}
-                loadingMore={monopoly.lbLoadingMore}
-                error={monopoly.lbError}
-                onRefresh={() => void monopoly.fetchLeaderboard()}
-                onLoadMore={() => void monopoly.loadMoreLeaderboard()}
-              />
-            </>
-          ) : selectedGame === 'gunny' ? (
-            <>
-              <GunnyHubCard
-                t={t}
-                locale={locale}
-                mode={gunny.mode}
-                onSelectMode={gunny.setMode}
-                weaponId={gunny.weaponId}
-                onSelectWeapon={gunny.setWeaponId}
-                avatarId={gunny.avatarId}
-                onSelectAvatar={gunny.setAvatarId}
-                mapId={gunny.mapId}
-                onSelectMap={gunny.setMapId}
-                bossId={gunny.bossId}
-                onSelectBoss={gunny.setBossId}
-                teamSize={gunny.teamSize}
-                onSelectTeamSize={gunny.setTeamSize}
-                pvpFormat={gunny.pvpFormat}
-                pvpMaxPlayers={gunny.pvpMaxPlayers}
-                onSelectPvpPreset={gunny.selectPvpPreset}
-                pveSquadSize={gunny.pveSquadSize}
-                onSelectPveSquadSize={gunny.setPveSquadSize}
-                pveMode={gunny.pveMode}
-                onSelectPveMode={gunny.setPveMode}
-                bossRushCount={gunny.bossRushCount}
-                onSelectBossRushCount={gunny.setBossRushCount}
-                botDifficulty={gunny.botDifficulty}
-                onSelectDifficulty={gunny.setBotDifficulty}
-                launching={gunny.launching}
-                onLaunchBattle={() => {
-                  void gunny.handleLaunchBattle();
-                }}
-                onOpenCreateRoom={() => {
-                  gunny.setLobbyMode('create');
-                  gunny.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  gunny.setLobbyMode('join');
-                  gunny.setLobbyOpen(true);
-                }}
-              />
-
-              <GunnyLeaderboardSection
-                {...commonLbProps}
-                entries={gunny.lbEntries}
-                myEntry={gunny.lbMyEntry}
-                localStats={gunny.localStats}
-                total={gunny.lbTotal}
-                filter={gunny.lbFilter}
-                onChangeFilter={gunny.setLbFilter}
-                modeFilter={gunny.lbMode}
-                onChangeModeFilter={gunny.setLbMode}
-                sort={gunny.lbSort}
-                onChangeSort={gunny.setLbSort}
-                searchQuery={gunny.lbSearch}
-                onSubmitSearch={gunny.setLbSearch}
-                history={gunny.history}
-                historyLoading={gunny.historyLoading}
-                loading={gunny.lbLoading}
-                loadingMore={gunny.lbLoadingMore}
-                error={gunny.lbError}
-                onRefresh={() => void gunny.fetchLeaderboard()}
-                onLoadMore={() => void gunny.loadMoreLeaderboard()}
-              />
-            </>
-          ) : selectedGame === 'uno' ? (
-            <>
-              <UnoHubCard
-                t={t}
-                locale={locale}
-                mode={uno.mode}
-                onSelectMode={uno.setMode}
-                rules={uno.rules}
-                onTogglePartyRule={uno.togglePartyRule}
-                maxPlayers={uno.maxPlayers}
-                onSelectMaxPlayers={uno.setMaxPlayers}
-                targetScore={uno.targetScore}
-                onSelectTargetScore={uno.setTargetScore}
-                aiDifficulty={uno.aiDifficulty}
-                onSelectDifficulty={uno.setAiDifficulty}
-                avatarId={uno.avatarId}
-                onSelectAvatar={uno.setAvatarId}
-                tableTheme={uno.tableTheme}
-                onSelectTableTheme={uno.setTableTheme}
-                launching={uno.launching}
-                onPlaySoloAi={() => {
-                  void uno.handlePlaySoloAi();
-                }}
-                onOpenCreateRoom={() => {
-                  uno.setLobbyMode('create');
-                  uno.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  uno.setLobbyMode('join');
-                  uno.setLobbyOpen(true);
-                }}
-              />
-
-              <UnoLeaderboardSection
-                {...commonLbProps}
-                entries={uno.lbEntries}
-                myEntry={uno.lbMyEntry}
-                localStats={uno.localStats}
-                total={uno.lbTotal}
-                history={uno.history}
-                historyLoading={uno.historyLoading}
-                playerFilter={uno.lbFilter}
-                onChangePlayerFilter={uno.setLbFilter}
-                modeFilter={uno.lbMode}
-                onChangeModeFilter={uno.setLbMode}
-                sort={uno.lbSort}
-                onChangeSort={uno.setLbSort}
-                searchQuery={uno.lbSearch}
-                onSubmitSearch={uno.setLbSearch}
-                loading={uno.lbLoading}
-                loadingMore={uno.lbLoadingMore}
-                error={uno.lbError}
-                onRefresh={() => void uno.fetchLeaderboardAndHistory()}
-                onLoadMore={() => void uno.loadMoreLeaderboard()}
-              />
-            </>
-          ) : selectedGame === 'kittens' ? (
-            <>
-              <KittensHubCard
-                t={t}
-                locale={locale}
-                mode={kittens.mode}
-                onSelectMode={kittens.setMode}
-                maxPlayers={kittens.maxPlayers}
-                onSelectMaxPlayers={kittens.setMaxPlayers}
-                turnTimeoutSec={kittens.turnTimeoutSec}
-                onSelectTurnTimeout={kittens.setTurnTimeoutSec}
-                aiDifficulty={kittens.aiDifficulty}
-                onSelectDifficulty={kittens.setAiDifficulty}
-                avatarId={kittens.avatarId}
-                onSelectAvatar={kittens.setAvatarId}
-                tableTheme={kittens.tableTheme}
-                onSelectTableTheme={kittens.setTableTheme}
-                launching={kittens.launching}
-                onPlaySoloAi={() => {
-                  void kittens.handlePlaySoloAi();
-                }}
-                onOpenCreateRoom={() => {
-                  kittens.setLobbyMode('create');
-                  kittens.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  kittens.setLobbyMode('join');
-                  kittens.setLobbyOpen(true);
-                }}
-              />
-
-              <KittensLeaderboardSection
-                {...commonLbProps}
-                entries={kittens.lbEntries}
-                myEntry={kittens.lbMyEntry}
-                localStats={kittens.localStats}
-                total={kittens.lbTotal}
-                history={kittens.history}
-                historyLoading={kittens.historyLoading}
-                playerFilter={kittens.lbFilter}
-                onChangePlayerFilter={kittens.setLbFilter}
-                modeFilter={kittens.lbMode}
-                onChangeModeFilter={kittens.setLbMode}
-                sort={kittens.lbSort}
-                onChangeSort={kittens.setLbSort}
-                searchQuery={kittens.lbSearch}
-                onSubmitSearch={kittens.setLbSearch}
-                loading={kittens.lbLoading}
-                loadingMore={kittens.lbLoadingMore}
-                error={kittens.lbError}
-                onRefresh={() => void kittens.fetchLeaderboardAndHistory()}
-                onLoadMore={() => void kittens.loadMoreLeaderboard()}
-              />
-            </>
-          ) : selectedGame === 'bomber' ? (
-            <>
-              <BomberHubCard
-                t={t}
-                locale={locale}
-                mode={bomber.mode}
-                onSelectMode={bomber.setMode}
-                stage={bomber.stage}
-                onSelectStage={bomber.setStage}
-                campaignBestStage={bomber.localStats.campaignBestStage}
-                freeStageMode={bomber.freeStageMode}
-                onToggleFreeStageMode={() => bomber.setFreeStageMode((prev) => !prev)}
-                secretStageUnlocked={bomber.secretStageUnlocked}
-                onTapHeroBadge={bomber.handleTapHeroBadge}
-                mapId={bomber.mapId}
-                onSelectMap={bomber.setMapId}
-                characterId={bomber.characterId}
-                onSelectCharacter={bomber.setCharacterId}
-                maxPlayers={bomber.maxPlayers}
-                onSelectMaxPlayers={bomber.setMaxPlayers}
-                aiDifficulty={bomber.aiDifficulty}
-                onSelectDifficulty={bomber.setAiDifficulty}
-                unlockedEggs={bomber.unlockedEggs}
-                launching={bomber.launching}
-                onLaunchGame={() => {
-                  void bomber.handleLaunchGame();
-                }}
-                onOpenCreateRoom={() => {
-                  bomber.setLobbyMode('create');
-                  bomber.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  bomber.setLobbyMode('join');
-                  bomber.setLobbyOpen(true);
-                }}
-              />
-
-              <BomberLeaderboardSection
-                {...commonLbProps}
-                entries={bomber.lbEntries}
-                myEntry={bomber.lbMyEntry}
-                localStats={bomber.localStats}
-                total={bomber.lbTotal}
-                history={bomber.history}
-                historyLoading={bomber.historyLoading}
-                playerFilter={bomber.lbFilter}
-                onChangePlayerFilter={bomber.setLbFilter}
-                modeFilter={bomber.lbMode}
-                onChangeModeFilter={bomber.setLbMode}
-                sort={bomber.lbSort}
-                onChangeSort={bomber.setLbSort}
-                searchQuery={bomber.lbSearch}
-                onSubmitSearch={bomber.setLbSearch}
-                loading={bomber.lbLoading}
-                loadingMore={bomber.lbLoadingMore}
-                error={bomber.lbError}
-                onRefresh={() => void bomber.fetchLeaderboardAndHistory()}
-                onLoadMore={() => void bomber.loadMoreLeaderboard()}
-              />
-            </>
-          ) : selectedGame === 'ludo' ? (
-            <>
-              <LudoHubCard
-                t={t}
-                locale={locale}
-                mode={ludo.mode}
-                onSelectMode={ludo.setMode}
-                boardTheme={ludo.boardTheme}
-                onSelectBoardTheme={ludo.setBoardTheme}
-                cameraMode={ludo.cameraMode}
-                onSelectCameraMode={ludo.setCameraMode}
-                maxPlayers={ludo.maxPlayers}
-                onSelectMaxPlayers={ludo.setMaxPlayers}
-                aiDifficulty={ludo.aiDifficulty}
-                onSelectDifficulty={ludo.setAiDifficulty}
-                launching={ludo.launching}
-                onPlaySoloAi={() => void ludo.handlePlaySoloAi()}
-                onOpenCreateRoom={() => {
-                  ludo.setLobbyMode('create');
-                  ludo.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  ludo.setLobbyMode('join');
-                  ludo.setLobbyOpen(true);
-                }}
-              />
-
-              <LudoLeaderboardSection
-                {...commonLbProps}
-                entries={ludo.lbEntries}
-                myEntry={ludo.lbMyEntry}
-                localStats={ludo.localStats}
-                total={ludo.lbTotal}
-                history={ludo.history}
-                historyLoading={ludo.historyLoading}
-                playerFilter={ludo.lbFilter}
-                onChangePlayerFilter={ludo.setLbFilter}
-                modeFilter={ludo.lbMode}
-                onChangeModeFilter={ludo.setLbMode}
-                sort={ludo.lbSort}
-                onChangeSort={ludo.setLbSort}
-                searchQuery={ludo.lbSearch}
-                onSubmitSearch={ludo.setLbSearch}
-                loading={ludo.lbLoading}
-                loadingMore={ludo.lbLoadingMore}
-                error={ludo.lbError}
-                onRefresh={() => void ludo.fetchLeaderboardAndHistory()}
-                onLoadMore={() => void ludo.loadMoreLeaderboard()}
-              />
-            </>
-          ) : (
-            <>
-              <BaucuaHubCard
-                t={t}
-                locale={locale}
-                mode={baucua.mode}
-                onSelectMode={baucua.setMode}
-                maxPlayers={baucua.maxPlayers}
-                onSelectMaxPlayers={baucua.setMaxPlayers}
-                aiDifficulty={baucua.aiDifficulty}
-                onSelectDifficulty={baucua.setAiDifficulty}
-                launching={baucua.launching}
-                onPlaySoloAi={() => void baucua.handlePlaySoloAi()}
-                onOpenCreateRoom={() => {
-                  baucua.setLobbyMode('create');
-                  baucua.setLobbyOpen(true);
-                }}
-                onOpenJoinRoom={() => {
-                  baucua.setLobbyMode('join');
-                  baucua.setLobbyOpen(true);
-                }}
-              />
-
-              <BaucuaLeaderboardSection
-                {...commonLbProps}
-                entries={baucua.lbEntries}
-                myEntry={baucua.lbMyEntry}
-                localStats={baucua.localStats}
-                total={baucua.lbTotal}
-                history={baucua.history}
-                historyLoading={baucua.historyLoading}
-                playerFilter={baucua.lbFilter}
-                onChangePlayerFilter={baucua.setLbFilter}
-                modeFilter={baucua.lbMode}
-                onChangeModeFilter={baucua.setLbMode}
-                sort={baucua.lbSort}
-                onChangeSort={baucua.setLbSort}
-                searchQuery={baucua.lbSearch}
-                onSubmitSearch={baucua.setLbSearch}
-                loading={baucua.lbLoading}
-                loadingMore={baucua.lbLoadingMore}
-                error={baucua.lbError}
-                onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
-                onLoadMore={() => void baucua.loadMoreLeaderboard()}
-              />
-            </>
-          )}
             </>
           )}
         </view>
@@ -819,6 +436,7 @@ export function MiniGameScreen() {
         bomber={bomber}
         ludo={ludo}
         baucua={baucua}
+        skygarden={skygarden}
       />
     </>
   );

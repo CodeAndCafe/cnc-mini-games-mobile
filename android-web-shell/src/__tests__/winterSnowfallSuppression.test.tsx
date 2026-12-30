@@ -131,7 +131,7 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
     expect(detectShadowAccountSurfaceActive(lynxView as unknown as LynxViewElement)).toBe(true);
     acctNode.remove();
 
-    // All 7 live full-screen game overlays MUST suppress snowfall to preserve 60 FPS gameplay
+    // All 8 live full-screen game overlays MUST suppress snowfall to preserve 60 FPS gameplay
     const liveOverlayClasses = [
       'monopoly-overlay',
       'gunny-overlay',
@@ -140,6 +140,7 @@ describe('WinterSnowfallOverlay and useLynxHostBridge Account/Auth snowfall supp
       'bomber-overlay',
       'ludo-overlay',
       'baucua-overlay',
+      'skygarden-overlay',
     ];
     for (const cls of liveOverlayClasses) {
       const overlay = document.createElement('div');

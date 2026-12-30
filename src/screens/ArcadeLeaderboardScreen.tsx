@@ -28,6 +28,7 @@ import { GunnyLeaderboardSection } from './minigame/GunnyLeaderboardSection';
 import { KittensLeaderboardSection } from './minigame/KittensLeaderboardSection';
 import { LeaderboardSection } from './minigame/LeaderboardSection';
 import { LudoLeaderboardSection } from './minigame/LudoLeaderboardSection';
+import { SkygardenLeaderboardSection } from './minigame/SkygardenLeaderboardSection';
 import { UnoLeaderboardSection } from './minigame/UnoLeaderboardSection';
 import { useBaucuaHubState } from './minigame/useBaucuaHubState';
 import { useBomberHubState } from './minigame/useBomberHubState';
@@ -35,6 +36,7 @@ import { useGunnyHubState } from './minigame/useGunnyHubState';
 import { useKittensHubState } from './minigame/useKittensHubState';
 import { useLudoHubState } from './minigame/useLudoHubState';
 import { useMonopolyHubState } from './minigame/useMonopolyHubState';
+import { useSkygardenHubState } from './minigame/useSkygardenHubState';
 import { useUnoHubState } from './minigame/useUnoHubState';
 import './minigame/MiniGameScreen.scss';
 import './minigame/GunnyHub.scss';
@@ -43,6 +45,7 @@ import './minigame/KittensHub.scss';
 import './minigame/BomberHub.scss';
 import './minigame/LudoHub.scss';
 import './minigame/BaucuaHub.scss';
+import './minigame/SkygardenHub.scss';
 import './minigame/ArcadeLeaderboard.scss';
 
 type LeaderboardTabId = 'overall' | MinigameKind;
@@ -109,6 +112,15 @@ const GAME_LEADERBOARD_TABS = [
     activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--baucua',
     activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--baucua',
     activeIconColor: '#fef08a',
+    filled: true,
+  },
+  {
+    id: 'skygarden' as const,
+    labelKey: 'minigame.switchSkygarden',
+    icon: 'sprout' as const,
+    activeTabCls: 'minigame-game-tab lb-rail-tab minigame-game-tab--skygarden',
+    activeTextCls: 'minigame-game-tab-text minigame-game-tab-text--skygarden',
+    activeIconColor: '#dcfce7',
     filled: true,
   },
 ];
@@ -200,6 +212,7 @@ export function ArcadeLeaderboardScreen() {
   const bomber = useBomberHubState({ ...sharedHubArgs, active: activeTab === 'bomber' });
   const ludo = useLudoHubState({ ...sharedHubArgs, active: activeTab === 'ludo' });
   const baucua = useBaucuaHubState({ ...sharedHubArgs, active: activeTab === 'baucua' });
+  const skygarden = useSkygardenHubState({ ...sharedHubArgs, active: activeTab === 'skygarden' });
 
   const fetchGlobalLeaderboard = useCallback(async () => {
     'background only';
@@ -281,6 +294,7 @@ export function ArcadeLeaderboardScreen() {
         if (payload?.game === 'bomber') return bomber.handleClosedEvent();
         if (payload?.game === 'ludo') return ludo.handleClosedEvent();
         if (payload?.game === 'baucua') return baucua.handleClosedEvent();
+        if (payload?.game === 'skygarden') return skygarden.handleClosedEvent();
         monopoly.handleClosedEvent();
       },
       onScoreUpdated: (evt) => {
@@ -291,6 +305,7 @@ export function ArcadeLeaderboardScreen() {
         if (evt.game === 'bomber') return bomber.handleScoreEvent(evt);
         if (evt.game === 'ludo') return ludo.handleScoreEvent(evt);
         if (evt.game === 'baucua') return baucua.handleScoreEvent(evt);
+        if (evt.game === 'skygarden') return skygarden.handleScoreEvent(evt);
         monopoly.handleScoreEvent(evt);
       },
     });
@@ -311,6 +326,8 @@ export function ArcadeLeaderboardScreen() {
     ludo.handleScoreEvent,
     baucua.handleClosedEvent,
     baucua.handleScoreEvent,
+    skygarden.handleClosedEvent,
+    skygarden.handleScoreEvent,
   ]);
 
   const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
@@ -566,7 +583,7 @@ export function ArcadeLeaderboardScreen() {
             onRefresh={() => void ludo.fetchLeaderboardAndHistory()}
             onLoadMore={() => void ludo.loadMoreLeaderboard()}
           />
-        ) : (
+        ) : activeTab === 'baucua' ? (
           <BaucuaLeaderboardSection
             {...commonLbProps}
             entries={baucua.lbEntries}
@@ -588,6 +605,29 @@ export function ArcadeLeaderboardScreen() {
             error={baucua.lbError}
             onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
             onLoadMore={() => void baucua.loadMoreLeaderboard()}
+          />
+        ) : (
+          <SkygardenLeaderboardSection
+            {...commonLbProps}
+            entries={skygarden.lbEntries}
+            myEntry={skygarden.lbMyEntry}
+            localStats={skygarden.localStats}
+            total={skygarden.lbTotal}
+            history={skygarden.history}
+            historyLoading={skygarden.historyLoading}
+            playerFilter={skygarden.lbFilter}
+            onChangePlayerFilter={skygarden.setLbFilter}
+            modeFilter={skygarden.lbMode}
+            onChangeModeFilter={skygarden.setLbMode}
+            sort={skygarden.lbSort}
+            onChangeSort={skygarden.setLbSort}
+            searchQuery={skygarden.lbSearch}
+            onSubmitSearch={skygarden.setLbSearch}
+            loading={skygarden.lbLoading}
+            loadingMore={skygarden.lbLoadingMore}
+            error={skygarden.lbError}
+            onRefresh={() => void skygarden.fetchLeaderboardAndHistory()}
+            onLoadMore={() => void skygarden.loadMoreLeaderboard()}
           />
         )}
       </view>

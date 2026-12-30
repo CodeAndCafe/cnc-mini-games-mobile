@@ -199,6 +199,10 @@ export function App() {
               baucuaBackHandlerRef={host.baucuaBackHandlerRef}
               onBaucuaScoreUpdated={host.handleBaucuaScoreUpdated}
               onCloseBaucua={host.handleCloseBaucua}
+              skygardenConfig={host.skygardenConfig}
+              skygardenBackHandlerRef={host.skygardenBackHandlerRef}
+              onSkygardenScoreUpdated={host.handleSkygardenScoreUpdated}
+              onCloseSkygarden={host.handleCloseSkygarden}
             />
           </div>
         </div>

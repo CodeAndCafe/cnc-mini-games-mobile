@@ -182,9 +182,9 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       </AppProvider>,
     );
 
-    // All 7 catalog game cards are present on Catalog Home
+    // All 8 catalog game cards are present on Catalog Home
     const catalogCards = container.querySelectorAll('.minigame-catalog-card');
-    expect(catalogCards.length).toBe(7);
+    expect(catalogCards.length).toBe(8);
     expect(getByText('Mèo Nổ')).toBeTruthy();
     expect(getByText('Đặt Boom HD')).toBeTruthy();
     expect(getByText('Cờ Cá Ngựa')).toBeTruthy();

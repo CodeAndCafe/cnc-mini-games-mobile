@@ -8,6 +8,7 @@ import { GunnyLobbySheet } from './GunnyLobbySheet';
 import { KittensLobbySheet } from './KittensLobbySheet';
 import { LudoLobbySheet } from './LudoLobbySheet';
 import { RoomLobbySheet } from './RoomLobbySheet';
+import { SkygardenLobbySheet } from './SkygardenLobbySheet';
 import { UnoLobbySheet } from './UnoLobbySheet';
 import type { PendingRejoinRoom } from './useArcadeLobbySummary';
 import type { useBaucuaHubState } from './useBaucuaHubState';
@@ -16,6 +17,7 @@ import type { useGunnyHubState } from './useGunnyHubState';
 import type { useKittensHubState } from './useKittensHubState';
 import type { useLudoHubState } from './useLudoHubState';
 import type { useMonopolyHubState } from './useMonopolyHubState';
+import type { useSkygardenHubState } from './useSkygardenHubState';
 import type { useUnoHubState } from './useUnoHubState';
 
 export interface MiniGameLobbySheetsProps {
@@ -34,6 +36,7 @@ export interface MiniGameLobbySheetsProps {
   bomber: ReturnType<typeof useBomberHubState>;
   ludo: ReturnType<typeof useLudoHubState>;
   baucua: ReturnType<typeof useBaucuaHubState>;
+  skygarden: ReturnType<typeof useSkygardenHubState>;
 }
 
 export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
@@ -52,6 +55,7 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
   bomber,
   ludo,
   baucua,
+  skygarden,
 }: MiniGameLobbySheetsProps) {
   if (__MAIN_THREAD__) return null;
 
@@ -209,6 +213,24 @@ export const MiniGameLobbySheets = memo(function MiniGameLobbySheets({
         onClose={() => {
           onClearPendingRejoin?.();
           baucua.setLobbyOpen(false);
+        }}
+      />
+
+      <SkygardenLobbySheet
+        {...common}
+        open={skygarden.lobbyOpen}
+        initialMode={skygarden.lobbyMode}
+        initialRoom={pendingRejoin?.game === 'skygarden' ? pendingRejoin.room : null}
+        mode={skygarden.mode}
+        maxPlayers={skygarden.maxPlayers}
+        aiDifficulty={skygarden.aiDifficulty}
+        onLaunchOnlineRoom={(room) => {
+          onClearPendingRejoin?.();
+          void skygarden.handleLaunchOnlineRoom(room);
+        }}
+        onClose={() => {
+          onClearPendingRejoin?.();
+          skygarden.setLobbyOpen(false);
         }}
       />
     </>

@@ -4,7 +4,15 @@ import type { ArcadeLobbySummary } from '../../api/minigameLobbyShared';
 import { NavIcon, type NavIconName } from '../../components/NavIcons';
 import type { TranslateFn } from '../../utils/time';
 
-export type ActiveHubGame = 'monopoly' | 'gunny' | 'uno' | 'kittens' | 'bomber' | 'ludo' | 'baucua';
+export type ActiveHubGame =
+  | 'monopoly'
+  | 'gunny'
+  | 'uno'
+  | 'kittens'
+  | 'bomber'
+  | 'ludo'
+  | 'baucua'
+  | 'skygarden';
 export type ArcadeCatalogCategory = 'all' | 'board' | 'card' | 'action';
 
 export interface ArcadeCatalogGameMeta {
@@ -120,6 +128,20 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#dc2626',
     fallbackGradient: 'linear-gradient(135deg, #991b1b 0%, #dc2626 52%, #ca8a04 100%)',
+  },
+  {
+    id: 'skygarden',
+    labelKey: 'minigame.switchSkygarden',
+    descKey: 'minigame.catalog.descSkygarden',
+    category: 'board',
+    categoryLabelKey: 'minigame.catalog.catBoard',
+    playersTag: '1-4P',
+    modeTagKey: 'minigame.catalog.tagSkygarden',
+    bannerSrc: './minigames/skygarden/poster.webp',
+    icon: 'sprout',
+    iconFilled: true,
+    accentHex: '#0284c7',
+    fallbackGradient: 'linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #059669 100%)',
   },
 ];
 

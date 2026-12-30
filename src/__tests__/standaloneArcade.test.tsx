@@ -17,6 +17,7 @@ import { GunnyLobbySheet } from '../screens/minigame/GunnyLobbySheet';
 import { KittensLobbySheet } from '../screens/minigame/KittensLobbySheet';
 import { LudoLobbySheet } from '../screens/minigame/LudoLobbySheet';
 import { RoomLobbySheet } from '../screens/minigame/RoomLobbySheet';
+import { SkygardenLobbySheet } from '../screens/minigame/SkygardenLobbySheet';
 import { UnoLobbySheet } from '../screens/minigame/UnoLobbySheet';
 import { AppProvider } from '../store/AppContext';
 
@@ -95,9 +96,9 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     expect(queryByText('Tin nhắn')).toBeNull();
     expect(queryByText('Viết bài')).toBeNull();
 
-    // Default home screen is Catalog-First MiniGameScreen (7 game cards, NO pre-expanded Monopoly lobby!)
+    // Default home screen is Catalog-First MiniGameScreen (8 game cards, NO pre-expanded Monopoly lobby!)
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
       expect(getByText('Danh Sách Mini Games')).toBeTruthy();
       expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
       expect(getByText('Gunny II')).toBeTruthy();
@@ -106,6 +107,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Đặt Boom HD')).toBeTruthy();
       expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
       expect(getByText('Bầu Cua 3D')).toBeTruthy();
+      expect(getByText('Vườn Mây')).toBeTruthy();
     });
     expect(queryByText('Bảng Xếp Hạng Tỷ Phú')).toBeNull();
 
@@ -116,7 +118,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     });
     fireEvent.tap(getAllByText('Tất cả')[0]);
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
     });
 
     // Tapping a game opens ONLY its dedicated hub with "Danh sách game" Back CTA & "Đổi game" quick switch
@@ -138,10 +140,10 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeTruthy();
     });
 
-    // Tapping "Danh sách game" Back returns cleanly to the 7-game Catalog Home
+    // Tapping "Danh sách game" Back returns cleanly to the 8-game Catalog Home
     fireEvent.tap(getByText('Danh sách game'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
       expect(queryByText('Bảng Xếp Hạng UNO Đại Chiến')).toBeNull();
     });
 
@@ -168,13 +170,13 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       emitter.emit?.('androidBack', []);
     });
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(7);
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(8);
     });
 
-    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with Global Hall of Fame + 7 game tabs (8 total)
+    // Switch to Rankings tab -> renders ArcadeLeaderboardScreen with Global Hall of Fame + 8 game tabs (9 total)
     fireEvent.tap(getByText('Xếp hạng'));
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(8);
+      expect(container.querySelectorAll('.minigame-game-tab')).toHaveLength(9);
       expect(getByText('Bảng Vàng Tổng')).toBeTruthy();
       expect(getByText('Bảng Vàng Tổng Arcade')).toBeTruthy();
       expect(getAllByText('Ai Là Tỷ Phú').length).toBeGreaterThanOrEqual(1);
@@ -184,6 +186,7 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getAllByText('Đặt Boom HD').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Cờ Cá Ngựa').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Bầu Cua 3D').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Vườn Mây').length).toBeGreaterThanOrEqual(1);
     });
     // Switch from Global Hall of Fame -> Monopoly leaderboard
     fireEvent.tap(getAllByText('Ai Là Tỷ Phú')[0]);
@@ -277,6 +280,13 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       if (url.endsWith('/api/minigames/baucua/rooms') && method === 'POST') {
         return Promise.resolve(
           new Response(JSON.stringify({ room: makeWaitingRoom('bc-room-1', 'BC111') }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/api/minigames/skygarden/rooms') && method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ room: makeWaitingRoom('sg-room-1', 'SG111') }), {
             status: 200,
           }),
         );
@@ -572,6 +582,39 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
     ).toBe(true);
     expect(bcOnClose).toHaveBeenCalledTimes(1);
     bcView.unmount();
+
+    // 8. SkygardenLobbySheet: create waiting room -> tap backdrop calls /leave
+    const sgOnClose = vi.fn();
+    const sgView = render(
+      <SkygardenLobbySheet
+        open={true}
+        initialMode="create"
+        t={mockT}
+        locale="vi"
+        authToken={null}
+        guestToken="g-tok"
+        selfPlayerId="self-1"
+        mode="harvest_festival"
+        maxPlayers={4}
+        aiDifficulty="medium"
+        onCopyCode={async () => true}
+        onLaunchOnlineRoom={vi.fn()}
+        onClose={sgOnClose}
+      />,
+    );
+    fireEvent.tap(sgView.getByText('minigame.createAction'));
+    await flush();
+    expect(sgView.getByText('SG111')).toBeTruthy();
+    fireEvent.tap(sgView.container.querySelector('.minigame-lobby-backdrop')!);
+    await flush();
+    expect(
+      calls.some(
+        (c) =>
+          c.method === 'POST' && c.url.endsWith('/api/minigames/skygarden/rooms/sg-room-1/leave'),
+      ),
+    ).toBe(true);
+    expect(sgOnClose).toHaveBeenCalledTimes(1);
+    sgView.unmount();
   });
 
   it('launches Rauthy OIDC SSO from ProfileScreen to api-mini-games.codeandcafe.com/auth/rauthy, hydrates session via ssoSession event, claims guest stats, and logs out', async () => {

@@ -17,6 +17,7 @@ import {
   readLocalKittensStats,
   readLocalLudoStats,
   readLocalMonopolyStats,
+  readLocalSkygardenStats,
   readLocalUnoStats,
   readStoredGuestProfile,
   readStoredGuestToken,
@@ -268,6 +269,7 @@ export function ProfileScreen() {
   const bomberLocal = readLocalBomberStats();
   const ludoLocal = readLocalLudoStats();
   const baucuaLocal = readLocalBauCuaStats();
+  const skygardenLocal = readLocalSkygardenStats();
   const totalLocalMatches =
     monopolyLocal.gamesPlayed +
     gunnyLocal.gamesPlayed +
@@ -275,7 +277,8 @@ export function ProfileScreen() {
     kittensLocal.matchesPlayed +
     bomberLocal.matchesPlayed +
     ludoLocal.matchesPlayed +
-    baucuaLocal.matchesPlayed;
+    baucuaLocal.matchesPlayed +
+    skygardenLocal.matchesPlayed;
   const totalLocalWins =
     monopolyLocal.wins +
     gunnyLocal.wins +
@@ -283,7 +286,8 @@ export function ProfileScreen() {
     kittensLocal.wins +
     bomberLocal.wins +
     ludoLocal.wins +
-    baucuaLocal.wins;
+    baucuaLocal.wins +
+    skygardenLocal.wins;
 
   const localGameSummary: Record<MinigameKind, { elo: number; matches: number; wins: number }> = {
     monopoly: { elo: monopolyLocal.elo, matches: monopolyLocal.gamesPlayed, wins: monopolyLocal.wins },
@@ -293,6 +297,11 @@ export function ProfileScreen() {
     bomber: { elo: bomberLocal.eloRating, matches: bomberLocal.matchesPlayed, wins: bomberLocal.wins },
     ludo: { elo: ludoLocal.eloRating, matches: ludoLocal.matchesPlayed, wins: ludoLocal.wins },
     baucua: { elo: baucuaLocal.eloRating, matches: baucuaLocal.matchesPlayed, wins: baucuaLocal.wins },
+    skygarden: {
+      elo: skygardenLocal.eloRating,
+      matches: skygardenLocal.matchesPlayed,
+      wins: skygardenLocal.wins,
+    },
   };
   const localPlayedElos = ARCADE_GAME_KEYS.filter((k) => localGameSummary[k].matches > 0).map(
     (k) => localGameSummary[k].elo,
@@ -315,6 +324,7 @@ export function ProfileScreen() {
     bomber: 'minigame.switchBomber',
     ludo: 'minigame.switchLudo',
     baucua: 'minigame.switchBaucua',
+    skygarden: 'minigame.switchSkygarden',
   };
 
   const renderArcadeRankCard = () => (

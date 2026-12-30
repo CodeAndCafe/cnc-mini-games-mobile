@@ -79,6 +79,7 @@ describe('7-Game Mobile Responsive Layouts, Centered Landscape UX & Guardrails (
       'uno/uno.css',
       'kittens/kittens.css',
       'baucua/baucua.css',
+      'skygarden/skygarden.css',
     ];
     for (const rel of baseCssFiles) {
       const css = readText(path.join(COMPONENTS_ROOT, rel));
@@ -113,6 +114,7 @@ describe('7-Game Mobile Responsive Layouts, Centered Landscape UX & Guardrails (
       ['uno/UnoGameOverlay.tsx', 'uno/unoResponsive.css'],
       ['kittens/KittensGameOverlay.tsx', 'kittens/kittensResponsive.css'],
       ['baucua/BauCuaGameOverlay.tsx', 'baucua/baucuaResponsive.css'],
+      ['skygarden/SkygardenGameOverlay.tsx', 'skygarden/skygardenResponsive.css'],
     ];
 
     for (const [tsxRel, cssRel] of pairs) {
@@ -200,6 +202,7 @@ describe('7-Game Mobile Responsive Layouts, Centered Landscape UX & Guardrails (
       ['bomber', 850],
       ['ludo', 850],
       ['baucua', 850],
+      ['skygarden', 850],
       ['monopoly', 1000],
       ['gunny', 1000],
     ];

@@ -19,6 +19,7 @@ import {
   parseRoomKickedEvent,
 } from '../components/shared/roomPresenceGuard';
 import { subscribeUnoRoomStream } from '../components/uno/unoOnlineClient';
+import { subscribeSkygardenRoomStream } from '../components/skygarden/skygardenApi';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -239,15 +240,23 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
         } as unknown as Parameters<typeof subscribeBauCuaRoomStream>[0],
         { onSnapshot: () => {}, onRoomClosed: (r) => closedReasons.push(`baucua:${r}`) },
       ),
+      subscribeSkygardenRoomStream(
+        {
+          roomId: 'sg-1',
+          apiBaseUrl: 'https://api.example.com',
+          playerId: 'local-fallback',
+        } as unknown as Parameters<typeof subscribeSkygardenRoomStream>[0],
+        { onSnapshot: () => {}, onRoomClosed: (r) => closedReasons.push(`skygarden:${r}`) },
+      ),
     ];
 
-    expect(MockEventSource.instances).toHaveLength(7);
+    expect(MockEventSource.instances).toHaveLength(8);
 
     // 1. Default status is 'playing' -> pagehide MUST NOT call /leave (preserves 60s reclaim!)
     window.dispatchEvent(new Event('pagehide'));
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // 2. Deliver waiting-room snapshot with server-issued myActorId on all 7 streams
+    // 2. Deliver waiting-room snapshot with server-issued myActorId on all 8 streams
     for (const es of MockEventSource.instances) {
       es.emit('state_update', {
         room: {
@@ -262,9 +271,9 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       });
     }
 
-    // 3. Now in 'waiting' -> pagehide sends keepalive POST /leave with credentials: 'include' for all 7
+    // 3. Now in 'waiting' -> pagehide sends keepalive POST /leave with credentials: 'include' for all 8
     window.dispatchEvent(new Event('pagehide'));
-    expect(fetchSpy).toHaveBeenCalledTimes(7);
+    expect(fetchSpy).toHaveBeenCalledTimes(8);
     for (const call of fetchSpy.mock.calls) {
       expect(call[1]).toEqual(
         expect.objectContaining({
@@ -275,7 +284,7 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       );
     }
 
-    // 4. room_kicked targeting server-issued 'guest:server-dyn-42' closes all 7 streams
+    // 4. room_kicked targeting server-issued 'guest:server-dyn-42' closes all 8 streams
     for (const es of MockEventSource.instances) {
       es.emit('room_kicked', {
         roomId: 'room-dyn',
@@ -293,6 +302,7 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       'bomber:room_kicked',
       'ludo:room_kicked',
       'baucua:room_kicked',
+      'skygarden:room_kicked',
     ]);
 
     for (const u of unsubs) u();
@@ -310,6 +320,9 @@ describe('Shared WebView Room Presence & Kick Guard', () => {
       ['components/ludo/ludoOnlineClient.ts', 850],
       ['components/baucua/BauCuaGameOverlay.tsx', 850],
       ['components/baucua/baucuaOnlineClient.ts', 850],
+      ['components/skygarden/SkygardenGameOverlay.tsx', 850],
+      ['components/skygarden/skygardenApi.ts', 850],
+      ['shell/useMinigameOverlayState.ts', 850],
       ['components/monopoly/MonopolyGameOverlay.tsx', 1000],
       ['components/monopoly/MonopolyOverlayChrome.tsx', 1000],
       ['components/monopoly/monopolyOnlineClient.ts', 1000],

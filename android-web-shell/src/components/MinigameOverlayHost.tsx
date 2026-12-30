@@ -16,6 +16,10 @@ import type {
   MonopolyScoreReport,
 } from './monopoly/monopolyTypes';
 import type {
+  SkygardenOverlayConfig,
+  SkygardenOverlayScoreReport,
+} from './skygarden/skygardenTypes';
+import type {
   BomberOverlayConfig,
   BomberOverlayScoreReport,
   KittensOverlayConfig,
@@ -42,6 +46,9 @@ const LudoGameOverlay = lazy(
 );
 const BauCuaGameOverlay = lazy(
   () => import(/* webpackChunkName: "baucua-game" */ './baucua/BauCuaGameOverlay'),
+);
+const SkygardenGameOverlay = lazy(
+  () => import(/* webpackChunkName: "skygarden-game" */ './skygarden/SkygardenGameOverlay'),
 );
 
 export interface MinigameOverlayHostProps {
@@ -76,10 +83,14 @@ export interface MinigameOverlayHostProps {
   baucuaBackHandlerRef?: MutableRefObject<(() => boolean) | null>;
   onBaucuaScoreUpdated?: (report: BauCuaOverlayScoreReport) => void;
   onCloseBaucua?: () => void;
+  skygardenConfig?: SkygardenOverlayConfig | null;
+  skygardenBackHandlerRef?: MutableRefObject<(() => boolean) | null>;
+  onSkygardenScoreUpdated?: (report: SkygardenOverlayScoreReport) => void;
+  onCloseSkygarden?: () => void;
 }
 
 /**
- * Shared lazy-loaded overlay host for all 7 playable React 19 mini-games,
+ * Shared lazy-loaded overlay host for all 8 playable React 19 mini-games,
  * mounted identically by both `android-web-shell` and `web-preview`.
  */
 export function MinigameOverlayHost({
@@ -114,6 +125,10 @@ export function MinigameOverlayHost({
   baucuaBackHandlerRef,
   onBaucuaScoreUpdated,
   onCloseBaucua,
+  skygardenConfig,
+  skygardenBackHandlerRef,
+  onSkygardenScoreUpdated,
+  onCloseSkygarden,
 }: MinigameOverlayHostProps) {
   return (
     <>
@@ -211,6 +226,20 @@ export function MinigameOverlayHost({
             backHandlerRef={baucuaBackHandlerRef}
             onScoreUpdated={onBaucuaScoreUpdated}
             onClose={onCloseBaucua}
+          />
+        </Suspense>
+      )}
+
+      {skygardenConfig && onCloseSkygarden && (
+        <Suspense fallback={null}>
+          <SkygardenGameOverlay
+            config={skygardenConfig}
+            containerMode={containerMode}
+            safeAreaTop={safeAreaTop}
+            safeAreaBottom={safeAreaBottom}
+            backHandlerRef={skygardenBackHandlerRef}
+            onScoreUpdated={onSkygardenScoreUpdated}
+            onClose={onCloseSkygarden}
           />
         </Suspense>
       )}

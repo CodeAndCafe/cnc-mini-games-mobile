@@ -477,7 +477,7 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
     // Reorganized layout assertions: single-row horizontal game rail, Olympic/hero podium,
     // dedicated name/badge lines, expandable search toggle, and 7-game breakdown BELOW rankings
     expect(container.querySelector('.lb-game-rail-scroll')).not.toBeNull();
-    expect(container.querySelectorAll('.lb-rail-tab')).toHaveLength(8);
+    expect(container.querySelectorAll('.lb-rail-tab')).toHaveLength(9);
     expect(container.querySelector('.lb-search-toggle-btn')).not.toBeNull();
     expect(container.querySelector('.lb-podium-grid')).not.toBeNull();
     expect(container.querySelector('.lb-podium-slot--gold')).not.toBeNull();
@@ -602,6 +602,8 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
       'src/api/kittensMinigame.ts',
       'src/api/bomberMinigame.ts',
       'src/api/ludoMinigame.ts',
+      'src/api/baucuaMinigame.ts',
+      'src/api/skygardenMinigame.ts',
       'src/screens/MiniGameScreen.tsx',
       'src/screens/ArcadeLeaderboardScreen.tsx',
       'src/screens/auth/ProfileScreen.tsx',
@@ -614,6 +616,7 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
       'src/screens/minigame/KittensLeaderboardSection.tsx',
       'src/screens/minigame/BomberLeaderboardSection.tsx',
       'src/screens/minigame/LudoLeaderboardSection.tsx',
+      'src/screens/minigame/SkygardenLeaderboardSection.tsx',
       'src/locales/vi.json',
     ];
 

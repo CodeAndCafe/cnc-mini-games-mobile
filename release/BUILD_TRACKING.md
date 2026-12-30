@@ -2,19 +2,19 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.8 (`versionCode = 9`) - Live on S3
+## v1.0.9 (`versionCode = 10`) - Live on S3
 
 - **Build Date (UTC)**: `2026-12-30`
-- **Published At (UTC)**: `2026-12-30T13:06:45Z`
-- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.8-release.apk`
+- **Published At (UTC)**: `2026-12-30T14:47:28Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.9-release.apk`
 - **Application ID**: `com.codeandcafe.minigames`
 - **Application Label**: `CNC Mini Games`
-- **Version**: `1.0.8` (`versionCode = 9`, visible in Account/Profile UI as `v1.0.8 (build 9)`)
+- **Version**: `1.0.9` (`versionCode = 10`, visible in Account/Profile UI as `v1.0.9 (build 10)`)
 - **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
 - **Baked Production API URL**: `https://api-mini-games.codeandcafe.com`
 - **WebViewAssetLoader Origin**: `https://mini-games.codeandcafe.com/_mobile/`
 - **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`, verified HTTP 200 + SHA-256):
-  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.8-release.apk`
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.9-release.apk`
   - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
   - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
 - **Authentication**:
@@ -24,22 +24,29 @@ Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.
   - Profile / Logout: `GET /api/users/profile`, `GET /auth/logout`
   - Account Portal: `https://sso.codeandcafe.com/`
 - **Locale**: Vietnamese-only (`vi`)
-- **APK Size**: `6,370,457` bytes (`6.08 MiB`)
-- **SHA-256**: `b4077eee1c8dca8fa6529233435e5dad141614331252c06dec7ee2157777b1fb`
+- **APK Size**: `7,483,918` bytes (`7.14 MiB`)
+- **SHA-256**: `26453a00dceedbdc1ea9c27e89e3f61093d665eebf03c2a7cbb2061b51ee280a`
 - **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
 - **Changelog (`vi`)**:
-  - Sửa triệt để lỗi mất tương phản ở chế độ sáng (Light Mode): bổ sung màu chủ đạo và tách nền nổi giúp mọi tab, chip đang chọn và thẻ nổi bật rõ nét.
-  - Tổ chức lại bố cục Bảng Xếp Hạng (Đại Sảnh và 7 mini-game): thanh chọn game cuộn ngang gọn gàng, bục Top 3 tối ưu dọc/ngang và đưa thứ hạng lên ngay đầu màn hình.
-  - Khôi phục hiệu ứng tuyết rơi quanh năm kèm công tắc bật/tắt trong Cài đặt Giao diện, hiển thị rõ trên cả nền sáng và nền tối, tự tạm dừng khi vào bàn đấu để giữ 60 FPS.
-- **Offline Assets Bundled**: `178` files (`7533.5 KiB`, including `main.66bbf9228f.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `22` JS bundles covering all 7 games with Light Mode contrast fixes, redesigned leaderboard layout, and year-round snowfall with live-arena FPS auto-pause, plus all `143` `.webp` art assets, `178/178` SHA-256 sync parity)
+  - Ra mắt mini-game thứ 8 Vườn Mây (Sky Garden): 6 tầng mây (48 ô trồng), 4 thời tiết động, 24 loài cây (16 gốc + 8 giống lai bí mật), 3 đột biến hiếm (Ánh Kim, Pha Lê, Tinh Vân) cùng bộ đồ họa vẽ riêng mượt 60fps.
+  - Hệ thống chuyên sâu: 12 loại chậu ma thuật cường hóa +0 đến +10 & khảm 4 Ngọc Nguyên Tố, 6 xưởng chế biến (18 sản phẩm), đơn hàng Khinh Khí Cầu, Chợ Trời biến động giá và 4 thú cưng tiến hóa canh vườn.
+  - Tương tác Hàng Xóm Trên Mây (tưới giúp, bắt sâu, hái trộm), Bách Khoa Thực Vật, Nhiệm Vụ Ngày, chế độ Lễ Hội Thu Hoạch & Leo Đậu Thần 2-4 người Online và tích hợp Bảng Xếp Hạng tổng 8 game.
+- **Offline Assets Bundled**: `188` files (`8728.9 KiB`, including `main.b74d2d657d.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `24` JS bundles covering all 8 games including lazy `skygarden-game` chunk `13.0 kB` gzip + CSS `1.7 kB` gzip, plus all `150` `.webp` art assets, `188/188` SHA-256 sync parity)
 - **Signing**: Release PKCS12 keystore (`cnc-mini-games-release`, `CN=Code and Cafe Mini Games, O=Code and Cafe, C=VN`, RSA-4096, non-debug, APK Signature Scheme v2 + v3 verified at `minSdk 26`, `zipalign -c -p 4` passed)
 - **Gradle Build & Unit Tests (`ghcr.io/cirruslabs/android-sdk:35`)**:
   - Command: `./gradlew --no-daemon clean testReleaseUnitTest lintVitalRelease assembleRelease`
   - Result: **BUILD SUCCESSFUL** (`testReleaseUnitTest` and `lintVitalRelease` passed, R8 minification & resource shrinking enabled)
-- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.8` / `versionCode=9`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 143 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
+- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.9` / `versionCode=10`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 150 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
 - **JS/TS/Vitest Gates**:
   - `npm run check`: **PASS** (0 errors across root, `android-web-shell`, `web-preview`)
-  - `npm test`: **PASS** (`42/42` files, `188/188` tests: `test:lynx` 15/15 files, 67/67 tests incl. `appVersion.test.tsx`, `leaderboardV2.test.tsx` & `minigameMonopoly.test.tsx`; `test:shell` 27/27 files, 121/121 tests incl. `winterSnowfallSuppression.test.tsx` & `inputCaretAndShellBridge.test.ts`)
+  - `npm test`: **PASS** (`44/44` files, `197/197` tests: `test:lynx` 16/16 files, 70/70 tests incl. `appVersion.test.tsx` & `minigameSkygarden.test.tsx`; `test:shell` 28/28 files, 127/127 tests incl. `skygardenEngineAndBridge.test.tsx` 5-seed Go golden vectors + 520 72h fuzz scenarios)
+
+## v1.0.8 (`versionCode = 9`) - Superseded
+
+- **Published At (UTC)**: `2026-12-30T13:06:45Z`
+- **APK Size**: `6,370,457` bytes (`6.08 MiB`, Light Mode contrast fixes, redesigned 8-tab Leaderboard layout, year-round snowfall with live-arena FPS auto-pause, 143 `.webp` assets)
+- **SHA-256**: `b4077eee1c8dca8fa6529233435e5dad141614331252c06dec7ee2157777b1fb`
+- **Versioned APK**: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.8-release.apk`
 
 ## v1.0.7 (`versionCode = 8`) - Superseded
 

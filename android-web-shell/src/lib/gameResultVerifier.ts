@@ -4,6 +4,7 @@ import type { MonopolyGameState } from '../components/monopoly/monopolyTypes';
 import type { UnoCard, UnoMatchState } from '../components/uno/unoTypes';
 import type { LocaleCode } from '../shell/shellTypes';
 import { verifyBauCuaResult } from './baucuaResultVerifier';
+import { verifySkygardenResult } from './skygardenResultVerifier';
 import {
   verifyBomberResult,
   type BomberVerifiableMode,
@@ -41,6 +42,7 @@ export {
   verifyBauCuaResult,
   verifyBomberResult,
   verifyLudoResult,
+  verifySkygardenResult,
   type BomberVerifiableMode,
   type BomberVerifiablePlayer,
   type BomberVerifiableState,
