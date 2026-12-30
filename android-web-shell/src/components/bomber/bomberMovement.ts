@@ -11,6 +11,7 @@ import {
   triggerEasterEggInState,
   triggerMineAt,
 } from './bomberCombat';
+import { commitBotDirection } from './bomberGridHelpers';
 import {
   BOMBER_COLS,
   BOMBER_ROWS,
@@ -198,6 +199,7 @@ export function movePlayer(
   if (effectiveDir && player.skullCurse === 'reverse') {
     effectiveDir = oppositeDirection(effectiveDir);
   }
+  if (player.isBot) effectiveDir = commitBotDirection(player, player.facing, effectiveDir);
 
   const curTile = state.grid[tileIndex(player.col, player.row)];
   if (curTile === 'ice') {
@@ -211,7 +213,6 @@ export function movePlayer(
   let moved = false;
 
   const applyMotion = (dir: BomberDirection, speed: number): boolean => {
-    player.facing = dir;
     const { dx, dy } = directionDelta(dir);
     const step = speed * dt;
     let nx = player.x + dx * step;
@@ -233,8 +234,11 @@ export function movePlayer(
     if (probeCol !== player.col || probeRow !== player.row) {
       if (isSolidTileForPlayer(state, probeCol, probeRow, dir)) {
         player.slideDir = null;
-        if (dx !== 0) nx = player.col + (dx > 0 ? 0.65 : 0.35);
-        if (dy !== 0) ny = player.row + (dy > 0 ? 0.65 : 0.35);
+        // Stop at the wall face. Never pull the player back, which would jitter.
+        if (dx > 0) nx = Math.max(player.x, player.col + 0.65);
+        if (dx < 0) nx = Math.min(player.x, player.col + 0.35);
+        if (dy > 0) ny = Math.max(player.y, player.row + 0.65);
+        if (dy < 0) ny = Math.min(player.y, player.row + 0.35);
         player.x = nx;
         player.y = ny;
         return false;
@@ -279,6 +283,8 @@ export function movePlayer(
   };
 
   if (effectiveDir) {
+    // Belts push without turning: only walking changes where the player faces.
+    player.facing = effectiveDir;
     let effSpeed = player.speed;
     if (player.caffeineTimer > 0) effSpeed *= 1.45;
     if (player.skullCurse === 'slow') effSpeed *= 0.55;

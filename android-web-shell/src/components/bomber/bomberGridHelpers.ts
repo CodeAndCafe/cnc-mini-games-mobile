@@ -6,6 +6,7 @@ import {
 import {
   BOMBER_COLS,
   BOMBER_ROWS,
+  directionDelta,
   inBounds,
   tileIndex,
   tileKey,
@@ -106,6 +107,21 @@ export function conveyorDirectionForTile(tile: BomberTileKind): BomberDirection 
   if (tile === 'conveyor_l') return 'left';
   if (tile === 'conveyor_r') return 'right';
   return null;
+}
+
+/**
+ * Bots choose again every frame from the tile they stand on. Walking on to the
+ * center of that tile first keeps them from flipping back and forth on its edge.
+ */
+export function commitBotDirection(
+  bot: { x: number; y: number; col: number; row: number },
+  facing: BomberDirection,
+  wanted: BomberDirection | null,
+): BomberDirection | null {
+  if (!wanted) return null;
+  const { dx, dy } = directionDelta(facing);
+  const remaining = (bot.col + 0.5 - bot.x) * dx + (bot.row + 0.5 - bot.y) * dy;
+  return remaining > 0.02 ? facing : wanted;
 }
 
 export function findPairedPortal(

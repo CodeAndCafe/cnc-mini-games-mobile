@@ -14,7 +14,6 @@ import {
   BOMBER_ROWS,
   directionDelta,
   inBounds,
-  oppositeDirection,
   tileIndex,
   type BomberAiDifficulty,
   type BomberDirection,
@@ -444,7 +443,7 @@ export function stepEnemies(state: BomberGameState, dt: number): void {
     }
 
     enemy.aiTimer -= dt;
-    const chooseDir = (): BomberDirection => {
+    const chooseDir = (): BomberDirection | null => {
       const valid = ALL_DIRS.filter((dir) => {
         const { dx, dy } = directionDelta(dir);
         const nc = enemy.col + dx;
@@ -453,7 +452,7 @@ export function stepEnemies(state: BomberGameState, dt: number): void {
         if (hasBlockingBombAt(state, nc, nr) && enemy.kind !== 'gremlin') return false;
         return true;
       });
-      if (valid.length === 0) return oppositeDirection(enemy.moveDir);
+      if (valid.length === 0) return null;
 
       if (livingPlayer && enemy.panicTimer > 0) {
         // UNO Reverse panic: flee away from player!
@@ -488,7 +487,7 @@ export function stepEnemies(state: BomberGameState, dt: number): void {
     };
 
     if (enemy.aiTimer <= 0) {
-      enemy.moveDir = chooseDir();
+      enemy.moveDir = chooseDir() ?? enemy.moveDir;
       enemy.facing = enemy.moveDir;
       enemy.aiTimer = enemy.panicTimer > 0 ? 0.32 : 0.65 + nextRand(state) * 0.65;
     }
@@ -505,15 +504,20 @@ export function stepEnemies(state: BomberGameState, dt: number): void {
       !isSolidTileForEnemy(state, enemy, checkCol, checkRow) &&
       (!hasBlockingBombAt(state, checkCol, checkRow) || enemy.kind === 'gremlin')
     ) {
-      enemy.x = nx;
-      enemy.y = ny;
+      // Ease toward the lane center so turns never clip or snap past a wall.
+      const align = (from: number, center: number): number =>
+        from + Math.sign(center - from) * Math.min(Math.abs(center - from), step * 1.35);
+      enemy.x = dx !== 0 ? nx : align(enemy.x, enemy.col + 0.5);
+      enemy.y = dy !== 0 ? ny : align(enemy.y, enemy.row + 0.5);
       enemy.col = Math.max(0, Math.min(BOMBER_COLS - 1, Math.floor(enemy.x)));
       enemy.row = Math.max(0, Math.min(BOMBER_ROWS - 1, Math.floor(enemy.y)));
     } else {
-      enemy.x = enemy.col + 0.5;
-      enemy.y = enemy.row + 0.5;
-      enemy.moveDir = chooseDir();
-      enemy.facing = enemy.moveDir;
+      // Stay where the wall stopped it and turn, instead of snapping to the center.
+      const turn = chooseDir();
+      if (turn) {
+        enemy.moveDir = turn;
+        enemy.facing = turn;
+      }
     }
 
     // Portal teleport for enemies

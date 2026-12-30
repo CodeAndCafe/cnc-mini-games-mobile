@@ -67,7 +67,7 @@ export interface BomberVisualFxState {
   shockwaves: BomberShockwave[];
   scorches: BomberScorchMark[];
   particles: BomberParticle[];
-  prevPos: Record<string, { x: number; y: number; speed: number }>;
+  prevPos: Record<string, { x: number; y: number; speed: number; atSec: number }>;
 }
 
 const MAX_PARTICLES = 90;
@@ -194,17 +194,28 @@ export function ingestBomberFxEvents(
   }
 }
 
-function sampleMotionSpeed(visual: BomberVisualFxState, id: string, x: number, y: number): number {
+/** 0 = standing, 1 = walking. Uses real time, so it holds at any frame rate. */
+function sampleMotionSpeed(
+  visual: BomberVisualFxState,
+  id: string,
+  x: number,
+  y: number,
+  nowSec: number,
+): number {
   const prev = visual.prevPos[id];
   if (!prev) {
-    visual.prevPos[id] = { x, y, speed: 0 };
+    visual.prevPos[id] = { x, y, speed: 0, atSec: nowSec };
     return 0;
   }
   const dist = Math.hypot(x - prev.x, y - prev.y);
-  const instant = Math.min(1, dist * 16);
-  const smoothed = prev.speed * 0.72 + instant * 0.28;
-  visual.prevPos[id] = { x, y, speed: smoothed };
-  return smoothed;
+  const dt = nowSec - prev.atSec;
+  if (dt <= 0) return prev.speed;
+  const instant = Math.min(1, dist / dt / 1.2);
+  prev.speed += (instant - prev.speed) * (1 - Math.exp(-dt * 16));
+  prev.x = x;
+  prev.y = y;
+  prev.atSec = nowSec;
+  return prev.speed;
 }
 
 function drawPlayer(
@@ -219,16 +230,20 @@ function drawPlayer(
   nowSec: number,
 ): void {
   if (!player.alive) return;
-  if (player.invulnTimer > 0 && Math.floor(nowSec * 14) % 2 === 0) return;
+  const invulnBlink = player.invulnTimer > 0 && Math.floor(nowSec * 14) % 2 === 0;
 
   const spec = BOMBER_CHARACTERS[player.characterId] ?? BOMBER_CHARACTERS.classic;
   const cx = ox + player.x * size;
   const cy = oy + player.y * size;
-  const speed = sampleMotionSpeed(visual, `p:${player.id}`, player.x, player.y);
-  const walkPhase = nowSec * (speed > 0.08 ? 14 : 3.2);
-  const bob = speed > 0.08 ? Math.abs(Math.sin(walkPhase)) * size * 0.11 : Math.sin(walkPhase) * size * 0.03;
-  const squashX = speed > 0.08 ? 1 + Math.sin(walkPhase * 2) * 0.06 : 1;
-  const squashY = speed > 0.08 ? 1 - Math.sin(walkPhase * 2) * 0.06 : 1;
+  const speed = sampleMotionSpeed(visual, `p:${player.id}`, player.x, player.y, nowSec);
+  // Blend idle and walk instead of switching, so starting or stopping never pops
+  const walkPhase = nowSec * 14;
+  const bob =
+    Math.abs(Math.sin(walkPhase)) * size * 0.11 * speed +
+    Math.sin(nowSec * 3.2) * size * 0.03 * (1 - speed);
+  const squash = Math.sin(walkPhase * 2) * 0.06 * speed;
+  const squashX = 1 + squash;
+  const squashY = 1 - squash;
   const footY = cy + size * 0.3;
 
   // Ground team halo ring + contact shadow
@@ -271,6 +286,7 @@ function drawPlayer(
     const drawSize = size * 1.38;
     const flipX = player.facing === 'left' ? -1 : 1;
     ctx.save();
+    if (invulnBlink) ctx.globalAlpha = 0.5;
     ctx.translate(cx, footY - bob);
     ctx.scale(flipX * squashX, squashY);
     ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.86, drawSize, drawSize);
@@ -343,9 +359,12 @@ function drawEnemy(
   if (!enemy.alive) return;
   const cx = ox + enemy.x * size;
   const cy = oy + enemy.y * size;
-  const speed = sampleMotionSpeed(visual, `e:${enemy.id}`, enemy.x, enemy.y);
-  const bobRate = enemy.isBoss ? 5.2 : speed > 0.08 ? 11 : 4.2;
-  const bob = Math.abs(Math.sin(nowSec * bobRate)) * size * (enemy.isBoss ? 0.09 : 0.1);
+  const speed = sampleMotionSpeed(visual, `e:${enemy.id}`, enemy.x, enemy.y, nowSec);
+  const bob = enemy.isBoss
+    ? Math.abs(Math.sin(nowSec * 5.2)) * size * 0.09
+    : (Math.abs(Math.sin(nowSec * 11)) * speed + Math.abs(Math.sin(nowSec * 4.2)) * (1 - speed)) *
+      size *
+      0.1;
   const footY = cy + size * (enemy.isBoss ? 0.42 : 0.28);
   const r = enemy.isBoss ? size * 0.58 : size * 0.35;
 
@@ -478,8 +497,8 @@ export function renderBomberFrame(
   const boardH = tileSize * BOMBER_ROWS;
   const shakeX = visual.shakeAmp > 0.2 ? Math.sin(nowSec * 90) * visual.shakeAmp : 0;
   const shakeY = visual.shakeAmp > 0.2 ? Math.cos(nowSec * 110) * visual.shakeAmp : 0;
-  const ox = Math.floor((width - boardW) / 2 + shakeX);
-  const oy = Math.floor((height - boardH) / 2 + shakeY);
+  const ox = Math.floor((width - boardW) / 2) + shakeX;
+  const oy = Math.floor((height - boardH) / 2) + shakeY;
 
   // 1. Illustrated Arena Backdrop + 2.5D Tiles
   const hasBackdrop = drawArenaBackdrop(ctx, state, ox, oy, boardW, boardH);

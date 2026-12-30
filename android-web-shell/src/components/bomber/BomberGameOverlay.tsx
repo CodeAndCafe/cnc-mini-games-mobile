@@ -41,6 +41,7 @@ import {
   BomberBossBar,
   BomberTopBar,
   BomberTouchControls,
+  buildBomberHudKey,
   dispatchBomberFxAudio,
 } from './BomberHudControls';
 import {
@@ -63,6 +64,7 @@ import {
   ingestBomberFxEvents,
   renderBomberFrame,
 } from './bomberRenderer';
+import { BomberSnapshotSmoother } from './bomberSnapshotSmoother';
 import { preloadBomberSprites } from './bomberSpriteAtlas';
 import {
   BOMBER_COLS,
@@ -165,6 +167,8 @@ export function BomberGameOverlay({
 
   const stateRef = useRef<BomberGameState>(initial.state);
   const visualRef = useRef(createBomberVisualFxState());
+  const smootherRef = useRef(new BomberSnapshotSmoother());
+  const smoothedStateRef = useRef<BomberGameState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const heldDirRef = useRef<BomberDirection | null>(null);
   const pendingRef = useRef({ plant: false, throwBomb: false, detonate: false });
@@ -270,7 +274,6 @@ export function BomberGameOverlay({
         ) {
           stateRef.current = snap.gameState;
           flushEngineFx(snap.gameState);
-          setHudTick((t) => t + 1);
         }
       },
       (rematchEvt) => {
@@ -318,6 +321,7 @@ export function BomberGameOverlay({
     let rafId = 0;
     let lastTs = 0;
     let hudAccum = 0;
+    let hudKey = '';
 
     const frame = (ts: number) => {
       rafId = window.requestAnimationFrame(frame);
@@ -342,6 +346,12 @@ export function BomberGameOverlay({
         pendingRef.current.detonate = false;
         stepBomberMatch(st, dt, { [actorId]: input });
         flushEngineFx(st);
+      } else if (isOnline) {
+        if (smoothedStateRef.current !== st) {
+          smoothedStateRef.current = st;
+          smootherRef.current.accept(st, ts);
+        }
+        smootherRef.current.advance(st, ts);
       }
 
       ingestBomberFxEvents(visualRef.current, st.events, dt);
@@ -354,7 +364,12 @@ export function BomberGameOverlay({
       hudAccum += dt;
       if (hudAccum >= 0.12 || isTerminalPhase(st.phase)) {
         hudAccum = 0;
-        setHudTick((t) => t + 1);
+        const actorId = resolveLocalActorId(st, activeConfig);
+        const nextKey = buildBomberHudKey(st, st.players.find((p) => p.id === actorId) ?? st.players[0]);
+        if (nextKey !== hudKey) {
+          hudKey = nextKey;
+          setHudTick((t) => t + 1);
+        }
       }
     };
 

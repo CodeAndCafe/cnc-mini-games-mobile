@@ -87,6 +87,37 @@ export function dispatchBomberFxAudio(
   return latest;
 }
 
+/** Everything the HUD shows, so React only re-renders when one of these changes. */
+export function buildBomberHudKey(state: BomberGameState, localPlayer: BomberPlayerState | undefined): string {
+  const boss = state.enemies.find((e) => e.alive && e.isBoss);
+  const p = localPlayer;
+  return [
+    state.matchId,
+    state.phase,
+    state.mapId,
+    Math.max(0, Math.ceil(state.timeLimitSec - state.elapsedSec)),
+    state.stageNameVi,
+    boss ? `${boss.id}:${boss.hp}:${boss.maxHp}:${boss.bossPhase}` : '',
+    p
+      ? [
+          p.id,
+          p.score,
+          p.hp,
+          p.bombsMax,
+          p.bombsPlaced,
+          p.flameRange,
+          p.hasShield,
+          p.hasKick,
+          p.hasThrow,
+          p.hasRemote,
+          p.hasPierce,
+          p.hasIceBomb,
+          p.duckFamiliar,
+        ].join(',')
+      : '',
+  ].join('|');
+}
+
 export interface BomberTopBarProps {
   stageNameVi: string;
   roomCode?: string;
