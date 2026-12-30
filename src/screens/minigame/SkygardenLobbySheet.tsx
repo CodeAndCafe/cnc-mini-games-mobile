@@ -612,11 +612,41 @@ export const SkygardenLobbySheet = memo(function SkygardenLobbySheet({
               </view>
 
               <view className="unified-lobby-col-side">
-                <text className="minigame-lobby-meta">
-                  {`${getModeName(draftMode)} | ${t('minigame.skygarden.playersValue', {
-                    count: draftMaxPlayers,
-                  })}`}
-                </text>
+                <view className="skygarden-lobby-preview">
+                  <image
+                    className="skygarden-lobby-preview-bg"
+                    src={
+                      draftMode === 'coop_beanstalk'
+                        ? './minigames/skygarden/backdrop-cosmos.webp'
+                        : './minigames/skygarden/backdrop-sunset.webp'
+                    }
+                    mode="aspectFill"
+                  />
+                  <view className="skygarden-lobby-preview-scrim" />
+                  <view className="skygarden-lobby-preview-row">
+                    <view className="skygarden-lynx-crop" style={{ width: '44px', height: '44px' }}>
+                      <image
+                        src="./minigames/skygarden/npcs-modes-sheet.webp"
+                        mode="scaleToFill"
+                        style={{
+                          position: 'absolute',
+                          width: '176px',
+                          height: '132px',
+                          left: draftMode === 'coop_beanstalk' ? '-88px' : '-44px',
+                          top: '-44px',
+                        }}
+                      />
+                    </view>
+                    <view className="skygarden-lobby-preview-copy">
+                      <text className="skygarden-lobby-preview-title" text-maxline="1">
+                        {getModeName(draftMode)}
+                      </text>
+                      <text className="skygarden-lobby-preview-sub" text-maxline="1">
+                        {t('minigame.skygarden.playersValue', { count: draftMaxPlayers })}
+                      </text>
+                    </view>
+                  </view>
+                </view>
                 <text className="muted-text">{t('minigame.skygarden.fillAiHint')}</text>
                 <view
                   className={

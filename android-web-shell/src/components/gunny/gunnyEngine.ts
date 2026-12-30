@@ -42,7 +42,7 @@ const BOT_NAMES = ['Gà Chiến Bão', 'Thiện Xạ Gulu', 'Đạn Thần Tốc
 const BOT_WEAPONS: readonly WeaponId[] = ['samset', 'luudan', 'phao', 'boomerang', 'tulanh', 'ronglua'];
 const BOT_AVATARS: readonly AvatarId[] = ['mage', 'ranger', 'cyber', 'knight'];
 
-function computeBaseDelay(agility: number, attack: number): number {
+export function computeBaseDelay(agility: number, attack: number): number {
   return 1600 - Math.floor((1200 * agility) / (agility + 1200)) + Math.floor(attack / 10);
 }
 
@@ -868,8 +868,10 @@ export function applyGunnyAction(
   }
 
   if (action.type === 'skip') {
-    actor.delay += 100;
-    const danderGain = hasActiveMutator(state, 'overcharge_dander') ? 60 : 40;
+    // A skipped turn costs a full turn, otherwise the skipper would simply act again.
+    // Item delay was already added when each item was used.
+    actor.delay += computeBaseDelay(actor.agility, actor.attack);
+    const danderGain = hasActiveMutator(state, 'overcharge_dander') ? 30 : 20;
     actor.dander = Math.min(GUNNY_WORLD.MAX_DANDER, actor.dander + danderGain);
     consumeTurnEndDebuffs(actor);
     if (state.pveMode === 'timed_raid' && actor.team === 1) {

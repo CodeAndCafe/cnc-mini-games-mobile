@@ -32,6 +32,58 @@ const DIFFICULTIES: ReadonlyArray<{ id: SkygardenAiDifficulty; labelKey: string 
   { id: 'hard', labelKey: 'minigame.diffHard' },
 ];
 
+const BIOME_PREVIEWS = [
+  { id: 'meadow', labelVi: 'T1-2 Mây Nắng', src: './minigames/skygarden/backdrop.webp' },
+  { id: 'sunset', labelVi: 'T3-4 Hoàng Hôn', src: './minigames/skygarden/backdrop-sunset.webp' },
+  { id: 'cosmos', labelVi: 'T5-6 Tinh Vân', src: './minigames/skygarden/backdrop-cosmos.webp' },
+] as const;
+
+const GUIDE_LOOP_STEPS = [
+  { id: 'plant', labelVi: '1. Gieo Hạt', col: 0, row: 2 },
+  { id: 'care', labelVi: '2. Tưới & Chăm', col: 1, row: 2 },
+  { id: 'craft', labelVi: '3. Lai & Chế', col: 2, row: 2 },
+  { id: 'airship', labelVi: '4. Giao Khí Cầu', col: 3, row: 2 },
+] as const;
+
+const MODE_VISUALS: Record<
+  SkygardenGameMode,
+  { backdrop: string; col: number; row: number }
+> = {
+  zen_garden: { backdrop: './minigames/skygarden/backdrop.webp', col: 0, row: 1 },
+  harvest_festival: { backdrop: './minigames/skygarden/backdrop-sunset.webp', col: 1, row: 1 },
+  coop_beanstalk: { backdrop: './minigames/skygarden/backdrop-cosmos.webp', col: 2, row: 1 },
+};
+
+interface LynxSpriteCropProps {
+  src: string;
+  cols: number;
+  rows: number;
+  col: number;
+  row: number;
+  size: number;
+}
+
+function LynxSpriteCrop({ src, cols, rows, col, row, size }: LynxSpriteCropProps) {
+  return (
+    <view
+      className="skygarden-lynx-crop"
+      style={{ width: `${size}px`, height: `${size}px` }}
+    >
+      <image
+        src={src}
+        mode="scaleToFill"
+        style={{
+          position: 'absolute',
+          width: `${cols * size}px`,
+          height: `${rows * size}px`,
+          left: `${-col * size}px`,
+          top: `${-row * size}px`,
+        }}
+      />
+    </view>
+  );
+}
+
 export const SkygardenHubCard = memo(function SkygardenHubCard({
   t,
   mode,
@@ -76,11 +128,42 @@ export const SkygardenHubCard = memo(function SkygardenHubCard({
       </view>
 
       <view className="minigame-hub-body">
+        <view className="skygarden-biome-strip">
+          {BIOME_PREVIEWS.map((biome) => (
+            <view key={biome.id} className="skygarden-biome-tile">
+              <image className="skygarden-biome-img" src={biome.src} mode="aspectFill" />
+              <view className="skygarden-biome-scrim" />
+              <text className="skygarden-biome-label" text-maxline="1">
+                {biome.labelVi}
+              </text>
+            </view>
+          ))}
+        </view>
+
+        <view className="skygarden-guide-strip">
+          {GUIDE_LOOP_STEPS.map((step) => (
+            <view key={step.id} className="skygarden-guide-step">
+              <LynxSpriteCrop
+                src="./minigames/skygarden/npcs-modes-sheet.webp"
+                cols={4}
+                rows={3}
+                col={step.col}
+                row={step.row}
+                size={36}
+              />
+              <text className="skygarden-guide-label" text-maxline="1">
+                {step.labelVi}
+              </text>
+            </view>
+          ))}
+        </view>
+
         <view className="minigame-config-block">
           <text className="minigame-config-label">{t('minigame.skygarden.modeLabel')}</text>
           <view className="skygarden-mode-list">
             {SKYGARDEN_MODE_OPTIONS.map((opt) => {
               const active = mode === opt.id;
+              const visual = MODE_VISUALS[opt.id];
               return (
                 <view
                   key={`sg-mode-${opt.id}`}
@@ -92,22 +175,42 @@ export const SkygardenHubCard = memo(function SkygardenHubCard({
                   accessibility-traits={active ? 'selected' : 'button'}
                   bindtap={() => onSelectMode(opt.id)}
                 >
-                  <view className="skygarden-mode-head">
-                    <text
-                      className={
-                        active
-                          ? 'skygarden-mode-name skygarden-mode-name--active'
-                          : 'skygarden-mode-name'
-                      }
-                      text-maxline="1"
-                    >
-                      {opt.nameVi}
-                    </text>
-                    <view className="skygarden-mode-tag" style={{ backgroundColor: opt.accent }}>
-                      <text className="skygarden-mode-tag-text">{opt.tagVi}</text>
+                  <view className="skygarden-mode-card-row">
+                    <view className="skygarden-mode-art">
+                      <image
+                        className="skygarden-mode-bg"
+                        src={visual.backdrop}
+                        mode="aspectFill"
+                      />
+                      <view className="skygarden-mode-art-scrim" />
+                      <LynxSpriteCrop
+                        src="./minigames/skygarden/npcs-modes-sheet.webp"
+                        cols={4}
+                        rows={3}
+                        col={visual.col}
+                        row={visual.row}
+                        size={42}
+                      />
+                    </view>
+                    <view className="skygarden-mode-copy">
+                      <view className="skygarden-mode-head">
+                        <text
+                          className={
+                            active
+                              ? 'skygarden-mode-name skygarden-mode-name--active'
+                              : 'skygarden-mode-name'
+                          }
+                          text-maxline="1"
+                        >
+                          {opt.nameVi}
+                        </text>
+                        <view className="skygarden-mode-tag" style={{ backgroundColor: opt.accent }}>
+                          <text className="skygarden-mode-tag-text">{opt.tagVi}</text>
+                        </view>
+                      </view>
+                      <text className="skygarden-mode-desc">{opt.descVi}</text>
                     </view>
                   </view>
-                  <text className="skygarden-mode-desc">{opt.descVi}</text>
                 </view>
               );
             })}

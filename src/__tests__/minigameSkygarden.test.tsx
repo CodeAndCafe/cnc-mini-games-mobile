@@ -188,6 +188,9 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
       expect(getByText('Bảng Xếp Hạng Vườn Mây')).toBeTruthy();
       expect(getByText('Chu Vuon VIP')).toBeTruthy();
       expect(getByText('Chưa xếp hạng')).toBeTruthy();
+      expect(container.querySelectorAll('.skygarden-biome-tile')).toHaveLength(3);
+      expect(container.querySelectorAll('.skygarden-guide-step')).toHaveLength(4);
+      expect(container.querySelectorAll('.skygarden-mode-art')).toHaveLength(3);
     });
 
     const lb = await getSkygardenLeaderboard({ mode: 'harvest_festival', sort: 'prosperity' });
@@ -355,19 +358,19 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
     expect(startPayload).toMatchObject({ fillBots: true, fillWithAi: true });
   });
 
-  it('verifies 7 .webp assets on disk, .skygarden-overlay snowfall suppression, line caps, and forbidden token guardrails', () => {
+  it('verifies 12 .webp assets on disk, .skygarden-overlay snowfall suppression, line caps, and forbidden token guardrails', () => {
     expect(SKYGARDEN_MODE_OPTIONS).toHaveLength(3);
     expect(SKYGARDEN_MIN_PLAYERS).toBe(2);
     expect(SKYGARDEN_MAX_PLAYERS).toBe(4);
     expect(normalizeSkygardenMaxPlayers(99)).toBe(4);
     expect(normalizeSkygardenMaxPlayers(1)).toBe(2);
-    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(7);
+    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(12);
 
     const artDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'skygarden');
     expect(fs.existsSync(artDir)).toBe(true);
     const present = fs.readdirSync(artDir).filter((f) => f.endsWith('.webp')).sort();
     expect(present).toEqual([...SKYGARDEN_ALL_ASSET_FILES].sort());
-    expect(present).toHaveLength(7);
+    expect(present).toHaveLength(12);
 
     const root = document.createElement('div');
     const ov = document.createElement('div');

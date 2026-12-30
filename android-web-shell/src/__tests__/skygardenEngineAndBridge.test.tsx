@@ -5,13 +5,25 @@ import type { LynxViewElement } from '@lynx-js/web-core/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  SKYGARDEN_ASSETS,
+  SKYGARDEN_GEMS,
+  SKYGARDEN_GUIDE_STEPS,
   SKYGARDEN_MACHINES,
+  SKYGARDEN_MODE_SPRITES,
   SKYGARDEN_NPC_NEIGHBORS,
   SKYGARDEN_PETS,
   SKYGARDEN_PLANTS,
   SKYGARDEN_POTS,
   SKYGARDEN_PRODUCTS,
+  SKYGARDEN_PROP_SPRITES,
+  SKYGARDEN_SHEET_META,
+  SKYGARDEN_TIERS,
+  SKYGARDEN_TOOL_SPRITES,
+  SKYGARDEN_UI_ICON_SPRITES,
+  SKYGARDEN_WEATHER_CATALOG,
 } from '../components/skygarden/skygardenCatalog';
+import { SkygardenDrawers, type SkygardenDrawerTab } from '../components/skygarden/SkygardenDrawers';
+import { SkygardenNextStepBar, SkygardenVisualGuide, computeNextStepHint } from '../components/skygarden/SkygardenVisualGuide';
 import { normalizeServerSkygardenRoomState } from '../components/skygarden/skygardenApi';
 import {
   advanceGarden,
@@ -25,12 +37,14 @@ import {
   weatherAt,
 } from '../components/skygarden/skygardenEngine';
 import {
+  SKYGARDEN_ALL_ASSET_FILES,
   SKYGARDEN_HYBRID_CRAFT_SEC,
   SKYGARDEN_MARKET_EPOCH_SEC,
   SKYGARDEN_MAX_POT_LEVEL,
   SKYGARDEN_NUM_TIERS,
   SKYGARDEN_WEATHER_CYCLE_SEC,
   type SkygardenRoomState,
+  type SkygardenSpriteCoord,
 } from '../components/skygarden/skygardenTypes';
 import { verifySkygardenResult } from '../lib/skygardenResultVerifier';
 import { useLynxHostBridge, type LynxHostBridgeBaseProps } from '../shell/useLynxHostBridge';
@@ -607,5 +621,91 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
     expect(latestHost!.skygardenConfig).toBeNull();
     expect(latestHost!.snowfallSuppressed).toBe(false);
     expect(sentEvents.some((e) => e.name === 'minigameClosed')).toBe(true);
+  });
+
+  it('validates all 12 asset paths, 7 sprite sheets bounds, and renders illustrated sprites across drawers, guide, and next-step bar', () => {
+    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(12);
+    expect(Object.keys(SKYGARDEN_ASSETS)).toHaveLength(12);
+    expect(Object.keys(SKYGARDEN_SHEET_META)).toHaveLength(7);
+    expect(SKYGARDEN_TIERS.map((t) => t.biome)).toEqual([
+      'meadow',
+      'meadow',
+      'sunset',
+      'sunset',
+      'cosmos',
+      'cosmos',
+    ]);
+
+    const assertCoordInBounds = (coord: SkygardenSpriteCoord | undefined, label: string) => {
+      expect(coord, `${label} missing sprite`).toBeDefined();
+      const meta = SKYGARDEN_SHEET_META[coord!.sheet];
+      expect(meta, `${label} unknown sheet`).toBeDefined();
+      expect(coord!.col).toBeGreaterThanOrEqual(0);
+      expect(coord!.col).toBeLessThan(meta.cols);
+      expect(coord!.row).toBeGreaterThanOrEqual(0);
+      expect(coord!.row).toBeLessThan(meta.rows);
+    };
+
+    for (const p of SKYGARDEN_PLANTS) assertCoordInBounds(p.sprite, `plant:${p.id}`);
+    for (const pot of SKYGARDEN_POTS) assertCoordInBounds(pot.sprite, `pot:${pot.id}`);
+    for (const gem of SKYGARDEN_GEMS) assertCoordInBounds(gem.sprite, `gem:${gem.id}`);
+    for (const w of Object.values(SKYGARDEN_WEATHER_CATALOG)) assertCoordInBounds(w.sprite, `weather:${w.id}`);
+    for (const m of SKYGARDEN_MACHINES) assertCoordInBounds(m.sprite, `machine:${m.id}`);
+    for (const pr of SKYGARDEN_PRODUCTS) assertCoordInBounds(pr.sprite, `product:${pr.id}`);
+    for (const pet of SKYGARDEN_PETS) assertCoordInBounds(pet.sprite, `pet:${pet.id}`);
+    for (const npc of SKYGARDEN_NPC_NEIGHBORS) assertCoordInBounds(npc.sprite, `npc:${npc.targetId}`);
+    for (const [k, c] of Object.entries(SKYGARDEN_TOOL_SPRITES)) assertCoordInBounds(c, `tool:${k}`);
+    for (const [k, c] of Object.entries(SKYGARDEN_UI_ICON_SPRITES)) assertCoordInBounds(c, `icon:${k}`);
+    for (const [k, c] of Object.entries(SKYGARDEN_PROP_SPRITES)) assertCoordInBounds(c, `prop:${k}`);
+    for (const [k, c] of Object.entries(SKYGARDEN_MODE_SPRITES)) assertCoordInBounds(c, `mode:${k}`);
+    for (const step of SKYGARDEN_GUIDE_STEPS) assertCoordInBounds(step.sprite, `guide:${step.id}`);
+
+    const garden = createNewGarden('vis-u1', 'Hieu', 'zen_garden', 12345, 1762000000);
+    const neighbors = SKYGARDEN_NPC_NEIGHBORS.map((n) => ({
+      targetId: n.targetId,
+      displayName: n.displayName,
+      avatarSeed: n.avatarSeed,
+      isNpc: true,
+      level: n.level,
+      unlockedTiers: n.unlockedTiers,
+      prosperityScore: 1000,
+      ripePlots: 2,
+      pestPlots: 1,
+      unwateredPlots: 1,
+    }));
+
+    const hint = computeNextStepHint(garden, garden.plots[0], null);
+    act(() => {
+      root!.render(
+        <div>
+          <SkygardenNextStepBar hint={hint} onExecute={() => {}} />
+          <SkygardenVisualGuide open={true} onClose={() => {}} />
+        </div>,
+      );
+    });
+    expect(mountContainer.querySelectorAll('.sg-sprite').length).toBeGreaterThanOrEqual(9);
+
+    const tabs: SkygardenDrawerTab[] = ['plot', 'shop', 'hybrid', 'craft', 'airship', 'social', 'almanac'];
+    for (const tab of tabs) {
+      act(() => {
+        root!.render(
+          <SkygardenDrawers
+            tab={tab}
+            garden={garden}
+            selectedPlot={garden.plots[2]}
+            neighbors={neighbors}
+            visitingNeighbor={null}
+            onAction={() => {}}
+            onVisitNeighbor={() => {}}
+            onLeaveNeighbor={() => {}}
+            onNeighborInteract={() => {}}
+          />,
+        );
+      });
+      expect(
+        mountContainer.querySelectorAll('.sg-sprite').length,
+        `Drawer tab ${tab} should render illustrated sprites`,
+      ).toBeGreaterThanOrEqual(4);
+    }
   });
 });

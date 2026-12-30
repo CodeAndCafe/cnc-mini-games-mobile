@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { verifySkygardenResult } from '../../lib/skygardenResultVerifier';
 import {
+  MACHINE_BY_ID,
+  PET_BY_ID,
+  SKYGARDEN_GUIDE_STEPS,
   SKYGARDEN_NPC_NEIGHBORS,
+  SKYGARDEN_PROP_SPRITES,
   SKYGARDEN_TIERS,
+  SKYGARDEN_UI_ICON_SPRITES,
+  SKYGARDEN_WEATHER_CATALOG,
+  getWeatherSprite,
 } from './skygardenCatalog';
 import {
   fetchNeighborGarden,
@@ -33,6 +40,13 @@ import {
   seedFromString,
   summarizeNeighbor,
 } from './skygardenEngine';
+import { SkygardenSprite } from './SkygardenSprite';
+import {
+  SkygardenNextStepBar,
+  SkygardenVisualGuide,
+  computeNextStepHint,
+  type NextStepHint,
+} from './SkygardenVisualGuide';
 import {
   SKYGARDEN_DEFAULT_MATCH_SEC,
   SKYGARDEN_PLOTS_PER_TIER,
@@ -41,9 +55,11 @@ import {
   type SkygardenOverlayConfig,
   type SkygardenOverlayScoreReport,
   type SkygardenRoomState,
+  type SkygardenSpriteCoord,
   type SkygardenState,
 } from './skygardenTypes';
 import './skygarden.css';
+import './skygardenCards.css';
 import './skygardenResponsive.css';
 
 export interface SkygardenGameOverlayProps {
@@ -56,14 +72,14 @@ export interface SkygardenGameOverlayProps {
   onClose: () => void;
 }
 
-const DRAWER_TABS: readonly { id: SkygardenDrawerTab; label: string }[] = [
-  { id: 'plot', label: 'Ô Trồng' },
-  { id: 'shop', label: 'Cửa Hàng' },
-  { id: 'hybrid', label: 'Lai Tạo' },
-  { id: 'craft', label: 'Xưởng' },
-  { id: 'airship', label: 'Khí Cầu' },
-  { id: 'social', label: 'Hàng Xóm' },
-  { id: 'almanac', label: 'Bách Khoa' },
+const DRAWER_TABS: readonly { id: SkygardenDrawerTab; label: string; sprite: SkygardenSpriteCoord }[] = [
+  { id: 'plot', label: 'Ô Trồng', sprite: SKYGARDEN_GUIDE_STEPS[0].sprite },
+  { id: 'shop', label: 'Cửa Hàng', sprite: SKYGARDEN_UI_ICON_SPRITES.icon_gold },
+  { id: 'hybrid', label: 'Lai Tạo', sprite: SKYGARDEN_PROP_SPRITES.hybrid_bench },
+  { id: 'craft', label: 'Xưởng', sprite: MACHINE_BY_ID.juice_press.sprite },
+  { id: 'airship', label: 'Khí Cầu', sprite: SKYGARDEN_PROP_SPRITES.airship },
+  { id: 'social', label: 'Hàng Xóm', sprite: SKYGARDEN_NPC_NEIGHBORS[0].sprite },
+  { id: 'almanac', label: 'Bách Khoa', sprite: SKYGARDEN_UI_ICON_SPRITES.icon_almanac },
 ];
 
 function nowUnixSec(): number {
@@ -135,6 +151,7 @@ export default function SkygardenGameOverlay({
   const [selectedPlotIndex, setSelectedPlotIndex] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<SkygardenDrawerTab>('plot');
   const [muted, setMuted] = useState<boolean>(false);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string>('');
   const [bursts, setBursts] = useState<SkygardenBurstParticle[]>([]);
   const [neighbors, setNeighbors] = useState<SkygardenNeighborSummary[]>(() => {
@@ -327,6 +344,10 @@ export default function SkygardenGameOverlay({
   useEffect(() => {
     if (!backHandlerRef) return;
     backHandlerRef.current = () => {
+      if (guideOpen) {
+        setGuideOpen(false);
+        return true;
+      }
       if (visitingNeighbor) {
         setVisitingNeighbor(null);
         return true;
@@ -340,7 +361,7 @@ export default function SkygardenGameOverlay({
     return () => {
       if (backHandlerRef) backHandlerRef.current = null;
     };
-  }, [backHandlerRef, onClose, sessionFinished, visitingNeighbor]);
+  }, [backHandlerRef, guideOpen, onClose, sessionFinished, visitingNeighbor]);
 
   const handleAction = useCallback(
     (payload: SkygardenActionPayload) => {
@@ -377,7 +398,11 @@ export default function SkygardenGameOverlay({
         pushBurst(pIdx, `+${outcome.result.goldDelta ?? 25}V`, '#4ade80');
       } else if (actPayload.type === 'enhance_pot') {
         playSkygardenSound(outcome.result.success ? 'enhance_ok' : 'enhance_fail', muted);
-        pushBurst(pIdx, outcome.result.success ? 'Cường hóa +1!' : 'Bảo hiểm +20%', outcome.result.success ? '#fde047' : '#f87171');
+        pushBurst(
+          pIdx,
+          outcome.result.success ? 'Cường hóa +1!' : 'Bảo hiểm +20%',
+          outcome.result.success ? '#fde047' : '#f87171',
+        );
       } else if (actPayload.type === 'fulfill_airship') {
         playSkygardenSound('airship', muted);
       } else if (actPayload.type === 'collect_craft' || actPayload.type === 'collect_hybrid') {
@@ -442,7 +467,10 @@ export default function SkygardenGameOverlay({
       setVisitingNeighbor(tgtCopy);
       saveLocalGarden(config.playerId, visCopy);
       showToast(local.result.messageVi);
-      playSkygardenSound(action === 'steal' ? (local.result.success ? 'harvest' : 'enhance_fail') : 'water', muted);
+      playSkygardenSound(
+        action === 'steal' ? (local.result.success ? 'harvest' : 'enhance_fail') : 'water',
+        muted,
+      );
     },
     [config, muted, showToast, visitingNeighbor],
   );
@@ -463,7 +491,15 @@ export default function SkygardenGameOverlay({
     }
     const ts = nowUnixSec();
     startedAtSecRef.current = ts;
-    setGarden(createNewGarden(config.playerId, config.playerName, config.mode, seedFromString(`${config.playerId}:${ts}`), ts));
+    setGarden(
+      createNewGarden(
+        config.playerId,
+        config.playerName,
+        config.mode,
+        seedFromString(`${config.playerId}:${ts}`),
+        ts,
+      ),
+    );
     setRemainingSec(SKYGARDEN_DEFAULT_MATCH_SEC);
     setSessionFinished(false);
     setRematchKey((k) => k + 1);
@@ -476,7 +512,49 @@ export default function SkygardenGameOverlay({
 
   const displayGarden = visitingNeighbor ?? garden;
   const selectedPlot = displayGarden.plots[selectedPlotIndex] ?? displayGarden.plots[0];
-  const nextTier = garden.unlockedTiers < SKYGARDEN_TIERS.length ? SKYGARDEN_TIERS[garden.unlockedTiers] : null;
+  const nextTier =
+    garden.unlockedTiers < SKYGARDEN_TIERS.length ? SKYGARDEN_TIERS[garden.unlockedTiers] : null;
+  const weatherSpec = SKYGARDEN_WEATHER_CATALOG[displayGarden.weather.id];
+  const activePetSpec = garden.activePetId ? PET_BY_ID[garden.activePetId] : null;
+
+  const nextStepHint = useMemo(
+    () => computeNextStepHint(garden, selectedPlot, visitingNeighbor),
+    [garden, selectedPlot, visitingNeighbor],
+  );
+
+  const handleExecuteNextStep = useCallback(
+    (hint: NextStepHint) => {
+      if (typeof hint.plotIndex === 'number') {
+        setActiveTier(Math.floor(hint.plotIndex / SKYGARDEN_PLOTS_PER_TIER));
+        setSelectedPlotIndex(hint.plotIndex);
+      }
+      if (hint.actionKind === 'pest' && typeof hint.plotIndex === 'number') {
+        handleAction({ type: 'clear_pest', plotIndex: hint.plotIndex });
+      } else if (hint.actionKind === 'harvest' && typeof hint.plotIndex === 'number') {
+        handleAction({ type: 'harvest', plotIndex: hint.plotIndex });
+      } else if (hint.actionKind === 'water' && typeof hint.plotIndex === 'number') {
+        handleAction({ type: 'water', plotIndex: hint.plotIndex });
+      } else if (hint.actionKind === 'pot' && typeof hint.plotIndex === 'number') {
+        handleAction({ type: 'place_pot', plotIndex: hint.plotIndex, potId: 'terracotta' });
+      } else if (hint.actionKind === 'plant') {
+        setActiveTab('plot');
+      } else if (hint.actionKind === 'airship') {
+        setActiveTab('airship');
+      } else if (hint.actionKind === 'craft') {
+        setActiveTab('craft');
+      } else if (hint.actionKind === 'hybrid') {
+        setActiveTab('hybrid');
+      } else if (hint.actionKind === 'tier' && nextTier) {
+        handleAction({ type: 'unlock_tier', tierIndex: nextTier.index });
+      } else if (hint.actionKind === 'neighbor') {
+        setActiveTab('social');
+      } else {
+        setActiveTab('shop');
+      }
+    },
+    [handleAction, nextTier],
+  );
+
   const overlayClasses = [
     'sg-overlay',
     'skygarden-overlay',
@@ -500,15 +578,21 @@ export default function SkygardenGameOverlay({
             ✕
           </button>
           <div className="sg-title-col">
-            <span className="sg-title">{visitingNeighbor ? `Thăm: ${visitingNeighbor.ownerName}` : 'Vườn Mây'}</span>
+            <span className="sg-title">
+              {visitingNeighbor ? `Thăm: ${visitingNeighbor.ownerName}` : 'Vườn Mây'}
+            </span>
             <span className="sg-sub">
-              {`Lv.${garden.level} · ${garden.weather.nameVi} · Điểm ${garden.prosperityScore.toLocaleString('en-US')}`}
+              {`Lv.${garden.level} · Điểm ${garden.prosperityScore.toLocaleString('en-US')}`}
             </span>
           </div>
         </div>
 
         <div className="sg-topbar-right">
-          {isTimedMode && <span className="sg-timer-pill">{`${Math.floor(remainingSec / 60)}:${String(remainingSec % 60).padStart(2, '0')}`}</span>}
+          {isTimedMode && (
+            <span className="sg-timer-pill">
+              {`${Math.floor(remainingSec / 60)}:${String(remainingSec % 60).padStart(2, '0')}`}
+            </span>
+          )}
           {!isTimedMode && (
             <button
               type="button"
@@ -522,6 +606,14 @@ export default function SkygardenGameOverlay({
           <button
             type="button"
             className="sg-orb-btn"
+            aria-label="Hướng dẫn nhanh"
+            onClick={() => setGuideOpen(true)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="sg-orb-btn"
             aria-label={muted ? 'Bật âm' : 'Tắt âm'}
             onClick={() => setMuted((m) => !m)}
           >
@@ -531,10 +623,36 @@ export default function SkygardenGameOverlay({
       </header>
 
       <div className="sg-resource-bar">
-        <span className="sg-res-pill">{`🪙 ${garden.gold.toLocaleString('en-US')}`}</span>
-        <span className="sg-res-pill">{`✨ ${garden.starDust}`}</span>
-        <span className="sg-res-pill">{`💎 ${garden.gems}`}</span>
-        <span className="sg-res-pill">{`☁️ Tầng ${activeTier + 1}/${displayGarden.unlockedTiers}`}</span>
+        <span className="sg-res-pill">
+          <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={18} alt="Vàng" />
+          <span>{garden.gold.toLocaleString('en-US')}</span>
+        </span>
+        <span className="sg-res-pill">
+          <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_stardust} size={18} alt="Bụi Sao" />
+          <span>{garden.starDust}</span>
+        </span>
+        <span className="sg-res-pill">
+          <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_sky_gem} size={18} alt="Ngọc Mây" />
+          <span>{garden.gems}</span>
+        </span>
+        <span className="sg-res-pill sg-res-pill--weather">
+          <SkygardenSprite
+            coord={getWeatherSprite(displayGarden.weather.id)}
+            size={20}
+            alt={displayGarden.weather.nameVi}
+          />
+          <span>{`${displayGarden.weather.nameVi}${weatherSpec?.buffHintVi ? ` · ${weatherSpec.buffHintVi}` : ''}`}</span>
+        </span>
+        {activePetSpec && (
+          <button
+            type="button"
+            className="sg-res-pill sg-res-pill--pet"
+            onClick={() => setActiveTab('social')}
+          >
+            <SkygardenSprite coord={activePetSpec.sprite} size={20} alt={activePetSpec.nameVi} />
+            <span>{activePetSpec.nameVi}</span>
+          </button>
+        )}
       </div>
 
       <div className="sg-main-layout">
@@ -543,17 +661,19 @@ export default function SkygardenGameOverlay({
             {SKYGARDEN_TIERS.map((tier) => {
               const unlocked = tier.index < displayGarden.unlockedTiers;
               const active = activeTier === tier.index;
+              const classes = [
+                'sg-tier-btn',
+                `sg-tier-btn--${tier.biome}`,
+                active ? 'sg-tier-btn--active' : '',
+                !unlocked ? 'sg-tier-btn--locked' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
               return (
                 <button
                   key={tier.index}
                   type="button"
-                  className={
-                    active
-                      ? 'sg-tier-btn sg-tier-btn--active'
-                      : unlocked
-                        ? 'sg-tier-btn'
-                        : 'sg-tier-btn sg-tier-btn--locked'
-                  }
+                  className={classes}
                   onClick={() => {
                     if (unlocked) {
                       setActiveTier(tier.index);
@@ -589,12 +709,14 @@ export default function SkygardenGameOverlay({
             {toast && <div className="sg-toast">{toast}</div>}
           </div>
 
+          <SkygardenNextStepBar hint={nextStepHint} onExecute={handleExecuteNextStep} />
+
           {!visitingNeighbor && nextTier && (
             <div className="sg-unlock-bar">
               <span>{`Mở ${nextTier.nameVi} (Lv.${nextTier.unlockLevel} miễn phí hoặc ${nextTier.unlockGold.toLocaleString('en-US')}V)`}</span>
               <button
                 type="button"
-                className="sg-btn sg-btn--primary"
+                className="sg-btn sg-btn--primary sg-btn--compact"
                 onClick={() => handleAction({ type: 'unlock_tier', tierIndex: nextTier.index })}
               >
                 Mở tầng
@@ -612,7 +734,8 @@ export default function SkygardenGameOverlay({
                 className={activeTab === t.id ? 'sg-tab-btn sg-tab-btn--active' : 'sg-tab-btn'}
                 onClick={() => setActiveTab(t.id)}
               >
-                {t.label}
+                <SkygardenSprite coord={t.sprite} size={18} />
+                <span>{t.label}</span>
               </button>
             ))}
           </div>
@@ -630,6 +753,8 @@ export default function SkygardenGameOverlay({
           />
         </aside>
       </div>
+
+      <SkygardenVisualGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       {sessionFinished && (
         <div className="sg-modal-backdrop" role="dialog" aria-modal="true">

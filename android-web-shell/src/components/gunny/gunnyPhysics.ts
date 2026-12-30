@@ -193,6 +193,7 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
   let hitWall: GunnyCrystalWall | null = null;
   let hitWeakPointActorId: string | null = null;
 
+  const shooterOwnsWalls = shooter.kind === 'boss' || shooter.kind === 'minion';
   for (let step = 1; step <= GUNNY_WORLD.MAX_SIM_STEPS; step += 1) {
     const prevX = x;
     const prevY = y;
@@ -250,8 +251,8 @@ export function simulateProjectile(params: SimulateSingleBallParams): GunnyRepla
         break;
       }
 
-      // Check crystal walls first
-      const wall = isPointInCrystalWall(sx, sy, state.crystalWalls);
+      // Check crystal walls first. They belong to the boss, so its own shots pass through.
+      const wall = shooterOwnsWalls ? null : isPointInCrystalWall(sx, sy, state.crystalWalls);
       if (wall) {
         impactX = sx;
         impactY = sy;

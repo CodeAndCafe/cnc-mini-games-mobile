@@ -27,11 +27,16 @@ export const SKYGARDEN_STARTING_GEMS = 20;
 export const SKYGARDEN_ALL_ASSET_FILES = [
   'poster.webp',
   'backdrop.webp',
+  'backdrop-sunset.webp',
+  'backdrop-cosmos.webp',
   'trophy.webp',
   'plants-sheet-a.webp',
   'plants-sheet-b.webp',
   'pots-pets-sheet.webp',
   'machines-props-sheet.webp',
+  'products-sheet.webp',
+  'gems-tools-weather-sheet.webp',
+  'npcs-modes-sheet.webp',
 ] as const;
 
 export type SkygardenMode = 'zen_garden' | 'harvest_festival' | 'coop_beanstalk';
@@ -49,6 +54,8 @@ export interface SkygardenWeatherSpec {
   pestBps: number;
   mutBonusBps: number;
   autoWater: boolean;
+  buffHintVi?: string;
+  sprite?: SkygardenSpriteCoord;
 }
 
 export interface SkygardenTierSpec {
@@ -58,10 +65,20 @@ export interface SkygardenTierSpec {
   unlockGold: number;
   skyTop: string;
   skyBottom: string;
+  biome: 'meadow' | 'sunset' | 'cosmos';
 }
 
+export type SkygardenSpriteSheetKey =
+  | 'plants-a'
+  | 'plants-b'
+  | 'pots-pets'
+  | 'machines-props'
+  | 'products'
+  | 'gems-tools-weather'
+  | 'npcs-modes';
+
 export interface SkygardenSpriteCoord {
-  sheet: 'plants-a' | 'plants-b' | 'pots-pets' | 'machines-props';
+  sheet: SkygardenSpriteSheetKey;
   col: number;
   row: number;
 }
@@ -104,6 +121,8 @@ export interface SkygardenGemSpec {
   pestDefBps: number;
   stealDefBps: number;
   accentHex: string;
+  buffLabelVi: string;
+  sprite: SkygardenSpriteCoord;
 }
 
 export interface SkygardenMachineSpec {
@@ -122,6 +141,7 @@ export interface SkygardenProductSpec {
   craftSec: number;
   baseSell: number;
   xp: number;
+  sprite: SkygardenSpriteCoord;
 }
 
 export interface SkygardenPetSpec {

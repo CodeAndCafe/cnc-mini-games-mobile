@@ -8,6 +8,7 @@ import {
   hasActiveMutator,
   pickChaosMutators,
 } from './gunnyBossModes';
+import { scheduleBossNextTurn, softenFreezeWithoutRescuer } from './gunnyBossTiming';
 import { GUNNY_BOSSES, GUNNY_WEAPONS } from './gunnyCatalog';
 import {
   advanceTurnQueue,
@@ -663,7 +664,9 @@ export function executeBossTurn(
       const wallX = boss.x - 110;
       const wallY = terrain.findGroundY(wallX, 380) ?? boss.y;
       state.crystalWalls.push({ id: `ice-wall-${state.turnNumber}`, x: wallX, y: wallY, width: 38, height: 190, hp: Math.round(450 * squadScaling.shieldMult), maxHp: Math.round(450 * squadScaling.shieldMult) });
-      state.telegraphBanner = 'Cảnh báo: Vua Gà Gulu chuẩn bị Phá Băng 3x lượt sau!';
+      state.telegraphBanner = softenFreezeWithoutRescuer(state)
+        ? 'Không còn đồng đội phá băng: Đóng Băng chỉ kéo dài 1 lượt!'
+        : 'Cảnh báo: Vua Gà Gulu chuẩn bị Phá Băng 3x lượt sau!';
       bossEvents.push({ kind: 'crystal_wall', label: 'Vua Gà dựng Tường Băng Pha Lê & bắn Đạn Băng!', mechanicSummaryVi: 'Dựng Tường Băng & bắn Đạn Băng', x: wallX, y: wallY, intensity: 'heavy', sfxCue: 'frost' });
     } else if (step === 2) {
       const frozen = stillAlive.filter((p) => p.status.frozenTurns > 0);
@@ -897,7 +900,7 @@ export function executeBossTurn(
         (boss.bossEnraged ? 0.85 : 1.0),
     ),
   );
-  boss.delay += effDelay;
+  scheduleBossNextTurn(state, boss, effDelay);
   if (bossEvents.length > 0) {
     const headline =
       bossEvents.find((e) => (e.targetHits?.length ?? 0) > 0 || (e.damage ?? 0) > 0) ??
