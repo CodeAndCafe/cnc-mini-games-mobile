@@ -33,9 +33,9 @@ const DIFFICULTIES: ReadonlyArray<{ id: SkygardenAiDifficulty; labelKey: string 
 ];
 
 const BIOME_PREVIEWS = [
-  { id: 'meadow', labelVi: 'T1-2 Mây Nắng', src: './minigames/skygarden/backdrop.webp' },
-  { id: 'sunset', labelVi: 'T3-4 Hoàng Hôn', src: './minigames/skygarden/backdrop-sunset.webp' },
-  { id: 'cosmos', labelVi: 'T5-6 Tinh Vân', src: './minigames/skygarden/backdrop-cosmos.webp' },
+  { id: 'meadow', labelVi: 'T1-4 Nắng & Hoàng Hôn', src: './minigames/skygarden/backdrop.webp' },
+  { id: 'sakura', labelVi: 'T5-6 Anh Đào', src: './minigames/skygarden/backdrop-sakura.webp' },
+  { id: 'aurora', labelVi: 'T7-10 Cực Quang', src: './minigames/skygarden/backdrop-aurora.webp' },
 ] as const;
 
 const GUIDE_LOOP_STEPS = [

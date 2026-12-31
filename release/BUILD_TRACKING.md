@@ -2,7 +2,30 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.14 (`versionCode = 15`) - Built, Verified & Published to S3
+## v1.0.15 (`versionCode = 16`) - Built, Verified & Published to S3
+
+- **Build Date (UTC)**: `2026-12-31`
+- **Published At (UTC)**: `2026-12-31T06:29:19Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.15-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.15` (`versionCode = 16`, visible in Account/Profile UI as `v1.0.15 (build 16)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.15-release.apk`
+  - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
+  - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
+- **APK Size**: `9,761,397` bytes (`9.31 MiB`)
+- **SHA-256**: `84c48c56316106ba6e6e110544cc03a7d282846ef85c19dff0a6c344c19a28cc`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Đại tu toàn diện Vườn Mây (Sky Garden 2.0): giao diện toàn màn hình 7 lớp canvas 60fps phong cách cozy-fantasy với 6 bầu khí quyển (Nắng Mai, Hoàng Hôn, Anh Đào, Bão Sấm, Cực Quang, Ngân Hà) và 9 bộ đồ hoạ WebP mới.
+  - Thêm tương tác trực tiếp trên đảo mây: vòng chọn chậu Radial Wheel, vuốt thu hoạch/tưới/gieo liên hoàn kèm âm thanh ngũ cung, 8 thú cưng tự di chuyển tương tác, khinh khí cầu cập bến, hào quang cường hoá chậu +1..+10 và hiệu ứng bay Vàng/XP vào HUD.
+  - Mở rộng chiều sâu chơi lâu dài: 10 tầng mây (80 ô trồng), 18 màn chơi Hành Trình Mây kèm Boss và Lễ hội thời tiết, 36 loài cây, 16 chậu, 8 máy chế tạo & 24 đặc sản, 8 đồ trang trí đảo, 8 vật phẩm hỗ trợ, đột biến Lăng Kính 600%, chuỗi 7 ngày, Sổ Tay 30 bậc và thu hoạch ngoại tuyến.
+- **Offline Assets Bundled**: `208` files (`11251.8 KiB`, `208/208` SHA-256 sync parity, `168` mini-game `.webp` art assets)
+- **Gradle & Verification**: `testReleaseUnitTest` + `lintVitalRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**; S3 live HTTP 200 + SHA-256 verified.
+
+## v1.0.14 (`versionCode = 15`) - Superseded
 
 - **Build Date (UTC)**: `2026-12-31`
 - **Published At (UTC)**: `2026-12-31T03:47:49Z`

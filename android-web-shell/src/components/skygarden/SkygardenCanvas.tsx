@@ -1,61 +1,61 @@
 import { useEffect, useRef } from 'react';
 import {
-  GEM_BY_ID,
-  PET_BY_ID,
-  PLANT_BY_ID,
-  POT_BY_ID,
   SKYGARDEN_ASSETS,
-  SKYGARDEN_PROP_SPRITES,
   SKYGARDEN_SHEET_META,
-  SKYGARDEN_TIERS,
-  SKYGARDEN_WEATHER_CATALOG,
-  getWeatherSprite,
-  growthStage,
 } from './skygardenCatalog';
 import {
+  drawActiveCloudAndDecors,
+  drawAirshipAndVisitor,
+  drawBeanstalkVine,
+  drawGardenPlots,
+  drawPetCrittersAndWeather,
+  drawSkyAndFarLayer,
+  drawTowerNeighbors,
+  getAirshipHitbox,
+  getBeanstalkUnlockHitbox,
+  getDecorPadCoords,
+  getPlotCoords,
+  getVisitorHitbox,
+  type AirshipAnimState,
+  type AmbientDrop,
+  type AtlasBundle,
+  type CritterState,
+  type PetRoamState,
+} from './SkygardenCanvasLayers';
+import {
+  SkygardenVfxPool,
+  type HudTargetPoints,
+  type SkygardenVfxEvent,
+} from './SkygardenVfxPool';
+import {
+  SKYGARDEN_DECORS_PER_TIER,
   SKYGARDEN_PLOTS_PER_TIER,
   SKYGARDEN_PROGRESS_MAX,
-  type SkygardenPlotState,
-  type SkygardenSpriteCoord,
+  type SkygardenHudTargetKey,
+  type SkygardenSpriteSheetKey,
   type SkygardenState,
+  type SkyThemeId,
 } from './skygardenTypes';
-
-export interface SkygardenBurstParticle {
-  id: number;
-  xNorm: number;
-  yNorm: number;
-  color: string;
-  label: string;
-  createdAt: number;
-}
 
 export interface SkygardenCanvasProps {
   garden: SkygardenState;
   activeTier: number;
   selectedPlotIndex: number;
   isVisitingNeighbor?: boolean;
-  bursts: SkygardenBurstParticle[];
-  onSelectPlot: (plotIndex: number) => void;
-}
-
-interface AtlasBundle {
-  backdropMeadow: HTMLImageElement | null;
-  backdropSunset: HTMLImageElement | null;
-  backdropCosmos: HTMLImageElement | null;
-  plantsA: HTMLImageElement | null;
-  plantsB: HTMLImageElement | null;
-  potsPets: HTMLImageElement | null;
-  machinesProps: HTMLImageElement | null;
-  gemsToolsWeather: HTMLImageElement | null;
-}
-
-interface AmbientDrop {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  phase: number;
+  sheetOpen?: boolean;
+  canUnlockNextTier?: boolean;
+  airshipLaunchSeq?: number;
+  vfxEvents: SkygardenVfxEvent[];
+  hudTargets: HudTargetPoints;
+  onHudPulse?: (key: SkygardenHudTargetKey) => void;
+  onTapPlot: (plotIndex: number, screenX: number, screenY: number) => void;
+  onSwipePlots?: (mode: 'harvest' | 'water' | 'plant', plotIndices: number[]) => void;
+  onTapAirship?: () => void;
+  onTapVisitor?: () => void;
+  onTapUnlockNext?: () => void;
+  onTapDecorPad?: (slotIndex: number) => void;
+  onTapPet?: () => void;
+  onTapEmptySky?: () => void;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -67,36 +67,18 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function getSlotCoords(slotIdx: number, w: number, h: number): { cx: number; cy: number; r: number } {
-  const col = slotIdx % 4;
-  const row = Math.floor(slotIdx / 4);
-  const padX = Math.max(36, w * 0.13);
-  const spanX = w - padX * 2;
-  const cx = padX + (spanX / 3) * col;
-  const cy = row === 0 ? h * 0.56 : h * 0.78;
-  const r = Math.min(w * 0.105, h * 0.145, 48);
-  return { cx, cy, r };
-}
-
-function drawSpriteCell(
-  ctx: CanvasRenderingContext2D,
-  bundle: AtlasBundle,
-  coord: SkygardenSpriteCoord,
-  dx: number,
-  dy: number,
-  dw: number,
-  dh: number,
-): boolean {
-  let img: HTMLImageElement | null = null;
-  if (coord.sheet === 'plants-a') img = bundle.plantsA;
-  else if (coord.sheet === 'plants-b') img = bundle.plantsB;
-  else if (coord.sheet === 'pots-pets') img = bundle.potsPets;
-  else if (coord.sheet === 'machines-props') img = bundle.machinesProps;
-  else if (coord.sheet === 'gems-tools-weather') img = bundle.gemsToolsWeather;
-  if (!img || !img.complete || img.naturalWidth === 0) return false;
-  const meta = SKYGARDEN_SHEET_META[coord.sheet];
-  ctx.drawImage(img, coord.col * meta.cellW, coord.row * meta.cellH, meta.cellW, meta.cellH, dx, dy, dw, dh);
-  return true;
+function emptyBundle(): AtlasBundle {
+  return {
+    backdrops: {
+      daylight: null,
+      sunset: null,
+      sakura: null,
+      storm: null,
+      aurora: null,
+      starlight: null,
+    },
+    sheets: {},
+  };
 }
 
 export function SkygardenCanvas({
@@ -104,419 +86,473 @@ export function SkygardenCanvas({
   activeTier,
   selectedPlotIndex,
   isVisitingNeighbor = false,
-  bursts,
-  onSelectPlot,
+  sheetOpen = false,
+  canUnlockNextTier = false,
+  airshipLaunchSeq = 0,
+  vfxEvents,
+  hudTargets,
+  onHudPulse,
+  onTapPlot,
+  onSwipePlots,
+  onTapAirship,
+  onTapVisitor,
+  onTapUnlockNext,
+  onTapDecorPad,
+  onTapPet,
+  onTapEmptySky,
 }: SkygardenCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const atlasRef = useRef<AtlasBundle>({
-    backdropMeadow: null,
-    backdropSunset: null,
-    backdropCosmos: null,
-    plantsA: null,
-    plantsB: null,
-    potsPets: null,
-    machinesProps: null,
-    gemsToolsWeather: null,
-  });
-  const latestRef = useRef({ garden, activeTier, selectedPlotIndex, isVisitingNeighbor, bursts });
-  latestRef.current = { garden, activeTier, selectedPlotIndex, isVisitingNeighbor, bursts };
+  const bundleRef = useRef<AtlasBundle>(emptyBundle());
+  const vfxPoolRef = useRef<SkygardenVfxPool | null>(null);
+  if (!vfxPoolRef.current) vfxPoolRef.current = new SkygardenVfxPool();
 
+  const processedVfxIdRef = useRef<number>(0);
+  const prevTierRef = useRef<number>(activeTier);
+  const panAnimRef = useRef<{ active: boolean; fromOffset: number; elapsed: number }>({
+    active: false,
+    fromOffset: 0,
+    elapsed: 0,
+  });
+  const sheetOffsetRef = useRef<number>(0);
+  const petRoamRef = useRef<PetRoamState>({
+    initialized: false,
+    x: 195,
+    y: 520,
+    tx: 195,
+    ty: 520,
+    facingLeft: false,
+    pauseSec: 1.2,
+    hopPhase: 0,
+    moodTimer: 0,
+    moodIcon: null,
+  });
+  const airshipAnimRef = useRef<AirshipAnimState>({
+    launching: false,
+    launchT: 0,
+    steamTimer: 0,
+  });
+  const prevAirshipSeqRef = useRef<number>(airshipLaunchSeq);
+  const swipeStateRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    isDragging: boolean;
+    mode: 'harvest' | 'water' | 'plant' | null;
+    plots: number[];
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    isDragging: false,
+    mode: null,
+    plots: [],
+  });
+
+  const latestRef = useRef({
+    garden,
+    activeTier,
+    selectedPlotIndex,
+    isVisitingNeighbor,
+    sheetOpen,
+    canUnlockNextTier,
+    hudTargets,
+    onHudPulse,
+  });
+  latestRef.current = {
+    garden,
+    activeTier,
+    selectedPlotIndex,
+    isVisitingNeighbor,
+    sheetOpen,
+    canUnlockNextTier,
+    hudTargets,
+    onHudPulse,
+  };
+
+  // Trigger 420ms vertical elevator camera pan on floor change
+  useEffect(() => {
+    if (prevTierRef.current !== activeTier) {
+      const dir = activeTier > prevTierRef.current ? 1 : -1;
+      prevTierRef.current = activeTier;
+      panAnimRef.current = { active: true, fromOffset: dir * 130, elapsed: 0 };
+    }
+  }, [activeTier]);
+
+  // Trigger 2.2s Airship launch cinematic
+  useEffect(() => {
+    if (airshipLaunchSeq > prevAirshipSeqRef.current) {
+      prevAirshipSeqRef.current = airshipLaunchSeq;
+      airshipAnimRef.current.launching = true;
+      airshipAnimRef.current.launchT = 0;
+    }
+  }, [airshipLaunchSeq]);
+
+  // Load all 6 biome backdrops + 13 sprite sheets once
   useEffect(() => {
     let alive = true;
+    const backdropEntries: Array<[SkyThemeId, string]> = [
+      ['daylight', SKYGARDEN_ASSETS.backdrop],
+      ['sunset', SKYGARDEN_ASSETS.backdropSunset],
+      ['sakura', SKYGARDEN_ASSETS.backdropSakura],
+      ['storm', SKYGARDEN_ASSETS.backdropStorm],
+      ['aurora', SKYGARDEN_ASSETS.backdropAurora],
+      ['starlight', SKYGARDEN_ASSETS.backdropCosmos],
+    ];
+    const sheetKeys = Object.keys(SKYGARDEN_SHEET_META) as SkygardenSpriteSheetKey[];
+
     void Promise.all([
-      loadImage(SKYGARDEN_ASSETS.backdrop),
-      loadImage(SKYGARDEN_ASSETS.backdropSunset),
-      loadImage(SKYGARDEN_ASSETS.backdropCosmos),
-      loadImage(SKYGARDEN_ASSETS.plantsA),
-      loadImage(SKYGARDEN_ASSETS.plantsB),
-      loadImage(SKYGARDEN_ASSETS.potsPets),
-      loadImage(SKYGARDEN_ASSETS.machinesProps),
-      loadImage(SKYGARDEN_ASSETS.gemsToolsWeather),
-    ]).then(
-      ([
-        backdropMeadow,
-        backdropSunset,
-        backdropCosmos,
-        plantsA,
-        plantsB,
-        potsPets,
-        machinesProps,
-        gemsToolsWeather,
-      ]) => {
-        if (!alive) return;
-        atlasRef.current = {
-          backdropMeadow,
-          backdropSunset,
-          backdropCosmos,
-          plantsA,
-          plantsB,
-          potsPets,
-          machinesProps,
-          gemsToolsWeather,
-        };
-      },
-    );
+      ...backdropEntries.map(([, url]) => loadImage(url)),
+      ...sheetKeys.map((k) => loadImage(SKYGARDEN_SHEET_META[k].url)),
+    ]).then((images) => {
+      if (!alive) return;
+      const next = emptyBundle();
+      backdropEntries.forEach(([theme], i) => {
+        next.backdrops[theme] = images[i] ?? null;
+      });
+      sheetKeys.forEach((k, i) => {
+        next.sheets[k] = images[backdropEntries.length + i] ?? null;
+      });
+      bundleRef.current = next;
+    });
+
     return () => {
       alive = false;
     };
   }, []);
 
+  // Process newly arrived VFX events into the zero-alloc pool
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const pool = vfxPoolRef.current;
+    if (!pool) return;
+    const rect = canvas?.getBoundingClientRect();
+    const w = Math.max(300, rect?.width || 390);
+    const h = Math.max(300, rect?.height || 660);
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    for (const ev of vfxEvents) {
+      if (ev.id <= processedVfxIdRef.current) continue;
+      processedVfxIdRef.current = ev.id;
+      let px = (ev.xNorm ?? 0.5) * w;
+      let py = (ev.yNorm ?? 0.55) * h;
+      if (typeof ev.plotIndex === 'number') {
+        const pt = getPlotCoords(ev.plotIndex % SKYGARDEN_PLOTS_PER_TIER, w, h, sheetOffsetRef.current);
+        px = pt.cx;
+        py = pt.cy;
+      } else if (ev.kind === 'airship') {
+        const air = getAirshipHitbox(w, h, sheetOffsetRef.current);
+        px = air.cx;
+        py = air.cy;
+      } else if (ev.kind === 'pet_heart') {
+        px = petRoamRef.current.x;
+        py = petRoamRef.current.y;
+      }
+      pool.triggerEvent(ev, px, py, latestRef.current.hudTargets, w, reduced);
+    }
+  }, [vfxEvents]);
+
+  // Main 60fps living canvas loop with ResizeObserver & document.hidden pause
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const drops: AmbientDrop[] = Array.from({ length: 28 }, (_, i) => ({
-      x: ((i * 37) % 100) / 100,
-      y: ((i * 53) % 100) / 100,
+    const drops: AmbientDrop[] = Array.from({ length: 34 }, (_, i) => ({
+      x: ((i + 0.5) * 0.7548776662) % 1,
+      y: ((i + 0.5) * 0.5698402909) % 1,
       vx: 0.02 + (i % 5) * 0.008,
       vy: 0.08 + (i % 7) * 0.025,
       size: 2 + (i % 4),
       phase: i * 0.7,
     }));
+    const critters: CritterState[] = [
+      { x: 0.25, y: 0.48, phase: 0.2, speed: 1.4, color: '#fde047' },
+      { x: 0.68, y: 0.52, phase: 2.1, speed: 1.2, color: '#f9a8d4' },
+      { x: 0.45, y: 0.64, phase: 4.0, speed: 1.5, color: '#7dd3fc' },
+      { x: 0.8, y: 0.44, phase: 5.2, speed: 1.3, color: '#86efac' },
+    ];
+
+    let viewW = Math.max(300, Math.floor(canvas.getBoundingClientRect().width || 390));
+    let viewH = Math.max(300, Math.floor(canvas.getBoundingClientRect().height || 660));
+
+    const syncSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      viewW = Math.max(280, Math.floor(rect.width || 390));
+      viewH = Math.max(280, Math.floor(rect.height || 660));
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const targetW = Math.floor(viewW * dpr);
+      const targetH = Math.floor(viewH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    syncSize();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncSize);
+      ro.observe(canvas);
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
     let lastTs = performance.now();
 
-    const drawPlot = (
-      pl: SkygardenPlotState,
-      slotIdx: number,
-      w: number,
-      h: number,
-      tSec: number,
-      selected: boolean,
-    ) => {
-      const { cx, cy, r } = getSlotCoords(slotIdx, w, h);
-      const bundle = atlasRef.current;
-
-      ctx.save();
-      ctx.fillStyle = selected ? 'rgba(56, 189, 248, 0.36)' : 'rgba(15, 23, 42, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + r * 0.56, r * 0.92, r * 0.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (selected) {
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + r * 0.56, r * 0.98, r * 0.35, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      const pot = pl.potId ? POT_BY_ID[pl.potId] : null;
-      if (pot) {
-        const potSize = r * 1.38;
-        if (pl.potLevel >= 5) {
-          ctx.fillStyle = pl.potLevel >= 8 ? 'rgba(168, 85, 247, 0.3)' : 'rgba(234, 179, 8, 0.28)';
-          ctx.beginPath();
-          ctx.arc(cx, cy + r * 0.12, r * 0.78, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        const ok = drawSpriteCell(
-          ctx,
-          bundle,
-          pot.sprite,
-          cx - potSize * 0.5,
-          cy - potSize * 0.22,
-          potSize,
-          potSize,
-        );
-        if (!ok) {
-          ctx.fillStyle = '#c2713a';
-          ctx.fillRect(cx - r * 0.45, cy, r * 0.9, r * 0.55);
-        }
-        if (pl.potLevel > 0) {
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(cx + r * 0.24, cy + r * 0.32, 24, 14);
-          ctx.fillStyle = '#fde047';
-          ctx.font = '700 10px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`+${pl.potLevel}`, cx + r * 0.24 + 12, cy + r * 0.32 + 10.5);
-        }
-        const gem = pl.gemId ? GEM_BY_ID[pl.gemId] : null;
-        if (gem) {
-          const drewGem = drawSpriteCell(ctx, bundle, gem.sprite, cx - r * 0.58, cy + r * 0.18, 18, 18);
-          if (!drewGem) {
-            ctx.fillStyle = gem.accentHex;
-            ctx.beginPath();
-            ctx.arc(cx - r * 0.42, cy + r * 0.36, 5.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-          }
-        }
-      } else {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + r * 0.35, r * 0.58, r * 0.24, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.font = '700 13px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('+', cx, cy + r * 0.4);
-      }
-
-      const plant = pl.plantId ? PLANT_BY_ID[pl.plantId] : null;
-      if (plant) {
-        const stg = growthStage(pl.progress);
-        const sway = Math.sin(tSec * 2.4 + slotIdx) * (stg >= 2 ? 2.5 : 1);
-        const scale = stg === 0 ? 0.38 : stg === 1 ? 0.64 : stg === 2 ? 0.86 : 1.08;
-        const pSize = r * 1.48 * scale;
-        const py = cy - pSize * 0.72 + (stg === 0 ? r * 0.1 : -r * 0.08);
-
-        if (pl.mutation !== 'none') {
-          const haloColor =
-            pl.mutation === 'nebula'
-              ? 'rgba(192, 132, 252, 0.46)'
-              : pl.mutation === 'crystal'
-                ? 'rgba(56, 189, 248, 0.44)'
-                : 'rgba(250, 204, 21, 0.44)';
-          ctx.fillStyle = haloColor;
-          ctx.beginPath();
-          ctx.arc(cx + sway, py + pSize * 0.48, pSize * 0.54 + Math.sin(tSec * 5) * 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        const ok = drawSpriteCell(ctx, bundle, plant.sprite, cx - pSize * 0.5 + sway, py, pSize, pSize);
-        if (!ok) {
-          ctx.fillStyle = '#22c55e';
-          ctx.beginPath();
-          ctx.arc(cx + sway, py + pSize * 0.5, pSize * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        if (pl.progress < SKYGARDEN_PROGRESS_MAX) {
-          const bw = r * 1.05;
-          const bx = cx - bw * 0.5;
-          const by = cy + r * 0.62;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-          ctx.fillRect(bx, by, bw, 5);
-          ctx.fillStyle = pl.watered ? '#38bdf8' : '#22c55e';
-          ctx.fillRect(bx, by, bw * (pl.progress / SKYGARDEN_PROGRESS_MAX), 5);
-        } else {
-          const pulse = Math.sin(tSec * 6 + slotIdx) * 2;
-          ctx.fillStyle = pl.mutation !== 'none' ? '#a855f7' : '#16a34a';
-          ctx.beginPath();
-          ctx.roundRect(cx - 26, py - 14 + pulse, 52, 16, 8);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '800 9.5px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(pl.mutation !== 'none' ? 'ĐỘT BIẾN!' : 'THU HOẠCH', cx, py - 2.5 + pulse);
-        }
-
-        if (pl.pest !== 'none') {
-          const px = cx + Math.cos(tSec * 5 + slotIdx) * (r * 0.35);
-          const ppy = py + 8 + Math.sin(tSec * 7 + slotIdx) * 4;
-          ctx.fillStyle = pl.pest === 'crow' ? '#1e293b' : '#dc2626';
-          ctx.beginPath();
-          ctx.arc(px, ppy, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '800 9px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(pl.pest === 'crow' ? 'QUẠ' : 'SÂU', px, ppy + 3);
-        }
-      }
-      ctx.restore();
-    };
-
     const render = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const tSec = now / 1000;
-      const { garden: g, activeTier: tier, selectedPlotIndex: selIdx, bursts: fxList } = latestRef.current;
+      const {
+        garden: g,
+        activeTier: tier,
+        selectedPlotIndex: selIdx,
+        isVisitingNeighbor: visiting,
+        sheetOpen: isSheetOpen,
+        canUnlockNextTier: canUnlock,
+        onHudPulse: pulseCb,
+      } = latestRef.current;
 
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      const w = Math.max(280, Math.floor(rect.width));
-      const h = Math.max(200, Math.floor(rect.height));
-      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-        canvas.width = Math.floor(w * dpr);
-        canvas.height = Math.floor(h * dpr);
+      // Smooth upward camera offset when bottom sheet is open on portrait
+      const targetSheetOffset = isSheetOpen && viewH > viewW ? -viewH * 0.14 : 0;
+      sheetOffsetRef.current += (targetSheetOffset - sheetOffsetRef.current) * Math.min(1, dt * 10);
+
+      // 420ms easeOutCubic vertical elevator pan
+      let panOffset = 0;
+      if (panAnimRef.current.active) {
+        panAnimRef.current.elapsed += dt;
+        const p = Math.min(1, panAnimRef.current.elapsed / 0.42);
+        const ease = 1 - Math.pow(1 - p, 3);
+        panOffset = panAnimRef.current.fromOffset * (1 - ease);
+        if (p >= 1) panAnimRef.current.active = false;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const yOffset = sheetOffsetRef.current + panOffset;
 
-      // 1. Dynamic 3-Biome Sky Backdrop (T1-2 Meadow, T3-4 Sunset, T5-6 Cosmos)
-      const tierSpec = SKYGARDEN_TIERS[tier] ?? SKYGARDEN_TIERS[0];
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, tierSpec.skyTop);
-      grad.addColorStop(1, tierSpec.skyBottom);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      const bundle = atlasRef.current;
-      const biomeBackdrop =
-        tierSpec.biome === 'cosmos'
-          ? bundle.backdropCosmos ?? bundle.backdropMeadow
-          : tierSpec.biome === 'sunset'
-            ? bundle.backdropSunset ?? bundle.backdropMeadow
-            : bundle.backdropMeadow;
-      if (biomeBackdrop && biomeBackdrop.complete && biomeBackdrop.naturalWidth > 0) {
-        ctx.save();
-        ctx.globalAlpha = g.weather.id === 'meteor_shower' ? 0.65 : 0.88;
-        ctx.drawImage(biomeBackdrop, 0, 0, w, h);
-        ctx.restore();
-      }
-      if (g.weather.id === 'meteor_shower') {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-        ctx.fillRect(0, 0, w, h);
-      }
-
-      // 2. Flying Airship across upper sky
-      const shipX = ((tSec * 24) % (w + 140)) - 70;
-      const shipY = h * 0.11 + Math.sin(tSec * 1.8) * 6;
-      drawSpriteCell(ctx, bundle, SKYGARDEN_PROP_SPRITES.airship, shipX, shipY, 66, 66);
-
-      // 3. Painted Weather Badge in top-right sky corner
-      const wSpec = SKYGARDEN_WEATHER_CATALOG[g.weather.id];
-      const badgeW = 124;
-      const badgeX = w - badgeW - 8;
-      const badgeY = 8;
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.beginPath();
-      ctx.roundRect(badgeX, badgeY, badgeW, 30, 15);
-      ctx.fill();
-      drawSpriteCell(ctx, bundle, getWeatherSprite(g.weather.id), badgeX + 4, badgeY + 2, 26, 26);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 10.5px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(wSpec?.nameVi ?? g.weather.nameVi, badgeX + 34, badgeY + 13);
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '700 9px sans-serif';
-      ctx.fillText(wSpec?.buffHintVi ?? '', badgeX + 34, badgeY + 24);
-      ctx.restore();
-
-      // 4. Fluffy Cloud Terrace Island
-      const islandW = w * 0.92;
-      const islandH = h * 0.62;
-      const okIsland = drawSpriteCell(
-        ctx,
-        bundle,
-        SKYGARDEN_PROP_SPRITES.cloud_platform,
-        (w - islandW) * 0.5,
-        h * 0.36,
-        islandW,
-        islandH,
-      );
-      if (!okIsland) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-        ctx.beginPath();
-        ctx.roundRect(w * 0.06, h * 0.44, w * 0.88, h * 0.48, 32);
-        ctx.fill();
-      }
-
-      // 5. Patrolling Guardian Pet on upper edge of cloud island
-      const activePet = g.activePetId ? PET_BY_ID[g.activePetId] : null;
-      if (activePet) {
-        const petX = w * 0.5 + Math.sin(tSec * 0.7) * (w * 0.28);
-        const petY = h * 0.3 + Math.abs(Math.sin(tSec * 4.2)) * -7;
-        drawSpriteCell(ctx, bundle, activePet.sprite, petX - 24, petY, 48, 48);
-      }
-
-      // 6. Render 8 plots of current tier
-      const startPlot = tier * SKYGARDEN_PLOTS_PER_TIER;
-      for (let slot = 0; slot < SKYGARDEN_PLOTS_PER_TIER; slot += 1) {
-        const pl = g.plots[startPlot + slot];
-        if (!pl) continue;
-        drawPlot(pl, slot, w, h, tSec, pl.plotIndex === selIdx);
-      }
-
-      // 7. Weather particles
-      ctx.save();
-      for (const d of drops) {
-        if (g.weather.id === 'rainy') {
-          d.y = (d.y + dt * (0.75 + d.vy)) % 1;
-          d.x = (d.x - dt * 0.14 + 1) % 1;
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(d.x * w, d.y * h);
-          ctx.lineTo(d.x * w - 4, d.y * h + 11);
-          ctx.stroke();
-        } else if (g.weather.id === 'meteor_shower') {
-          d.y = (d.y + dt * (0.35 + d.vy * 1.4)) % 1;
-          d.x = (d.x + dt * 0.45) % 1;
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(d.x * w, d.y * h);
-          ctx.lineTo(d.x * w - 16, d.y * h - 10);
-          ctx.stroke();
-        } else if (g.weather.id === 'crystal_mist') {
-          d.x = (d.x + dt * d.vx) % 1;
-          const py = d.y * h + Math.sin(tSec * 2 + d.phase) * 6;
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
-          ctx.beginPath();
-          ctx.arc(d.x * w, py, d.size + 1, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          d.x = (d.x + dt * d.vx) % 1;
-          const py = d.y * h * 0.45 + Math.sin(tSec * 1.8 + d.phase) * 8;
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
-          ctx.beginPath();
-          ctx.arc(d.x * w, py, d.size * 0.85, 0, Math.PI * 2);
-          ctx.fill();
+      if (airshipAnimRef.current.launching) {
+        airshipAnimRef.current.launchT += dt;
+        if (airshipAnimRef.current.launchT >= 2.2) {
+          airshipAnimRef.current.launching = false;
+          airshipAnimRef.current.launchT = 0;
         }
       }
-      ctx.restore();
 
-      // 8. Burst labels
-      ctx.save();
-      for (const b of fxList) {
-        const age = (now - b.createdAt) / 1000;
-        if (age < 0 || age > 1.2) continue;
-        ctx.globalAlpha = Math.max(0, 1 - age / 1.2);
-        ctx.font = '800 13px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#0f172a';
-        ctx.fillText(b.label, b.xNorm * w + 1, b.yNorm * h - age * 36 + 1);
-        ctx.fillStyle = b.color;
-        ctx.fillText(b.label, b.xNorm * w, b.yNorm * h - age * 36);
-      }
-      ctx.restore();
+      const bundle = bundleRef.current;
+      drawSkyAndFarLayer(ctx, bundle, viewW, viewH, tier, g.weather.id, tSec, yOffset, reducedMotion);
+      drawTowerNeighbors(ctx, bundle, viewW, viewH, tier, g.unlockedTiers, yOffset);
+      drawBeanstalkVine(ctx, bundle, viewW, viewH, tSec, canUnlock && !visiting, reducedMotion);
+      drawAirshipAndVisitor(
+        ctx,
+        bundle,
+        g,
+        viewW,
+        viewH,
+        yOffset,
+        tSec,
+        airshipAnimRef.current,
+        visiting,
+        reducedMotion,
+      );
+      drawActiveCloudAndDecors(ctx, bundle, g, tier, viewW, viewH, yOffset, tSec, reducedMotion);
+      drawGardenPlots(ctx, bundle, g, tier, selIdx, viewW, viewH, yOffset, tSec, reducedMotion);
+      drawPetCrittersAndWeather(
+        ctx,
+        bundle,
+        g,
+        tier,
+        viewW,
+        viewH,
+        yOffset,
+        dt,
+        tSec,
+        petRoamRef.current,
+        drops,
+        critters,
+        reducedMotion,
+      );
+      vfxPoolRef.current?.updateAndDraw(ctx, dt, pulseCb);
 
       rafId = window.requestAnimationFrame(render);
     };
 
+    const onVisChange = () => {
+      if (!document.hidden && rafId === 0) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
     rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      ro?.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
-  const handleCanvasTap = (evt: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = evt.clientX - rect.left;
-    const y = evt.clientY - rect.top;
+  const hitTestPlot = (x: number, y: number, w: number, h: number): number => {
     const startPlot = activeTier * SKYGARDEN_PLOTS_PER_TIER;
     let bestPlot = -1;
     let bestDist = Number.POSITIVE_INFINITY;
     for (let slot = 0; slot < SKYGARDEN_PLOTS_PER_TIER; slot += 1) {
-      const { cx, cy, r } = getSlotCoords(slot, rect.width, rect.height);
+      const { cx, cy, r } = getPlotCoords(slot, w, h, sheetOffsetRef.current);
       const dist = Math.hypot(x - cx, y - cy);
-      if (dist <= r * 1.15 && dist < bestDist) {
+      if (dist <= r * 1.2 && dist < bestDist) {
         bestDist = dist;
         bestPlot = startPlot + slot;
       }
     }
-    if (bestPlot >= 0) {
-      onSelectPlot(bestPlot);
+    return bestPlot;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const plotIdx = hitTestPlot(x, y, rect.width, rect.height);
+    let mode: 'harvest' | 'water' | 'plant' | null = null;
+    if (plotIdx >= 0 && !isVisitingNeighbor) {
+      const pl = garden.plots[plotIdx];
+      if (pl?.plantId && pl.progress >= SKYGARDEN_PROGRESS_MAX) mode = 'harvest';
+      else if (pl?.plantId && !pl.watered) mode = 'water';
+      else if (pl?.potId && !pl.plantId) mode = 'plant';
     }
+    swipeStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: x,
+      startY: y,
+      isDragging: false,
+      mode,
+      plots: plotIdx >= 0 && mode ? [plotIdx] : [],
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const st = swipeStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId || isVisitingNeighbor) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (!st.isDragging && Math.hypot(x - st.startX, y - st.startY) > 16) {
+      st.isDragging = true;
+    }
+    if (!st.isDragging) return;
+    vfxPoolRef.current?.addSwipePoint(x, y);
+    const pIdx = hitTestPlot(x, y, rect.width, rect.height);
+    if (pIdx < 0) return;
+    const pl = garden.plots[pIdx];
+    if (!pl) return;
+    if (!st.mode) {
+      if (pl.plantId && pl.progress >= SKYGARDEN_PROGRESS_MAX) st.mode = 'harvest';
+      else if (pl.plantId && !pl.watered) st.mode = 'water';
+      else if (pl.potId && !pl.plantId) st.mode = 'plant';
+    }
+    if (!st.mode || st.plots.includes(pIdx)) return;
+    const matches =
+      (st.mode === 'harvest' && pl.plantId && pl.progress >= SKYGARDEN_PROGRESS_MAX) ||
+      (st.mode === 'water' && pl.plantId && !pl.watered && pl.progress < SKYGARDEN_PROGRESS_MAX) ||
+      (st.mode === 'plant' && pl.potId && !pl.plantId);
+    if (matches) st.plots.push(pIdx);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const st = swipeStateRef.current;
+    swipeStateRef.current.active = false;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (st.isDragging && st.mode && st.plots.length >= 2 && onSwipePlots) {
+      onSwipePlots(st.mode, st.plots);
+      return;
+    }
+
+    // 1. Check plots first
+    const plotIdx = hitTestPlot(x, y, rect.width, rect.height);
+    if (plotIdx >= 0) {
+      const pt = getPlotCoords(plotIdx % SKYGARDEN_PLOTS_PER_TIER, rect.width, rect.height, sheetOffsetRef.current);
+      onTapPlot(plotIdx, pt.cx, pt.cy);
+      return;
+    }
+
+    // 2. Check Pet tap-to-pet
+    if (Math.hypot(x - petRoamRef.current.x, y - petRoamRef.current.y) <= 30) {
+      petRoamRef.current.moodIcon = 'heart';
+      petRoamRef.current.moodTimer = 1.6;
+      onTapPet?.();
+      return;
+    }
+
+    // 3. Check Airship dock
+    const airHb = getAirshipHitbox(rect.width, rect.height, sheetOffsetRef.current);
+    if (!isVisitingNeighbor && Math.hypot(x - airHb.cx, y - airHb.cy) <= airHb.r + 8) {
+      onTapAirship?.();
+      return;
+    }
+
+    // 4. Check Visitor Hot-Air Balloon
+    const visHb = getVisitorHitbox(rect.width, rect.height, sheetOffsetRef.current);
+    if (!isVisitingNeighbor && Math.hypot(x - visHb.cx, y - visHb.cy) <= visHb.r + 8) {
+      onTapVisitor?.();
+      return;
+    }
+
+    // 5. Check Beanstalk Unlock Blossom
+    if (canUnlockNextTier && !isVisitingNeighbor) {
+      const bHb = getBeanstalkUnlockHitbox(rect.width, rect.height);
+      if (Math.hypot(x - bHb.cx, y - bHb.cy) <= bHb.r + 10) {
+        onTapUnlockNext?.();
+        return;
+      }
+    }
+
+    // 6. Check 3 Decor Pads
+    if (!isVisitingNeighbor) {
+      for (let s = 0; s < SKYGARDEN_DECORS_PER_TIER; s += 1) {
+        const pad = getDecorPadCoords(s, rect.width, rect.height, sheetOffsetRef.current);
+        if (Math.hypot(x - pad.cx, y - pad.cy) <= pad.r + 8) {
+          onTapDecorPad?.(s);
+          return;
+        }
+      }
+    }
+
+    onTapEmptySky?.();
   };
 
   return (
     <canvas
       ref={canvasRef}
       className="sg-canvas"
-      aria-label="Sân Vườn Mây 6 tầng"
-      onClick={handleCanvasTap}
+      aria-label="Sân Vườn Mây 10 tầng sống động"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        swipeStateRef.current.active = false;
+      }}
     />
   );
 }

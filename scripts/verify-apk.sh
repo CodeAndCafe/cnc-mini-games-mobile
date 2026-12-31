@@ -57,8 +57,8 @@ else
   fail "Expected package name='com.codeandcafe.minigames' in aapt2 badging"
 fi
 
-EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-15}"
-EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-1.0.14}"
+EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-16}"
+EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-1.0.15}"
 if grep -q "versionCode='${EXPECTED_VERSION_CODE}'" <<<"$BADGING" && grep -q "versionName='${EXPECTED_VERSION_NAME}'" <<<"$BADGING"; then
   pass "Version is ${EXPECTED_VERSION_NAME} (versionCode=${EXPECTED_VERSION_CODE})"
 else

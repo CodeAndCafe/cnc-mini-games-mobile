@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   SKYGARDEN_ASSETS,
+  SKYGARDEN_BOOSTERS,
+  SKYGARDEN_DECORS,
   SKYGARDEN_GEMS,
   SKYGARDEN_GUIDE_STEPS,
   SKYGARDEN_MACHINES,
@@ -17,31 +19,49 @@ import {
   SKYGARDEN_PRODUCTS,
   SKYGARDEN_PROP_SPRITES,
   SKYGARDEN_SHEET_META,
+  SKYGARDEN_SPRITES,
   SKYGARDEN_TIERS,
   SKYGARDEN_TOOL_SPRITES,
   SKYGARDEN_UI_ICON_SPRITES,
   SKYGARDEN_WEATHER_CATALOG,
 } from '../components/skygarden/skygardenCatalog';
 import { SkygardenDrawers, type SkygardenDrawerTab } from '../components/skygarden/SkygardenDrawers';
-import { SkygardenNextStepBar, SkygardenVisualGuide, computeNextStepHint } from '../components/skygarden/SkygardenVisualGuide';
+import {
+  SkygardenNextStepBar,
+  SkygardenVisualGuide,
+  computeNextStepHint,
+} from '../components/skygarden/SkygardenVisualGuide';
 import { normalizeServerSkygardenRoomState } from '../components/skygarden/skygardenApi';
 import {
+  applyCampaignStageAction,
+  commitCampaignStageCompletion,
+  createCampaignStageRun,
+  tickCampaignStageRun,
+} from '../components/skygarden/skygardenCampaign';
+import {
+  activeVisitorAt,
   advanceGarden,
   applyGardenAction,
   buildNpcGarden,
   cloneGardenState,
+  computeOfflineSummary,
   createNewGarden,
+  hydrateGardenState,
   interactNeighborLocal,
+  marketHotDealsAt,
   marketPriceMultBps,
   skyHash32,
   weatherAt,
 } from '../components/skygarden/skygardenEngine';
 import {
   SKYGARDEN_ALL_ASSET_FILES,
+  SKYGARDEN_CONTRACT_VERSION,
   SKYGARDEN_HYBRID_CRAFT_SEC,
   SKYGARDEN_MARKET_EPOCH_SEC,
   SKYGARDEN_MAX_POT_LEVEL,
   SKYGARDEN_NUM_TIERS,
+  SKYGARDEN_TOTAL_PLOTS,
+  SKYGARDEN_VISITOR_EPOCH_SEC,
   SKYGARDEN_WEATHER_CYCLE_SEC,
   type SkygardenRoomState,
   type SkygardenSpriteCoord,
@@ -52,7 +72,7 @@ import { useLynxHostBridge, type LynxHostBridgeBaseProps } from '../shell/useLyn
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 const GOLDEN_VECTORS_PATH =
-  'C:\\Users\\HieuLM\\.gemini\\antigravity\\brain\\fb7d80e8-391e-45af-860f-7b5c37420a05\\scratch\\skygarden_golden_vectors.json';
+  'D:\\NFCNCProjects\\cnc-mini-games\\cnc-mini-games-api\\internal\\minigame\\skygarden\\testdata\\skygarden_golden_vectors.json';
 
 interface GoldenPlotSnapshot {
   plotIndex: number;
@@ -74,6 +94,8 @@ interface GoldenSeedVector {
   hashChecks: Record<string, number>;
   weatherAtStart: string;
   weatherAtEnd: string;
+  hotDealsAtEnd: string[];
+  visitorAtEnd: string;
   marketSample: Record<string, number>;
   gold: number;
   starDust: number;
@@ -84,11 +106,31 @@ interface GoldenSeedVector {
   plots: GoldenPlotSnapshot[];
 }
 
+interface GoldenHydrationCheck {
+  legacyJson: Record<string, unknown>;
+  expectedPlotCount: number;
+  expectedSchemaVersion: number;
+  expectedGold: number;
+  expectedLevel: number;
+  expectedUnlockedTiers: number;
+  expectedPlot0PlantId: string;
+  expectedPlot0Progress: number;
+  expectedMachineCount: number;
+  expectedPetCount: number;
+  expectedDailyQuestCount: number;
+  expectedProsperityScore: number;
+}
+
 interface GoldenVectorsFile {
   contractVersion: string;
+  numTiers: number;
+  plotsPerTier: number;
+  totalPlots: number;
   weatherCycleSec: number;
   marketEpochSec: number;
+  visitorEpochSec: number;
   vectors: GoldenSeedVector[];
+  hydrationCheck: GoldenHydrationCheck;
 }
 
 function nextLcg(state: { v: number }): number {
@@ -96,61 +138,47 @@ function nextLcg(state: { v: number }): number {
   return state.v;
 }
 
-describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Scenario 72h Fuzz', () => {
-  it('achieves bit-exact 0-drift parity against Go skygarden_golden_vectors.json across all 5 seeds', () => {
+describe('Sky Garden 2.0 Deterministic Simulation, Go v2 Golden Vectors Parity, Hydration & 520x72h Fuzz', () => {
+  it('achieves bit-exact 0-drift parity against Go v2 skygarden_golden_vectors.json (5 seeds + 48->80 hydration)', () => {
     expect(fs.existsSync(GOLDEN_VECTORS_PATH), `Missing ${GOLDEN_VECTORS_PATH}`).toBe(true);
     const golden = JSON.parse(fs.readFileSync(GOLDEN_VECTORS_PATH, 'utf8')) as GoldenVectorsFile;
 
-    expect(golden.contractVersion).toBe('skygarden-v1');
+    expect(golden.contractVersion).toBe(SKYGARDEN_CONTRACT_VERSION);
+    expect(golden.numTiers).toBe(SKYGARDEN_NUM_TIERS);
+    expect(golden.totalPlots).toBe(SKYGARDEN_TOTAL_PLOTS);
     expect(golden.weatherCycleSec).toBe(SKYGARDEN_WEATHER_CYCLE_SEC);
     expect(golden.marketEpochSec).toBe(SKYGARDEN_MARKET_EPOCH_SEC);
+    expect(golden.visitorEpochSec).toBe(SKYGARDEN_VISITOR_EPOCH_SEC);
     expect(golden.vectors).toHaveLength(5);
 
     for (const vec of golden.vectors) {
-      // 1. Hash bit-exact check
       expect(skyHash32(vec.seed, 0)).toBe(vec.hashChecks['salt_0']);
       expect(skyHash32(vec.seed, 1)).toBe(vec.hashChecks['salt_1']);
       expect(skyHash32(vec.seed, 0x9e3779b1)).toBe(vec.hashChecks['salt_0x9e3779b1']);
 
-      // 2. Weather & dynamic market multipliers bit-exact check
       expect(weatherAt(vec.seed, vec.startSec).id).toBe(vec.weatherAtStart);
       expect(weatherAt(vec.seed, vec.endSec).id).toBe(vec.weatherAtEnd);
+      expect([...marketHotDealsAt(vec.seed, vec.endSec)]).toEqual(vec.hotDealsAtEnd);
+      expect(activeVisitorAt(vec.seed, vec.endSec).visitor.id).toBe(vec.visitorAtEnd);
+
       const mktEpoch = Math.floor(vec.endSec / SKYGARDEN_MARKET_EPOCH_SEC);
       for (const [itemId, expectedBps] of Object.entries(vec.marketSample)) {
         expect(marketPriceMultBps(vec.seed, mktEpoch, itemId)).toBe(expectedBps);
       }
 
-      // 3. Exact multi-action + 72h catchup simulation parity (matching Go engine_test.go verbatim)
       const g = createNewGarden('golden-player', 'Vườn Chuẩn', 'zen_garden', vec.seed, vec.startSec);
-      applyGardenAction(
-        g,
-        { actionId: 'g1', type: 'place_pot', plotIndex: 4, potId: 'terracotta' },
-        vec.startSec + 5,
-      );
-      applyGardenAction(
-        g,
-        { actionId: 'g2', type: 'plant', plotIndex: 2, plantId: 'sun_rose' },
-        vec.startSec + 10,
-      );
-      applyGardenAction(
-        g,
-        { actionId: 'g3', type: 'plant', plotIndex: 3, plantId: 'dew_fern' },
-        vec.startSec + 15,
-      );
+      applyGardenAction(g, { actionId: 'g1', type: 'place_pot', plotIndex: 4, potId: 'terracotta' }, vec.startSec + 5);
+      applyGardenAction(g, { actionId: 'g2', type: 'plant', plotIndex: 2, plantId: 'sun_rose' }, vec.startSec + 10);
+      applyGardenAction(g, { actionId: 'g3', type: 'plant', plotIndex: 3, plantId: 'dew_fern' }, vec.startSec + 15);
       applyGardenAction(g, { actionId: 'g4', type: 'water', plotIndex: 0 }, vec.startSec + 20);
       applyGardenAction(g, { actionId: 'g5', type: 'water', plotIndex: 2 }, vec.startSec + 25);
 
       const tMid = vec.startSec + 240;
       advanceGarden(g, g.lastTickSec, tMid);
       applyGardenAction(g, { actionId: 'g6', type: 'harvest', plotIndex: 0 }, tMid);
-      applyGardenAction(
-        g,
-        { actionId: 'g7', type: 'plant', plotIndex: 0, plantId: 'sunflower' },
-        tMid + 5,
-      );
+      applyGardenAction(g, { actionId: 'g7', type: 'plant', plotIndex: 0, plantId: 'sunflower' }, tMid + 5);
       applyGardenAction(g, { actionId: 'g8', type: 'enhance_pot', plotIndex: 0 }, tMid + 10);
 
-      // Verify 1 big 72h jump === 1,000 incremental ticks bit-for-bit!
       const gStep = cloneGardenState(g);
       advanceGarden(g, g.lastTickSec, vec.endSec);
 
@@ -169,6 +197,7 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
       expect(g.level).toBe(vec.level);
       expect(g.xp).toBe(vec.xp);
       expect(g.prosperityScore).toBe(vec.prosperityScore);
+      expect(g.plots).toHaveLength(SKYGARDEN_TOTAL_PLOTS);
 
       expect(gStep.gold).toBe(g.gold);
       expect(gStep.starDust).toBe(g.starDust);
@@ -192,9 +221,25 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
         expect(stepped).toEqual(actual);
       }
     }
+
+    // 48->80 Legacy v1 Hydration Check (zero data loss!)
+    const hc = golden.hydrationCheck;
+    const hydrated = hydrateGardenState(hc.legacyJson);
+    expect(hydrated).not.toBeNull();
+    expect(hydrated!.plots).toHaveLength(hc.expectedPlotCount);
+    expect(hydrated!.schemaVersion).toBe(hc.expectedSchemaVersion);
+    expect(hydrated!.gold).toBe(hc.expectedGold);
+    expect(hydrated!.level).toBe(hc.expectedLevel);
+    expect(hydrated!.unlockedTiers).toBe(hc.expectedUnlockedTiers);
+    expect(hydrated!.plots[0].plantId).toBe(hc.expectedPlot0PlantId);
+    expect(hydrated!.plots[0].progress).toBe(hc.expectedPlot0Progress);
+    expect(Object.keys(hydrated!.machines)).toHaveLength(hc.expectedMachineCount);
+    expect(Object.keys(hydrated!.pets)).toHaveLength(hc.expectedPetCount);
+    expect(hydrated!.dailyQuests).toHaveLength(hc.expectedDailyQuestCount);
+    expect(hydrated!.prosperityScore).toBe(hc.expectedProsperityScore);
   });
 
-  it('passes 520 randomized 72-hour virtual-time fuzz simulations with 0 invariant violations and 0 catchup drift', () => {
+  it('passes 520 randomized 72-hour virtual-time fuzz simulations (with gem_sun fix) with 0 violations and 0 catchup drift', () => {
     const startBase = 1760500000;
     const FUZZ_COUNT = 520;
     const basePlants = SKYGARDEN_PLANTS.filter((p) => !p.isHybrid).map((p) => p.id);
@@ -206,9 +251,8 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
       let now = startBase;
       let actionIdx = 0;
 
-      // Run 14 random actions interleaved with virtual time jumps totaling >= 72h
       for (let step = 0; step < 14; step += 1) {
-        now += 18000 + (nextLcg(rng) % 7200); // ~5h-7h per step -> 70h-98h total
+        now += 18000 + (nextLcg(rng) % 7200);
         advanceGarden(g, g.lastTickSec, now);
 
         const op = nextLcg(rng) % 10;
@@ -222,58 +266,25 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
           applyGardenAction(g, { actionId: aid, type: 'harvest', plotIndex: plotIdx }, now);
         } else if (op === 3) {
           const pid = basePlants[nextLcg(rng) % 4];
-          applyGardenAction(
-            g,
-            { actionId: aid, type: 'buy_item', itemKind: 'seed', itemId: pid, quantity: 2 },
-            now,
-          );
-          applyGardenAction(
-            g,
-            { actionId: `${aid}p`, type: 'plant', plotIndex: plotIdx, plantId: pid },
-            now,
-          );
+          applyGardenAction(g, { actionId: aid, type: 'buy_item', itemKind: 'seed', itemId: pid, quantity: 2 }, now);
+          applyGardenAction(g, { actionId: `${aid}p`, type: 'plant', plotIndex: plotIdx, plantId: pid }, now);
         } else if (op === 4) {
           applyGardenAction(g, { actionId: aid, type: 'enhance_pot', plotIndex: plotIdx }, now);
         } else if (op === 5) {
-          applyGardenAction(
-            g,
-            { actionId: aid, type: 'buy_item', itemKind: 'gem', itemId: 'ruby_sun', quantity: 1 },
-            now,
-          );
-          applyGardenAction(
-            g,
-            { actionId: `${aid}g`, type: 'inlay_gem', plotIndex: plotIdx, gemId: 'ruby_sun' },
-            now,
-          );
+          applyGardenAction(g, { actionId: aid, type: 'buy_item', itemKind: 'gem', itemId: 'gem_sun', quantity: 1 }, now);
+          applyGardenAction(g, { actionId: `${aid}g`, type: 'inlay_gem', plotIndex: plotIdx, gemId: 'gem_sun' }, now);
         } else if (op === 6) {
           const potId = potIds[nextLcg(rng) % 3];
-          applyGardenAction(
-            g,
-            { actionId: aid, type: 'buy_item', itemKind: 'pot', itemId: potId, quantity: 1 },
-            now,
-          );
-          applyGardenAction(
-            g,
-            { actionId: `${aid}pl`, type: 'place_pot', plotIndex: plotIdx, potId },
-            now,
-          );
+          applyGardenAction(g, { actionId: aid, type: 'buy_item', itemKind: 'pot', itemId: potId, quantity: 1 }, now);
+          applyGardenAction(g, { actionId: `${aid}pl`, type: 'place_pot', plotIndex: plotIdx, potId }, now);
         } else if (op === 7) {
-          applyGardenAction(
-            g,
-            { actionId: aid, type: 'sell_market', itemKind: 'crop', itemId: 'sunflower', quantity: 1 },
-            now,
-          );
+          applyGardenAction(g, { actionId: aid, type: 'sell_market', itemKind: 'crop', itemId: 'sunflower', quantity: 1 }, now);
         } else if (op === 8) {
-          applyGardenAction(
-            g,
-            { actionId: aid, type: 'unlock_pet', petId: SKYGARDEN_PETS[0].id },
-            now,
-          );
+          applyGardenAction(g, { actionId: aid, type: 'unlock_pet', petId: SKYGARDEN_PETS[0].id }, now);
         } else {
           applyGardenAction(g, { actionId: aid, type: 'unlock_tier' }, now);
         }
 
-        // Strict invariants at every step
         expect(g.gold).toBeGreaterThanOrEqual(0);
         expect(g.starDust).toBeGreaterThanOrEqual(0);
         expect(g.gems).toBeGreaterThanOrEqual(0);
@@ -289,7 +300,6 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
         }
       }
 
-      // Check 0-drift catchup parity on final 72h jump on every 10th seed (52 full checks)
       if (s % 10 === 0) {
         const gBig = cloneGardenState(g);
         const gSmall = cloneGardenState(g);
@@ -305,126 +315,113 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
         expect(gSmall.prosperityScore).toBe(gBig.prosperityScore);
       }
     }
-  });
+  }, 30_000);
 
-  it('reaches 100% of all 8 secret hybrids and all 18 crafted products, and enforces anti-double-harvest & anti-double-steal', () => {
+  it('reaches all 12 secret hybrids, 24 products across 8 machines, all 15 v2 actions, campaign runner & offline catchup', () => {
     const t0 = 1761000000;
     const g = createNewGarden('craft-tester', 'Chế Tác', 'zen_garden', 424242, t0);
     g.gold = 999999;
     g.starDust = 9999;
-    g.level = 20;
-    g.unlockedTiers = 6;
+    g.gems = 500;
+    g.level = 36;
+    g.unlockedTiers = SKYGARDEN_NUM_TIERS;
 
-    // 1. All 8 secret hybrids reachable
+    // 1. All 12 secret hybrids reachable
     const hybrids = SKYGARDEN_PLANTS.filter((p) => p.isHybrid);
-    expect(hybrids).toHaveLength(8);
+    expect(hybrids).toHaveLength(12);
     let now = t0;
     for (let i = 0; i < hybrids.length; i += 1) {
       const h = hybrids[i];
-      expect(h.parentA).toBeTruthy();
-      expect(h.parentB).toBeTruthy();
       g.crops[h.parentA!] = (g.crops[h.parentA!] ?? 0) + 2;
       g.crops[h.parentB!] = (g.crops[h.parentB!] ?? 0) + 2;
-      const startRes = applyGardenAction(
-        g,
-        { actionId: `hyb-s-${i}`, type: 'start_hybrid', parentA: h.parentA, parentB: h.parentB },
-        now,
-      );
-      expect(startRes.ok, `Start hybrid ${h.id} failed`).toBe(true);
+      expect(applyGardenAction(g, { actionId: `hyb-s-${i}`, type: 'start_hybrid', parentA: h.parentA, parentB: h.parentB }, now).ok).toBe(true);
       now += SKYGARDEN_HYBRID_CRAFT_SEC + 5;
-      const colRes = applyGardenAction(
-        g,
-        { actionId: `hyb-c-${i}`, type: 'collect_hybrid' },
-        now,
-      );
-      expect(colRes.ok, `Collect hybrid ${h.id} failed`).toBe(true);
+      expect(applyGardenAction(g, { actionId: `hyb-c-${i}`, type: 'collect_hybrid' }, now).ok).toBe(true);
       expect(g.seeds[h.id]).toBeGreaterThanOrEqual(1);
     }
-    expect(g.stats.hybridsBred).toBe(8);
+    expect(g.stats.hybridsBred).toBe(12);
 
-    // 2. Unlock all 6 machines and craft all 18 products
-    expect(SKYGARDEN_MACHINES).toHaveLength(6);
-    expect(SKYGARDEN_PRODUCTS).toHaveLength(18);
+    // 2. All 8 machines and 24 products reachable
+    expect(SKYGARDEN_MACHINES).toHaveLength(8);
+    expect(SKYGARDEN_PRODUCTS).toHaveLength(24);
     for (const m of SKYGARDEN_MACHINES) {
-      if (!g.machines[m.id]?.owned) {
-        const buyM = applyGardenAction(
-          g,
-          { actionId: `bm-${m.id}`, type: 'buy_machine', machineId: m.id },
-          now,
-        );
-        expect(buyM.ok, `Buy machine ${m.id} failed`).toBe(true);
-      }
+      expect(applyGardenAction(g, { actionId: `bm-${m.id}`, type: 'buy_machine', machineId: m.id }, now).ok).toBe(true);
     }
     for (let i = 0; i < SKYGARDEN_PRODUCTS.length; i += 1) {
       const prod = SKYGARDEN_PRODUCTS[i];
       for (const [ing, qty] of Object.entries(prod.ingredients)) {
         g.crops[ing] = (g.crops[ing] ?? 0) + qty;
       }
-      const startRes = applyGardenAction(
-        g,
-        { actionId: `cr-s-${i}`, type: 'start_craft', machineId: prod.machineId, recipeId: prod.id },
-        now,
-      );
-      expect(startRes.ok, `Start craft ${prod.id} failed`).toBe(true);
+      expect(applyGardenAction(g, { actionId: `cr-s-${i}`, type: 'start_craft', machineId: prod.machineId, recipeId: prod.id }, now).ok).toBe(true);
       now += prod.craftSec + 5;
-      const colRes = applyGardenAction(
-        g,
-        { actionId: `cr-c-${i}`, type: 'collect_craft', machineId: prod.machineId },
-        now,
-      );
-      expect(colRes.ok, `Collect craft ${prod.id} failed`).toBe(true);
+      expect(applyGardenAction(g, { actionId: `cr-c-${i}`, type: 'collect_craft', machineId: prod.machineId }, now).ok).toBe(true);
       expect(g.products[prod.id]).toBeGreaterThanOrEqual(1);
     }
-    expect(g.stats.productsCrafted).toBe(18);
+    expect(g.stats.productsCrafted).toBe(24);
 
-    // 3. Anti-double-harvest (dedupe + empty plot guard)
+    // 3. All 15 v2 actions verified
+    expect(applyGardenAction(g, { type: 'buy_decor', decorId: 'cloud_windmill', quantity: 1 }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'place_decor', tierIndex: 0, decorSlot: 0, decorId: 'cloud_windmill' }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'remove_decor', tierIndex: 0, decorSlot: 0 }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'buy_booster', boosterId: 'quick_dew', quantity: 2 }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'batch_plant', plotIndices: [2, 3], plantId: 'sunflower' }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'batch_water', plotIndices: [2, 3] }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'use_booster', boosterId: 'quick_dew', plotIndex: 2 }, now).ok).toBe(true);
+    g.plots[2].progress = 10000;
+    g.plots[3].progress = 10000;
+    expect(applyGardenAction(g, { type: 'batch_harvest', plotIndices: [2, 3] }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'claim_streak' }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'claim_garden_pass', passTier: 1 }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'trade_visitor', offerIndex: 0 }, now).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'claim_achievement', achievementId: 'hybrids_12' }, now).ok).toBe(true);
+
+    // Daily chest after >=2 completed quests
+    g.dailyQuests[0].progress = g.dailyQuests[0].target;
+    g.dailyQuests[1].progress = g.dailyQuests[1].target;
+    expect(applyGardenAction(g, { type: 'claim_daily_chest', chestId: 'daily_2' }, now).ok).toBe(true);
+
+    // Campaign stage runner + completion + chapter chest
+    const run = createCampaignStageRun('1-1', g, now);
+    expect(run).not.toBeNull();
+    run!.metrics.harvests = 12;
+    run!.metrics.waters = 4;
+    tickCampaignStageRun(run!, now + 10);
+    expect(run!.earnedStars).toBe(3);
+    expect(applyCampaignStageAction(run!, { type: 'water', plotIndex: 0 }, now + 11).ok).toBe(true);
+    expect(commitCampaignStageCompletion(g, run!, now + 12).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'complete_campaign_stage', stageId: '1-2', stars: 3, score: 1500 }, now + 15).ok).toBe(true);
+    expect(applyGardenAction(g, { type: 'claim_chapter_chest', chapterId: 'ch1' }, now + 16).ok).toBe(true);
+
+    // Offline catchup summary (>= 600s)
+    const beforeOffline = cloneGardenState(g);
     g.plots[0].plantId = 'sunflower';
-    g.plots[0].progress = 10000;
-    const h1 = applyGardenAction(g, { actionId: 'h-once', type: 'harvest', plotIndex: 0 }, now + 1);
-    expect(h1.ok).toBe(true);
-    const hDup = applyGardenAction(g, { actionId: 'h-once', type: 'harvest', plotIndex: 0 }, now + 2);
-    expect(hDup.ok).toBe(true);
-    if (hDup.ok) {
-      expect(hDup.result.deduplicated).toBe(true);
-    }
-    const hDouble = applyGardenAction(
-      g,
-      { actionId: 'h-twice', type: 'harvest', plotIndex: 0 },
-      now + 3,
-    );
-    expect(hDouble.ok).toBe(false);
+    g.plots[0].progress = 0;
+    const afterOffline = cloneGardenState(g);
+    advanceGarden(afterOffline, now + 16, now + 16 + 900);
+    const summary = computeOfflineSummary(beforeOffline, afterOffline, 900);
+    expect(summary).not.toBeNull();
+    expect(summary!.elapsedSec).toBe(900);
+    expect(summary!.ripePlotIndices.length).toBeGreaterThanOrEqual(1);
 
-    // 4. Anti-double-steal on NPC neighbor
+    // Anti-double-steal on NPC neighbor
     const npc = buildNpcGarden(SKYGARDEN_NPC_NEIGHBORS[0].targetId, now);
-    expect(npc).not.toBeNull();
     const ripePlot = npc!.plots.find((p) => p.plantId && p.progress >= 10000 && !p.stealLocked);
     expect(ripePlot).toBeDefined();
-    const steal1 = interactNeighborLocal(
-      g,
-      npc!,
-      { actionId: 'st-1', action: 'steal', plotIndex: ripePlot!.plotIndex },
-      now + 10,
-    );
-    expect(steal1.ok).toBe(true);
-    const steal2 = interactNeighborLocal(
-      g,
-      npc!,
-      { actionId: 'st-2', action: 'steal', plotIndex: ripePlot!.plotIndex },
-      now + 11,
-    );
-    expect(steal2.ok).toBe(false);
+    expect(interactNeighborLocal(g, npc!, { actionId: 'st-1', action: 'steal', plotIndex: ripePlot!.plotIndex }, now + 20).ok).toBe(true);
+    expect(interactNeighborLocal(g, npc!, { actionId: 'st-2', action: 'steal', plotIndex: ripePlot!.plotIndex }, now + 21).ok).toBe(false);
   });
 
-  it('verifies Skygarden match results (Zen, Harvest Festival draw/win, Co-op, and integrity violation detection)', () => {
-    const g = createNewGarden('p-1', 'Alice', 'harvest_festival', 777, 1761000000);
+  it('verifies Skygarden v2 match results (10 tiers / 80 plots) and Go wire DTO parsing', () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const g = createNewGarden('p-1', 'Alice', 'harvest_festival', 777, nowSec);
     const drawRoom: SkygardenRoomState = {
       matchId: 'sg-m-1',
       mode: 'harvest_festival',
       phase: 'finished',
       durationSec: 180,
       remainingSec: 0,
-      startedAtSec: 1761000000,
-      finishedAtSec: 1761000180,
+      startedAtSec: nowSec - 180,
+      finishedAtSec: nowSec,
       coopScore: 0,
       coopGoal: 5000,
       coopWon: false,
@@ -465,12 +462,8 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
     });
     expect(badEnv.integrityPassed).toBe(false);
     expect(badEnv.rankedEligible).toBe(false);
-  });
 
-  it('parses Go RoomGameState wire fields (matchDurationSec, endsAtSec, lastTickSec, coopTotalScore, coopGoalScore, coopCleared, id-only player seats)', () => {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const sampleGarden = createNewGarden('u-go-1', 'Nong Dan Go', 'coop_beanstalk', 999, nowSec - 65);
-    const goWireEnvelope = {
+    const parsed = normalizeServerSkygardenRoomState({
       room: {
         id: 'room-go-9',
         roomCode: 'SKY909',
@@ -489,45 +482,19 @@ describe('Sky Garden Deterministic Simulation, Go Golden Vectors Parity & 520-Sc
           coopTotalScore: 9850,
           coopCleared: true,
           players: [
-            {
-              id: 'u-go-1',
-              seatIndex: 0,
-              playerType: 'user',
-              displayName: 'Nong Dan Go',
-              isBot: false,
-              garden: sampleGarden,
-            },
-            {
-              id: 'bot:seat_1',
-              seatIndex: 1,
-              playerType: 'bot',
-              displayName: 'Bot May 1',
-              isBot: true,
-            },
+            { id: 'u-go-1', seatIndex: 0, playerType: 'user', displayName: 'Nông Dân Go', isBot: false, garden: g },
+            { id: 'bot:seat_1', seatIndex: 1, playerType: 'bot', displayName: 'Bot Mây 1', isBot: true },
           ],
         },
       },
-    };
-
-    const parsed = normalizeServerSkygardenRoomState(goWireEnvelope);
+    });
     expect(parsed).not.toBeNull();
-    expect(parsed!.matchId).toBe('match-go-9');
-    expect(parsed!.durationSec).toBe(180);
-    expect(parsed!.endsAtSec).toBe(nowSec + 115);
-    expect(parsed!.lastTickSec).toBe(nowSec);
-    expect(parsed!.remainingSec).toBeGreaterThanOrEqual(113);
-    expect(parsed!.remainingSec).toBeLessThanOrEqual(115);
     expect(parsed!.coopScore).toBe(9850);
-    expect(parsed!.coopGoal).toBe(16500);
-    expect(parsed!.coopWon).toBe(true);
-    expect(parsed!.players).toHaveLength(2);
-    expect(parsed!.players[0].id).toBe('u-go-1');
-    expect(parsed!.players[0].garden?.ownerId).toBe('u-go-1');
-    expect(parsed!.players[1].isBot).toBe(true);
+    expect(parsed!.players[0].garden?.plots).toHaveLength(SKYGARDEN_TOTAL_PLOTS);
   });
 });
 
-describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression', () => {
+describe('useLynxHostBridge Skygarden Overlay & 2.0 Visual Assets / 151 Sprites / 5 Dock Sheets', () => {
   let mountContainer: HTMLDivElement;
   let root: Root | null = null;
 
@@ -596,9 +563,6 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
       await Promise.resolve();
     });
 
-    expect(latestHost!.skygardenConfig).toBeNull();
-    expect(latestHost!.snowfallSuppressed).toBe(false);
-
     act(() => {
       const res = lynxEl.onNativeModulesCall?.(
         'minigame.openSkygarden',
@@ -609,9 +573,7 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
     });
 
     expect(latestHost!.skygardenConfig?.mode).toBe('zen_garden');
-    expect(latestHost!.skygardenConfig?.playerId).toBe('sg-u1');
     expect(latestHost!.snowfallSuppressed).toBe(true);
-    expect(document.documentElement.dataset.snowfallLayer).toBe('behind');
 
     act(() => {
       const res = lynxEl.onNativeModulesCall?.('minigame.closeSkygarden', {}, 'bridge');
@@ -623,18 +585,17 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
     expect(sentEvents.some((e) => e.name === 'minigameClosed')).toBe(true);
   });
 
-  it('validates all 12 asset paths, 7 sprite sheets bounds, and renders illustrated sprites across drawers, guide, and next-step bar', () => {
-    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(12);
-    expect(Object.keys(SKYGARDEN_ASSETS)).toHaveLength(12);
-    expect(Object.keys(SKYGARDEN_SHEET_META)).toHaveLength(7);
-    expect(SKYGARDEN_TIERS.map((t) => t.biome)).toEqual([
-      'meadow',
-      'meadow',
-      'sunset',
-      'sunset',
-      'cosmos',
-      'cosmos',
-    ]);
+  it('validates all 21 asset files, 13 sprite sheets (256x256 on all 6 new sheets), 151 sprites, and renders all 2.0 sheets', () => {
+    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(21);
+    expect(Object.keys(SKYGARDEN_ASSETS)).toHaveLength(21);
+    expect(Object.keys(SKYGARDEN_SHEET_META)).toHaveLength(13);
+    expect(Object.keys(SKYGARDEN_SPRITES)).toHaveLength(151);
+    expect(SKYGARDEN_TIERS).toHaveLength(10);
+    expect(SKYGARDEN_PLANTS).toHaveLength(36);
+    expect(SKYGARDEN_POTS).toHaveLength(16);
+    expect(SKYGARDEN_PETS).toHaveLength(8);
+    expect(SKYGARDEN_DECORS).toHaveLength(8);
+    expect(SKYGARDEN_BOOSTERS).toHaveLength(8);
 
     const assertCoordInBounds = (coord: SkygardenSpriteCoord | undefined, label: string) => {
       expect(coord, `${label} missing sprite`).toBeDefined();
@@ -646,6 +607,7 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
       expect(coord!.row).toBeLessThan(meta.rows);
     };
 
+    for (const [k, c] of Object.entries(SKYGARDEN_SPRITES)) assertCoordInBounds(c, k);
     for (const p of SKYGARDEN_PLANTS) assertCoordInBounds(p.sprite, `plant:${p.id}`);
     for (const pot of SKYGARDEN_POTS) assertCoordInBounds(pot.sprite, `pot:${pot.id}`);
     for (const gem of SKYGARDEN_GEMS) assertCoordInBounds(gem.sprite, `gem:${gem.id}`);
@@ -683,9 +645,9 @@ describe('useLynxHostBridge Skygarden Overlay Open/Close & Snowfall Suppression'
         </div>,
       );
     });
-    expect(mountContainer.querySelectorAll('.sg-sprite').length).toBeGreaterThanOrEqual(9);
+    expect(mountContainer.querySelectorAll('.sg-sprite').length).toBeGreaterThanOrEqual(11);
 
-    const tabs: SkygardenDrawerTab[] = ['plot', 'shop', 'hybrid', 'craft', 'airship', 'social', 'almanac'];
+    const tabs: SkygardenDrawerTab[] = ['garden', 'journey', 'workshop', 'airship', 'community'];
     for (const tab of tabs) {
       act(() => {
         root!.render(

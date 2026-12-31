@@ -25,8 +25,8 @@ android {
         applicationId = "com.codeandcafe.minigames"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.0.14"
+        versionCode = 16
+        versionName = "1.0.15"
 
         buildConfigField("String", "API_BASE_URL", "\"https://api-mini-games.codeandcafe.com\"")
     }

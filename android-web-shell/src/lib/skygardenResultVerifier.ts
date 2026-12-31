@@ -12,6 +12,7 @@ import { computeProsperityScore } from '../components/skygarden/skygardenEngine'
 import {
   SKYGARDEN_MAX_POT_LEVEL,
   SKYGARDEN_NUM_TIERS,
+  SKYGARDEN_TOTAL_PLOTS,
   isValidSkygardenMode,
   type SkygardenRoomState,
   type SkygardenState,
@@ -61,7 +62,14 @@ export function verifySkygardenResult(
     violations,
     'tiers_bounds',
     garden.unlockedTiers >= 1 && garden.unlockedTiers <= SKYGARDEN_NUM_TIERS,
-    `tiers=${garden.unlockedTiers}`,
+    `tiers=${garden.unlockedTiers}/${SKYGARDEN_NUM_TIERS}`,
+  );
+  makeCheck(
+    checks,
+    violations,
+    'plots_count',
+    garden.plots.length === SKYGARDEN_TOTAL_PLOTS,
+    `plots=${garden.plots.length}/${SKYGARDEN_TOTAL_PLOTS}`,
   );
   const badPot = garden.plots.find((pl) => pl.potLevel < 0 || pl.potLevel > SKYGARDEN_MAX_POT_LEVEL);
   makeCheck(
@@ -88,7 +96,14 @@ export function verifySkygardenResult(
           playerId: s.playerId,
           displayName: s.displayName,
           rank: s.placement,
-          outcome: room.mode === 'coop_beanstalk' ? (room.coopWon ? 'win' : 'loss') : s.placement === 1 ? 'win' : 'loss',
+          outcome:
+            room.mode === 'coop_beanstalk'
+              ? room.coopWon
+                ? 'win'
+                : 'loss'
+              : s.placement === 1
+                ? 'win'
+                : 'loss',
           score: s.prosperityScore,
           eloDelta: s.eloDelta,
           isBot: s.isBot,

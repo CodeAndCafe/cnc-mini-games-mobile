@@ -1,15 +1,73 @@
 import type { GameResultEnvelope } from '../../lib/gameResultVerifier';
 import type { LocaleCode, ThemeMode, ThemePresetId } from '../../shell/shellTypes';
+import type {
+  AchievementCategory,
+  AchievementSpec,
+  CampaignRunMetrics,
+  CampaignRunState,
+  CampaignStageGoal,
+  CampaignStageSpec,
+  ChapterChestSpec,
+  DailyChestSpec,
+  GardenActiveBuffs,
+  GardenCampaignProgress,
+  GardenPassState,
+  GardenPassTierSpec,
+  GardenStreakState,
+  MasteryRankSpec,
+  OfflineCatchupSummary,
+  PlantRarity,
+  SkygardenBoosterSpec,
+  SkygardenDecorSpec,
+  SkygardenHudTargetKey,
+  SkyThemeId,
+  StreakRewardSpec,
+  VisitorOfferSpec,
+  VisitorSpec,
+} from './skygardenTypesV2';
 
-export const SKYGARDEN_NUM_TIERS = 6;
+export type {
+  AchievementCategory,
+  AchievementSpec,
+  CampaignRunMetrics,
+  CampaignRunState,
+  CampaignStageGoal,
+  CampaignStageSpec,
+  ChapterChestSpec,
+  DailyChestSpec,
+  GardenActiveBuffs,
+  GardenCampaignProgress,
+  GardenPassState,
+  GardenPassTierSpec,
+  GardenStreakState,
+  MasteryRankSpec,
+  OfflineCatchupSummary,
+  PlantRarity,
+  SkygardenBoosterSpec,
+  SkygardenDecorSpec,
+  SkygardenHudTargetKey,
+  SkyThemeId,
+  StreakRewardSpec,
+  VisitorOfferSpec,
+  VisitorSpec,
+};
+
+export const SKYGARDEN_CONTRACT_VERSION = 'skygarden-v2' as const;
+export const SKYGARDEN_SCHEMA_VERSION = 2;
+export const SKYGARDEN_NUM_TIERS = 10;
 export const SKYGARDEN_PLOTS_PER_TIER = 8;
 export const SKYGARDEN_TOTAL_PLOTS = SKYGARDEN_NUM_TIERS * SKYGARDEN_PLOTS_PER_TIER;
+export const SKYGARDEN_LEGACY_TOTAL_PLOTS = 48;
+export const SKYGARDEN_DECORS_PER_TIER = 3;
 export const SKYGARDEN_PROGRESS_MAX = 10000;
 export const SKYGARDEN_WEATHER_CYCLE_SEC = 180;
 export const SKYGARDEN_MARKET_EPOCH_SEC = 300;
+export const SKYGARDEN_VISITOR_EPOCH_SEC = 1800;
+export const SKYGARDEN_OFFLINE_SUMMARY_MIN_SEC = 600;
 export const SKYGARDEN_HYBRID_CRAFT_SEC = 45;
 export const SKYGARDEN_MAX_POT_LEVEL = 10;
 export const SKYGARDEN_MAX_PET_STAGE = 3;
+export const SKYGARDEN_GARDEN_PASS_MAX_TIER = 30;
 export const SKYGARDEN_MAX_ACTION_LOG = 64;
 export const SKYGARDEN_DEFAULT_MATCH_SEC = 180;
 export const SKYGARDEN_FESTIVAL_SCALE = 12;
@@ -20,6 +78,7 @@ export const SKYGARDEN_CROW_PENALTY_BPS = 5000;
 export const SKYGARDEN_MIN_EFF_SPEED_BPS = 4000;
 export const SKYGARDEN_MARKET_MIN_BPS = 7000;
 export const SKYGARDEN_MARKET_MAX_BPS = 15500;
+export const SKYGARDEN_MARKET_HOT_DEAL_BPS = 18000;
 export const SKYGARDEN_STARTING_GOLD = 500;
 export const SKYGARDEN_STARTING_DUST = 15;
 export const SKYGARDEN_STARTING_GEMS = 20;
@@ -29,23 +88,46 @@ export const SKYGARDEN_ALL_ASSET_FILES = [
   'backdrop.webp',
   'backdrop-sunset.webp',
   'backdrop-cosmos.webp',
+  'backdrop-sakura.webp',
+  'backdrop-storm.webp',
+  'backdrop-aurora.webp',
   'trophy.webp',
   'plants-sheet-a.webp',
   'plants-sheet-b.webp',
+  'plants-sheet-c.webp',
   'pots-pets-sheet.webp',
+  'pots-pets-sheet-b.webp',
   'machines-props-sheet.webp',
   'products-sheet.webp',
   'gems-tools-weather-sheet.webp',
   'npcs-modes-sheet.webp',
+  'decors-sheet.webp',
+  'boosters-weather-sheet.webp',
+  'workshop-exp-sheet.webp',
+  'campaign-props-sheet.webp',
 ] as const;
 
 export type SkygardenMode = 'zen_garden' | 'harvest_festival' | 'coop_beanstalk';
 export type SkygardenAiDifficulty = 'easy' | 'medium' | 'hard';
 export type SkygardenPlayerCount = 2 | 3 | 4;
-export type SkygardenWeatherId = 'sunny' | 'rainy' | 'crystal_mist' | 'meteor_shower';
-export type SkygardenMutationTier = 'none' | 'golden' | 'crystal' | 'nebula';
+export type SkygardenWeatherId =
+  | 'sunny'
+  | 'rainy'
+  | 'sakura_breeze'
+  | 'crystal_mist'
+  | 'meteor_shower'
+  | 'aurora_storm';
+export type SkygardenMutationTier = 'none' | 'golden' | 'crystal' | 'nebula' | 'prism';
 export type SkygardenPestType = 'none' | 'bug' | 'crow';
-export type SkygardenPlantFamily = 'sun' | 'aqua' | 'frost' | 'ember' | 'wind' | 'cosmic';
+export type SkygardenPlantFamily =
+  | 'sun'
+  | 'aqua'
+  | 'frost'
+  | 'ember'
+  | 'wind'
+  | 'cosmic'
+  | 'storm'
+  | 'aurora';
 
 export interface SkygardenWeatherSpec {
   id: SkygardenWeatherId;
@@ -53,6 +135,7 @@ export interface SkygardenWeatherSpec {
   speedBps: number;
   pestBps: number;
   mutBonusBps: number;
+  xpBonusBps?: number;
   autoWater: boolean;
   buffHintVi?: string;
   sprite?: SkygardenSpriteCoord;
@@ -61,21 +144,37 @@ export interface SkygardenWeatherSpec {
 export interface SkygardenTierSpec {
   index: number;
   nameVi: string;
+  skyTheme: SkyThemeId;
   unlockLevel: number;
   unlockGold: number;
+  unlockStars: number;
+  speedBps: number;
+  mutBps: number;
+  pestDefBps: number;
+  goldBonusBps: number;
+  xpBonusBps: number;
+  bonusDustHarvest: number;
+  autoWaterOnStorm: boolean;
+  passiveDescVi: string;
   skyTop: string;
   skyBottom: string;
-  biome: 'meadow' | 'sunset' | 'cosmos';
+  biome: 'meadow' | 'sunset' | 'sakura' | 'storm' | 'aurora' | 'cosmos';
 }
 
 export type SkygardenSpriteSheetKey =
   | 'plants-a'
   | 'plants-b'
+  | 'plants-c'
   | 'pots-pets'
+  | 'pots-pets-b'
   | 'machines-props'
   | 'products'
   | 'gems-tools-weather'
-  | 'npcs-modes';
+  | 'npcs-modes'
+  | 'decors'
+  | 'boosters-weather'
+  | 'workshop-exp'
+  | 'campaign-props';
 
 export interface SkygardenSpriteCoord {
   sheet: SkygardenSpriteSheetKey;
@@ -87,6 +186,7 @@ export interface SkygardenPlantSpec {
   id: string;
   nameVi: string;
   family: SkygardenPlantFamily;
+  rarity: PlantRarity;
   tier: number;
   seedCost: number;
   baseSell: number;
@@ -108,6 +208,9 @@ export interface SkygardenPotSpec {
   mutBps: number;
   pestDefBps: number;
   stealDefBps: number;
+  goldBonusBps?: number;
+  xpBonusBps?: number;
+  perkLabelVi?: string;
   sprite: SkygardenSpriteCoord;
 }
 
@@ -148,13 +251,17 @@ export interface SkygardenPetSpec {
   id: string;
   nameVi: string;
   unlockCost: number;
-  evolveCosts: [number, number];
-  speedBps: [number, number, number];
-  mutBps: [number, number, number];
-  pestDefBps: [number, number, number];
-  stealDefBps: [number, number, number];
+  evolveCosts: readonly [number, number];
+  speedBps: readonly [number, number, number];
+  mutBps: readonly [number, number, number];
+  pestDefBps: readonly [number, number, number];
+  stealDefBps: readonly [number, number, number];
+  goldBonusBps?: readonly [number, number, number];
+  xpBonusBps?: readonly [number, number, number];
+  autoWaterPlots?: readonly [number, number, number];
   pestRewardBps: number;
   airshipBonusBps: number;
+  roleVi: string;
   sprite: SkygardenSpriteCoord;
 }
 
@@ -184,6 +291,8 @@ export interface SkygardenPlotState {
   pest: SkygardenPestType;
   stealLocked: boolean;
   stolenCount: number;
+  boostFert?: boolean;
+  boostMut?: boolean;
 }
 
 export interface SkygardenMachineState {
@@ -253,6 +362,7 @@ export interface SkygardenStats {
 }
 
 export interface SkygardenState {
+  schemaVersion?: number;
   ownerId: string;
   ownerName: string;
   mode: SkygardenMode;
@@ -291,33 +401,62 @@ export interface SkygardenState {
   stats: SkygardenStats;
   prosperityScore: number;
   appliedActionIds: string[];
+  decorsBag?: Record<string, number>;
+  floorDecors?: Record<number, Array<string | null>>;
+  boostersBag?: Record<string, number>;
+  activeBuffs?: GardenActiveBuffs;
+  campaign?: GardenCampaignProgress;
+  streak?: GardenStreakState;
+  gardenPass?: GardenPassState;
+  achievementsClaimed?: Record<string, boolean>;
+  dailyChestsClaimed?: Record<string, boolean>;
+  visitorClaims?: Record<string, boolean>;
 }
+
+export type SkygardenActionType =
+  | 'unlock_tier'
+  | 'place_pot'
+  | 'buy_item'
+  | 'plant'
+  | 'water'
+  | 'clear_pest'
+  | 'harvest'
+  | 'enhance_pot'
+  | 'inlay_gem'
+  | 'start_hybrid'
+  | 'collect_hybrid'
+  | 'buy_machine'
+  | 'start_craft'
+  | 'collect_craft'
+  | 'fulfill_airship'
+  | 'sell_market'
+  | 'unlock_pet'
+  | 'evolve_pet'
+  | 'equip_pet'
+  | 'claim_quest'
+  | 'claim_almanac'
+  | 'buy_decor'
+  | 'place_decor'
+  | 'remove_decor'
+  | 'buy_booster'
+  | 'use_booster'
+  | 'batch_harvest'
+  | 'batch_water'
+  | 'batch_plant'
+  | 'claim_streak'
+  | 'claim_garden_pass'
+  | 'claim_chapter_chest'
+  | 'claim_achievement'
+  | 'claim_daily_chest'
+  | 'trade_visitor'
+  | 'complete_campaign_stage'
+  | 'finish_stage';
 
 export interface SkygardenActionPayload {
   actionId?: string;
-  type:
-    | 'unlock_tier'
-    | 'place_pot'
-    | 'buy_item'
-    | 'plant'
-    | 'water'
-    | 'clear_pest'
-    | 'harvest'
-    | 'enhance_pot'
-    | 'inlay_gem'
-    | 'start_hybrid'
-    | 'collect_hybrid'
-    | 'buy_machine'
-    | 'start_craft'
-    | 'collect_craft'
-    | 'fulfill_airship'
-    | 'sell_market'
-    | 'unlock_pet'
-    | 'evolve_pet'
-    | 'equip_pet'
-    | 'claim_quest'
-    | 'claim_almanac';
+  type: SkygardenActionType;
   plotIndex?: number;
+  plotIndices?: number[];
   tierIndex?: number;
   itemId?: string;
   itemKind?: string;
@@ -334,6 +473,19 @@ export interface SkygardenActionPayload {
   questId?: string;
   milestoneId?: string;
   mutation?: string;
+  decorId?: string;
+  decorSlot?: number;
+  boosterId?: string;
+  stageId?: string;
+  stars?: number;
+  score?: number;
+  passTier?: number;
+  chapter?: number;
+  chapterId?: string;
+  achievementId?: string;
+  chestId?: string;
+  chestIndex?: number;
+  offerIndex?: number;
 }
 
 export interface SkygardenActionResult {
@@ -344,6 +496,7 @@ export interface SkygardenActionResult {
   starDustDelta?: number;
   gemsDelta?: number;
   xpDelta?: number;
+  affectedPlots?: number[];
   success: boolean;
 }
 

@@ -364,13 +364,13 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
     expect(SKYGARDEN_MAX_PLAYERS).toBe(4);
     expect(normalizeSkygardenMaxPlayers(99)).toBe(4);
     expect(normalizeSkygardenMaxPlayers(1)).toBe(2);
-    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(12);
+    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(21);
 
     const artDir = path.join(PROJECT_ROOT, 'android-web-shell', 'public', 'minigames', 'skygarden');
     expect(fs.existsSync(artDir)).toBe(true);
     const present = fs.readdirSync(artDir).filter((f) => f.endsWith('.webp')).sort();
     expect(present).toEqual([...SKYGARDEN_ALL_ASSET_FILES].sort());
-    expect(present).toHaveLength(12);
+    expect(present).toHaveLength(21);
 
     const root = document.createElement('div');
     const ov = document.createElement('div');

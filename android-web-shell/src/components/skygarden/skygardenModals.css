@@ -1,0 +1,244 @@
+/* Sky Garden 2.0 Contextual Radial Pot Wheel & Modals (Offline, Campaign, Visual Guide).
+ * Opaque surfaces only, zero legacy amber hex, zero em/en-dashes. */
+
+.sg-radial-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+}
+
+.sg-radial-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.sg-radial-center {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 2px solid #fde047;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+@keyframes sgRadialPop {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.sg-radial-node {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  cursor: pointer;
+  color: #ffffff;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.5), 0 6px 14px rgba(15, 23, 42, 0.35);
+  animation: sgRadialPop 180ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sg-radial-node--emerald {
+  background: linear-gradient(180deg, #22c55e, #15803d);
+}
+
+.sg-radial-node--sky {
+  background: linear-gradient(180deg, #0ea5e9, #0369a1);
+}
+
+.sg-radial-node--gold {
+  background: linear-gradient(180deg, #eab308, #a16207);
+}
+
+.sg-radial-node--violet {
+  background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+}
+
+.sg-radial-node--rose {
+  background: linear-gradient(180deg, #fb7185, #be123c);
+}
+
+.sg-radial-lbl {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sg-radial-sub {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  font-size: 8px;
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sg-radial-info-card {
+  position: absolute;
+  left: -95px;
+  top: 78px;
+  width: 190px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--sg-sheet-bg);
+  border: 2px solid var(--sg-sheet-border);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.35);
+  color: var(--sg-sheet-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.sg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(15, 23, 42, 0.78);
+}
+
+.sg-modal-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 88%;
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--sg-sheet-bg);
+  border: 2px solid var(--sg-sheet-border);
+  color: var(--sg-sheet-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sg-modal-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sg-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.sg-modal-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--sg-sheet-muted);
+}
+
+.sg-offline-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sg-offline-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: var(--sg-sheet-card);
+  border: 1.5px solid var(--sg-sheet-border);
+}
+
+.sg-offline-stat strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.sg-offline-stat span {
+  font-size: 11px;
+  color: var(--sg-sheet-muted);
+}
+
+.sg-campaign-stars-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sg-modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sg-modal-actions .sg-btn {
+  flex: 1;
+}
+
+.sg-guide-grid,
+.sg-weather-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sg-guide-card,
+.sg-weather-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border-radius: 12px;
+  background: var(--sg-sheet-card);
+  border: 1.5px solid var(--sg-sheet-border);
+}
+
+.sg-guide-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}

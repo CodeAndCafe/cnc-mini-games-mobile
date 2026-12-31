@@ -60,7 +60,7 @@ export function computeNextStepHint(
   if (pestPlot) {
     return {
       sprite: SKYGARDEN_TOOL_SPRITES.tool_pest_net,
-      text: `Ô #${pestPlot.plotIndex + 1} có sâu mây! Bắt ngay để giữ tốc độ & nhận thưởng Vàng.`,
+      text: `Ô #${pestPlot.plotIndex + 1} có sâu mây! Chạm ngay để giữ tốc độ & nhận thưởng Vàng.`,
       ctaLabel: `Bắt sâu #${pestPlot.plotIndex + 1}`,
       actionKind: 'pest',
       plotIndex: pestPlot.plotIndex,
@@ -72,7 +72,7 @@ export function computeNextStepHint(
     const plantName = PLANT_BY_ID[ripePlot.plantId]?.nameVi ?? 'Hoa';
     return {
       sprite: SKYGARDEN_TOOL_SPRITES.tool_harvest,
-      text: `${plantName} tại ô #${ripePlot.plotIndex + 1} đã nở rộ! Nhấn để thu hoạch ngay.`,
+      text: `${plantName} tại ô #${ripePlot.plotIndex + 1} đã nở rộ! Vuốt hoặc chạm để thu hoạch.`,
       ctaLabel: `Thu #${ripePlot.plotIndex + 1}`,
       actionKind: 'harvest',
       plotIndex: ripePlot.plotIndex,
@@ -93,7 +93,7 @@ export function computeNextStepHint(
     const prodName = PRODUCT_BY_ID[readyMachine.readyOutputId]?.nameVi ?? 'Đặc sản';
     return {
       sprite: PRODUCT_BY_ID[readyMachine.readyOutputId]?.sprite ?? SKYGARDEN_GUIDE_STEPS[2].sprite,
-      text: `Xưởng đã chế xong ${prodName}! Vào tab Xưởng để nhận ngay.`,
+      text: `Xưởng đã chế xong ${prodName}! Mở Xưởng để nhận ngay.`,
       ctaLabel: 'Mở Xưởng',
       actionKind: 'craft',
     };
@@ -131,7 +131,7 @@ export function computeNextStepHint(
   if (emptyPotPlot) {
     return {
       sprite: SKYGARDEN_GUIDE_STEPS[0].sprite,
-      text: `Ô #${emptyPotPlot.plotIndex + 1} đã sẵn chậu trống! Chọn hình hạt giống bên dưới để gieo.`,
+      text: `Ô #${emptyPotPlot.plotIndex + 1} đã sẵn chậu trống! Chạm chậu mở Vòng Tròn gieo hạt.`,
       ctaLabel: `Gieo ô #${emptyPotPlot.plotIndex + 1}`,
       actionKind: 'plant',
       plotIndex: emptyPotPlot.plotIndex,
@@ -142,7 +142,7 @@ export function computeNextStepHint(
   if (noPotPlot && ((garden.sparePots.terracotta ?? 0) > 0 || garden.gold >= 80)) {
     return {
       sprite: POT_BY_ID.terracotta.sprite,
-      text: `Ô #${noPotPlot.plotIndex + 1} còn trống chậu! Đặt thêm chậu để trồng nhiều hoa hơn.`,
+      text: `Ô #${noPotPlot.plotIndex + 1} còn trống chậu! Chạm để đặt thêm chậu phép.`,
       ctaLabel: `Đặt chậu #${noPotPlot.plotIndex + 1}`,
       actionKind: 'pot',
       plotIndex: noPotPlot.plotIndex,
@@ -161,8 +161,8 @@ export function computeNextStepHint(
 
   return {
     sprite: SKYGARDEN_TOOL_SPRITES.tool_enhance,
-    text: `Ô #${selectedPlot.plotIndex + 1}: cường hóa chậu +10, khảm Ngọc hoặc ghé thăm Hàng Xóm nhận thêm Vàng!`,
-    ctaLabel: 'Cửa Hàng',
+    text: `Ô #${selectedPlot.plotIndex + 1}: cường hóa chậu +10, đặt Trang Trí hoặc chinh phục 18 màn Hành Trình!`,
+    ctaLabel: 'Vườn',
     actionKind: 'shop',
   };
 }
@@ -196,7 +196,14 @@ export interface SkygardenVisualGuideProps {
   onClose: () => void;
 }
 
-const WEATHER_ORDER: readonly SkygardenWeatherId[] = ['sunny', 'rainy', 'crystal_mist', 'meteor_shower'];
+const WEATHER_ORDER: readonly SkygardenWeatherId[] = [
+  'sunny',
+  'rainy',
+  'sakura_breeze',
+  'crystal_mist',
+  'meteor_shower',
+  'aurora_storm',
+];
 
 export const SkygardenVisualGuide = memo(function SkygardenVisualGuide({
   open,
@@ -206,10 +213,10 @@ export const SkygardenVisualGuide = memo(function SkygardenVisualGuide({
 
   return (
     <div className="sg-modal-backdrop" role="dialog" aria-modal="true" aria-label="Hướng dẫn nhanh Vườn Mây">
-      <div className="sg-modal-card sg-guide-modal">
+      <div className="sg-modal-card sg-cozy-modal sg-guide-modal">
         <div className="sg-drawer-head">
-          <h3 className="sg-modal-title">Hướng Dẫn Nhanh Vườn Mây</h3>
-          <button type="button" className="sg-btn sg-btn--muted" onClick={onClose}>
+          <h3 className="sg-modal-title">Hướng Dẫn Nhanh Vườn Mây 2.0</h3>
+          <button type="button" className="sg-btn sg-btn--muted sg-btn--compact" onClick={onClose}>
             Đóng
           </button>
         </div>
@@ -217,7 +224,7 @@ export const SkygardenVisualGuide = memo(function SkygardenVisualGuide({
         <div className="sg-guide-grid">
           {SKYGARDEN_GUIDE_STEPS.map((step) => (
             <div key={step.id} className="sg-guide-card">
-              <SkygardenSprite coord={step.sprite} size={46} alt={step.titleVi} />
+              <SkygardenSprite coord={step.sprite} size={44} alt={step.titleVi} />
               <div className="sg-guide-copy">
                 <strong>{step.titleVi}</strong>
                 <span className="sg-muted">{step.descVi}</span>
@@ -227,13 +234,13 @@ export const SkygardenVisualGuide = memo(function SkygardenVisualGuide({
         </div>
 
         <div className="sg-sub-section">
-          <div className="sg-sub-title">4 Thời Tiết Động (Đổi mỗi 3 phút)</div>
+          <div className="sg-sub-title">6 Thời Tiết Động (Đổi mỗi 3 phút)</div>
           <div className="sg-weather-legend-grid">
             {WEATHER_ORDER.map((wid) => {
               const w = SKYGARDEN_WEATHER_CATALOG[wid];
               return (
                 <div key={wid} className="sg-weather-legend-item">
-                  {w.sprite && <SkygardenSprite coord={w.sprite} size={32} alt={w.nameVi} />}
+                  {w.sprite && <SkygardenSprite coord={w.sprite} size={30} alt={w.nameVi} />}
                   <div className="sg-guide-copy">
                     <strong>{w.nameVi}</strong>
                     <span className="sg-muted">{w.buffHintVi ?? ''}</span>

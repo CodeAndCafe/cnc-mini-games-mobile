@@ -3,6 +3,7 @@ import {
   attachRoomPagehideLeave,
 } from '../shared/roomPresenceGuard';
 import { isDocumentHidden, subscribeDocumentVisibility } from '../../lib/arcadeAudio';
+import { hydrateGardenState } from './skygardenHydrate';
 import {
   SKYGARDEN_COOP_GOAL_SCORE,
   SKYGARDEN_DEFAULT_MATCH_SEC,
@@ -64,7 +65,7 @@ export function normalizeServerSkygardenRoomState(raw: unknown): SkygardenRoomSt
     const rec = asRec(p) ?? {};
     const ptRaw = asStr(rec.playerType).toLowerCase();
     const isBot = asBool(rec.isBot ?? rec.isAi, ptRaw === 'bot' || ptRaw === 'ai');
-    const garden = asRec(rec.garden) as SkygardenState | null;
+    const garden = rec.garden ? hydrateGardenState(rec.garden) : null;
     return {
       id: asStr(rec.id, `seat_${idx}`),
       seatIndex: Math.max(0, Math.floor(asNum(rec.seatIndex, idx))),
@@ -156,8 +157,7 @@ export async function fetchPersistentGarden(cfg: SkygardenOverlayConfig): Promis
     });
     if (!res.ok) return null;
     const data = asRec(await res.json());
-    const garden = asRec(data?.garden ?? data) as SkygardenState | null;
-    return garden && Array.isArray(garden.plots) ? garden : null;
+    return hydrateGardenState(data?.garden ?? data);
   } catch {
     return null;
   }
@@ -166,7 +166,12 @@ export async function fetchPersistentGarden(cfg: SkygardenOverlayConfig): Promis
 export async function sendPersistentGardenAction(
   cfg: SkygardenOverlayConfig,
   payload: SkygardenActionPayload,
-): Promise<{ garden: SkygardenState | null; result?: SkygardenActionResult } | null> {
+): Promise<{
+  garden: SkygardenState | null;
+  result?: SkygardenActionResult;
+  hotDealItems?: string[];
+  serverNowSec?: number;
+} | null> {
   try {
     const res = await fetch(`${baseUrl(cfg)}/api/minigames/skygarden/garden/action`, {
       method: 'POST',
@@ -177,8 +182,12 @@ export async function sendPersistentGardenAction(
     if (!res.ok) return null;
     const data = asRec(await res.json());
     return {
-      garden: (asRec(data?.garden) as SkygardenState | null) ?? null,
+      garden: data?.garden ? hydrateGardenState(data.garden) : null,
       result: (asRec(data?.result) as unknown as SkygardenActionResult | undefined) ?? undefined,
+      hotDealItems: Array.isArray(data?.hotDealItems)
+        ? data.hotDealItems.filter((x): x is string => typeof x === 'string')
+        : undefined,
+      serverNowSec: typeof data?.serverNowSec === 'number' ? data.serverNowSec : undefined,
     };
   } catch {
     return null;
@@ -212,8 +221,7 @@ export async function fetchNeighborGarden(
     );
     if (!res.ok) return null;
     const data = asRec(await res.json());
-    const g = asRec(data?.garden ?? data) as SkygardenState | null;
-    return g && Array.isArray(g.plots) ? g : null;
+    return hydrateGardenState(data?.garden ?? data);
   } catch {
     return null;
   }
@@ -240,9 +248,11 @@ export async function sendNeighborInteraction(
     );
     if (!res.ok) return null;
     const data = asRec(await res.json());
+    const visitor = hydrateGardenState(data?.visitorGarden ?? data?.visitor ?? data?.garden) ?? undefined;
+    const target = hydrateGardenState(data?.neighborGarden ?? data?.target) ?? undefined;
     return {
-      visitor: (asRec(data?.visitorGarden ?? data?.visitor ?? data?.garden) as SkygardenState | null) ?? undefined,
-      target: (asRec(data?.neighborGarden ?? data?.target) as SkygardenState | null) ?? undefined,
+      visitor,
+      target,
       result: (asRec(data?.result) as unknown as SkygardenNeighborInteractResult | undefined) ?? undefined,
     };
   } catch {

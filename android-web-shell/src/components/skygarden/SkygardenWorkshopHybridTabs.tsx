@@ -23,7 +23,10 @@ export interface SkygardenHybridTabProps {
   onAction: (payload: SkygardenActionPayload) => void;
 }
 
-const BASE_PLANTS = SKYGARDEN_PLANTS.filter((p) => !p.isHybrid);
+const HYBRID_PARENT_POOL = SKYGARDEN_PLANTS.filter((p) => {
+  if (!p.isHybrid) return true;
+  return SKYGARDEN_PLANTS.some((h) => h.isHybrid && (h.parentA === p.id || h.parentB === p.id));
+});
 const HYBRID_PLANTS = SKYGARDEN_PLANTS.filter((p) => p.isHybrid);
 
 export const SkygardenHybridTab = memo(function SkygardenHybridTab({
@@ -56,13 +59,9 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
   return (
     <div className="sg-drawer-body">
       <div className="sg-banner-card">
-        <SkygardenSprite
-          coord={SKYGARDEN_PROP_SPRITES.hybrid_bench}
-          size={54}
-          alt="Bàn Lai Tạo"
-        />
+        <SkygardenSprite coord={SKYGARDEN_PROP_SPRITES.hybrid_bench} size={50} alt="Bàn Lai Tạo" />
         <div className="sg-banner-copy">
-          <strong>Bàn Lai Tạo 8 Giống Bí Mật</strong>
+          <strong>Bàn Lai Tạo 12 Giống Bí Mật</strong>
           <span className="sg-muted">
             {readySpec
               ? `Hoàn tất: ${readySpec.nameVi}! Nhận ngay 2 hạt giống.`
@@ -77,7 +76,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
             className="sg-btn sg-btn--success sg-icon-btn"
             onClick={() => onAction({ type: 'collect_hybrid' })}
           >
-            <SkygardenSprite coord={readySpec.sprite} size={22} alt={readySpec.nameVi} />
+            <SkygardenSprite coord={readySpec.sprite} size={20} alt={readySpec.nameVi} />
             <span>Nhận x2</span>
           </button>
         )}
@@ -93,7 +92,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
           }
           onClick={() => onSelectParentSlot('A')}
         >
-          {specA && <SkygardenSprite coord={specA.sprite} size={38} alt={specA.nameVi} />}
+          {specA && <SkygardenSprite coord={specA.sprite} size={36} alt={specA.nameVi} />}
           <span className="sg-formula-name">{specA?.nameVi ?? 'Cây A'}</span>
           <small className={haveA >= 1 ? 'sg-ok-tag' : 'sg-muted'}>{`Kho: ${haveA}`}</small>
         </button>
@@ -109,7 +108,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
           }
           onClick={() => onSelectParentSlot('B')}
         >
-          {specB && <SkygardenSprite coord={specB.sprite} size={38} alt={specB.nameVi} />}
+          {specB && <SkygardenSprite coord={specB.sprite} size={36} alt={specB.nameVi} />}
           <span className="sg-formula-name">{specB?.nameVi ?? 'Cây B'}</span>
           <small className={haveB >= 1 ? 'sg-ok-tag' : 'sg-muted'}>{`Kho: ${haveB}`}</small>
         </button>
@@ -121,7 +120,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
             <>
               <SkygardenSprite
                 coord={matchedHybrid.sprite}
-                size={40}
+                size={38}
                 alt={matchedDiscovered ? matchedHybrid.nameVi : 'Giống lai bí ẩn'}
                 silhouette={!matchedDiscovered}
               />
@@ -152,11 +151,9 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
       </button>
 
       <div className="sg-sub-section">
-        <div className="sg-sub-title">
-          {`Chọn cây cho Ô ${activeParentSlot} (chạm vào hình cây)`}
-        </div>
+        <div className="sg-sub-title">{`Chọn cây cho Ô ${activeParentSlot} (chạm vào hình)`}</div>
         <div className="sg-crop-picker-grid">
-          {BASE_PLANTS.map((p) => {
+          {HYBRID_PARENT_POOL.map((p) => {
             const count = garden.crops[p.id] ?? 0;
             const selected = (activeParentSlot === 'A' ? parentA : parentB) === p.id;
             return (
@@ -166,7 +163,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
                 className={selected ? 'sg-crop-tile sg-crop-tile--active' : 'sg-crop-tile'}
                 onClick={() => onSelectParentCrop(p.id)}
               >
-                <SkygardenSprite coord={p.sprite} size={34} alt={p.nameVi} dimmed={count < 1} />
+                <SkygardenSprite coord={p.sprite} size={32} alt={p.nameVi} dimmed={count < 1} />
                 <span className="sg-crop-tile-name">{p.nameVi}</span>
                 <span className={count >= 1 ? 'sg-crop-tile-qty sg-ok-tag' : 'sg-crop-tile-qty'}>
                   {`x${count}`}
@@ -178,7 +175,7 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
       </div>
 
       <div className="sg-sub-section">
-        <div className="sg-sub-title">Sổ Công Thức 8 Giống Lai</div>
+        <div className="sg-sub-title">Sổ Công Thức 12 Giống Lai</div>
         <div className="sg-visual-grid">
           {HYBRID_PLANTS.map((h) => {
             const a = h.parentA ?? '';
@@ -190,30 +187,30 @@ export const SkygardenHybridTab = memo(function SkygardenHybridTab({
             const discovered = Boolean(garden.discoveredPlants[h.id]);
             const ready = countA >= 1 && countB >= 1 && !bench.activeHybridId && !bench.readyHybridId;
             return (
-              <div key={h.id} className="sg-item-card">
+              <div key={h.id} className={`sg-item-card sg-rarity-${h.rarity}`}>
                 <div className="sg-item-card-top">
                   <SkygardenSprite
                     coord={h.sprite}
-                    size={46}
+                    size={44}
                     alt={h.nameVi}
                     silhouette={!discovered}
                   />
                   <div className="sg-item-card-info">
                     <strong className="sg-item-title">{h.nameVi}</strong>
-                    <span className="sg-muted">{`Bán ${h.baseSell}V · Tầng ${h.tier + 1}`}</span>
+                    <span className="sg-muted">{`Bán ${h.baseSell.toLocaleString('en-US')}V · T${h.tier + 1}`}</span>
                   </div>
                 </div>
                 <div className="sg-ing-row">
                   {pA && (
                     <span className={countA >= 1 ? 'sg-ing-chip sg-ing-chip--ok' : 'sg-ing-chip'}>
-                      <SkygardenSprite coord={pA.sprite} size={20} alt={pA.nameVi} />
+                      <SkygardenSprite coord={pA.sprite} size={18} alt={pA.nameVi} />
                       <span>{`${countA}/1`}</span>
                     </span>
                   )}
                   <span className="sg-muted">+</span>
                   {pB && (
                     <span className={countB >= 1 ? 'sg-ing-chip sg-ing-chip--ok' : 'sg-ing-chip'}>
-                      <SkygardenSprite coord={pB.sprite} size={20} alt={pB.nameVi} />
+                      <SkygardenSprite coord={pB.sprite} size={18} alt={pB.nameVi} />
                       <span>{`${countB}/1`}</span>
                     </span>
                   )}
@@ -250,8 +247,8 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
   return (
     <div className="sg-drawer-body">
       <div className="sg-drawer-head">
-        <strong>Xưởng Chế Biến (6 Máy · 18 Đặc Sản)</strong>
-        <span className="sg-muted">Chế nông sản thành đặc sản bán giá cao</span>
+        <strong>Xưởng Chế Biến (8 Máy · 24 Đặc Sản)</strong>
+        <span className="sg-muted">Chế nông sản thành đặc sản thượng hạng</span>
       </div>
 
       <div className="sg-list">
@@ -264,12 +261,7 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
           return (
             <div key={m.id} className="sg-card-block">
               <div className="sg-machine-head">
-                <SkygardenSprite
-                  coord={m.sprite}
-                  size={54}
-                  alt={m.nameVi}
-                  dimmed={!ms?.owned}
-                />
+                <SkygardenSprite coord={m.sprite} size={50} alt={m.nameVi} dimmed={!ms?.owned} />
                 <div className="sg-list-main">
                   <strong>{m.nameVi}</strong>
                   <span className="sg-muted">
@@ -285,24 +277,24 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
                 {!ms?.owned ? (
                   <button
                     type="button"
-                    className="sg-btn sg-btn--primary sg-icon-btn"
+                    className="sg-btn sg-btn--primary sg-btn--compact sg-icon-btn"
                     onClick={() => onAction({ type: 'buy_machine', machineId: m.id })}
                   >
-                    <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={18} />
-                    <span>{`${m.cost}V`}</span>
+                    <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={16} />
+                    <span>{`${m.cost.toLocaleString('en-US')}V`}</span>
                   </button>
                 ) : readyProd ? (
                   <button
                     type="button"
-                    className="sg-btn sg-btn--success sg-icon-btn"
+                    className="sg-btn sg-btn--success sg-btn--compact sg-icon-btn"
                     onClick={() => onAction({ type: 'collect_craft', machineId: m.id })}
                   >
-                    <SkygardenSprite coord={readyProd.sprite} size={22} alt={readyProd.nameVi} />
+                    <SkygardenSprite coord={readyProd.sprite} size={20} alt={readyProd.nameVi} />
                     <span>Nhận</span>
                   </button>
                 ) : activeProd ? (
                   <span className="sg-busy-pill">
-                    <SkygardenSprite coord={activeProd.sprite} size={22} alt={activeProd.nameVi} />
+                    <SkygardenSprite coord={activeProd.sprite} size={20} alt={activeProd.nameVi} />
                     <span>{`${ms.remainingSec}s`}</span>
                   </span>
                 ) : null}
@@ -315,10 +307,7 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
                     ([cid, qty]) => (garden.crops[cid] ?? 0) >= qty,
                   );
                   const canCraft =
-                    Boolean(ms?.owned) &&
-                    !ms.activeRecipeId &&
-                    !ms.readyOutputId &&
-                    hasIngredients;
+                    Boolean(ms?.owned) && !ms.activeRecipeId && !ms.readyOutputId && hasIngredients;
                   const ownedProd = garden.products[pr.id] ?? 0;
 
                   return (
@@ -329,15 +318,15 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
                       <div className="sg-product-card-head">
                         <SkygardenSprite
                           coord={pr.sprite}
-                          size={44}
+                          size={40}
                           alt={pr.nameVi}
                           dimmed={!ms?.owned}
                         />
                         <div className="sg-item-card-info">
                           <strong className="sg-item-title">{pr.nameVi}</strong>
                           <span className="sg-price-inline">
-                            <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={14} />
-                            <span>{`${pr.baseSell}V · ${pr.craftSec}s`}</span>
+                            <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={13} />
+                            <span>{`${pr.baseSell.toLocaleString('en-US')}V · ${pr.craftSec}s`}</span>
                           </span>
                           <span className="sg-muted">{`Kho: ${ownedProd}`}</span>
                         </div>
@@ -353,7 +342,7 @@ export const SkygardenCraftTab = memo(function SkygardenCraftTab({
                               className={have >= qty ? 'sg-ing-chip sg-ing-chip--ok' : 'sg-ing-chip'}
                               title={plant?.nameVi ?? cid}
                             >
-                              {plant && <SkygardenSprite coord={plant.sprite} size={20} alt={plant.nameVi} />}
+                              {plant && <SkygardenSprite coord={plant.sprite} size={18} alt={plant.nameVi} />}
                               <span>{`${have}/${qty}`}</span>
                             </span>
                           );

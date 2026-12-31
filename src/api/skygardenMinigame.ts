@@ -42,8 +42,8 @@ export const SKYGARDEN_MODE_OPTIONS: readonly SkygardenModeOption[] = [
   {
     id: 'zen_garden',
     nameVi: 'Vườn Mây Bất Tận',
-    tagVi: 'Lưu Mây · 6 Tầng',
-    descVi: 'Chăm 6 tầng mây, 24 loài cây + 8 giống lai bí mật, khảm ngọc chậu phép, chế xưởng & gửi khinh khí cầu.',
+    tagVi: '10 Tầng · 18 Ải',
+    descVi: 'Chăm 10 tầng mây 80 chậu, 36 loài hoa + 12 giống lai, 18 màn Hành Trình, trang trí & Thương Nhân Khí Cầu.',
     accent: '#0284c7',
   },
   {

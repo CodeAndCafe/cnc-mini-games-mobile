@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  GEM_BY_ID,
+  DECOR_BY_ID,
   PLANT_BY_ID,
   POT_BY_ID,
+  SKYGARDEN_BOOSTERS,
+  SKYGARDEN_DECORS,
   SKYGARDEN_GEMS,
   SKYGARDEN_PLANTS,
   SKYGARDEN_POTS,
-  SKYGARDEN_TOOL_SPRITES,
+  SKYGARDEN_PROP_SPRITES,
+  SKYGARDEN_TIERS,
   SKYGARDEN_UI_ICON_SPRITES,
-  enhancePotCost,
-  enhanceSuccessBps,
 } from './skygardenCatalog';
-import { SkygardenPlotBadge, SkygardenSprite } from './SkygardenSprite';
+import { SkygardenCampaignSheet } from './SkygardenCampaignSheet';
+import { SkygardenSprite } from './SkygardenSprite';
 import {
   SkygardenAirshipTab,
   SkygardenAlmanacTab,
@@ -26,240 +28,132 @@ import type {
 } from './skygardenTypes';
 
 export type SkygardenDrawerTab =
+  | 'garden'
+  | 'journey'
+  | 'workshop'
+  | 'airship'
+  | 'community'
   | 'plot'
   | 'shop'
   | 'hybrid'
   | 'craft'
-  | 'airship'
   | 'social'
   | 'almanac';
+
+export type SkygardenGardenSubTab = 'seeds' | 'pots' | 'gems' | 'decors' | 'boosters';
 
 export interface SkygardenDrawersProps {
   tab: SkygardenDrawerTab;
   garden: SkygardenState;
   selectedPlot: SkygardenPlotState;
+  activeTier?: number;
+  initialGardenSub?: SkygardenGardenSubTab;
+  initialAirshipSub?: 'cargo' | 'market' | 'visitor';
+  initialDecorSlot?: number;
   neighbors: SkygardenNeighborSummary[];
   visitingNeighbor: SkygardenState | null;
+  submittingScore?: boolean;
   onAction: (payload: SkygardenActionPayload) => void;
   onVisitNeighbor: (targetId: string) => void;
   onLeaveNeighbor: () => void;
   onNeighborInteract: (action: 'water' | 'clear_pest' | 'steal', plotIndex: number) => void;
+  onStartCampaignStage?: (stageId: string) => void;
+  onSaveLeaderboard?: () => void;
 }
+
+const RARITY_VI: Record<string, string> = {
+  common: 'Thường',
+  uncommon: 'Tốt',
+  rare: 'Hiếm',
+  epic: 'Sử Thi',
+  legendary: 'Huyền Thoại',
+  mythic: 'Thần Thoại',
+};
 
 export function SkygardenDrawers({
   tab,
   garden,
   selectedPlot,
+  activeTier = 0,
+  initialGardenSub = 'seeds',
+  initialAirshipSub = 'cargo',
+  initialDecorSlot = 0,
   neighbors,
   visitingNeighbor,
+  submittingScore = false,
   onAction,
   onVisitNeighbor,
   onLeaveNeighbor,
   onNeighborInteract,
+  onStartCampaignStage,
+  onSaveLeaderboard,
 }: SkygardenDrawersProps) {
-  const [shopSub, setShopSub] = useState<'seeds' | 'pots' | 'gems'>('seeds');
+  const [gardenSub, setGardenSub] = useState<SkygardenGardenSubTab>(initialGardenSub);
+  const [decorSlot, setDecorSlot] = useState<number>(initialDecorSlot);
+  const [workshopSub, setWorkshopSub] = useState<'craft' | 'hybrid'>('craft');
+  const [communitySub, setCommunitySub] = useState<'social' | 'almanac'>('social');
   const [parentA, setParentA] = useState<string>('sunflower');
   const [parentB, setParentB] = useState<string>('sun_rose');
   const [activeParentSlot, setActiveParentSlot] = useState<'A' | 'B'>('A');
 
-  if (tab === 'plot') {
-    const potSpec = selectedPlot.potId ? POT_BY_ID[selectedPlot.potId] : null;
-    const plantSpec = selectedPlot.plantId ? PLANT_BY_ID[selectedPlot.plantId] : null;
-    const gemSpec = selectedPlot.gemId ? GEM_BY_ID[selectedPlot.gemId] : null;
-    const cost = potSpec ? enhancePotCost(potSpec.tier, selectedPlot.potLevel) : null;
-    const chancePct = Math.round(
-      enhanceSuccessBps(selectedPlot.potLevel, selectedPlot.potPityBps) / 100,
-    );
-    const pct = Math.min(100, Math.floor(selectedPlot.progress / 100));
-    const availableSeeds = SKYGARDEN_PLANTS.filter(
-      (p) => (garden.seeds[p.id] ?? 0) > 0 || (!p.isHybrid && p.tier < garden.unlockedTiers),
-    ).slice(0, 12);
+  useEffect(() => {
+    setGardenSub(initialGardenSub);
+  }, [initialGardenSub]);
 
-    return (
-      <div className="sg-drawer-body">
-        <div className="sg-inspector-card">
-          <SkygardenPlotBadge
-            potId={selectedPlot.potId}
-            potLevel={selectedPlot.potLevel}
-            plantId={selectedPlot.plantId}
-            progress={selectedPlot.progress}
-            mutation={selectedPlot.mutation}
-            gemId={selectedPlot.gemId}
-            pest={selectedPlot.pest}
-            size={68}
-          />
-          <div className="sg-inspector-info">
-            <strong>
-              {`Ô #${selectedPlot.plotIndex + 1} · Tầng ${Math.floor(selectedPlot.plotIndex / 8) + 1}`}
-            </strong>
-            <span className="sg-muted">
-              {potSpec ? `${potSpec.nameVi} +${selectedPlot.potLevel}` : 'Chưa đặt chậu phép'}
-            </span>
-            {plantSpec ? (
-              <div className="sg-inspector-status">
-                <span>{`${plantSpec.nameVi} (${pct}%)`}</span>
-                {selectedPlot.mutation !== 'none' && (
-                  <span className="sg-mut-pill">{selectedPlot.mutation}</span>
-                )}
-              </div>
-            ) : (
-              <span className="sg-muted">
-                {potSpec ? 'Chậu trống - chọn hạt giống bên dưới để gieo!' : 'Đặt chậu để bắt đầu trồng hoa.'}
-              </span>
-            )}
-            {gemSpec && (
-              <span className="sg-muted">{`Đang khảm: ${gemSpec.nameVi} (${gemSpec.buffLabelVi})`}</span>
-            )}
-          </div>
-        </div>
+  useEffect(() => {
+    setDecorSlot(initialDecorSlot);
+  }, [initialDecorSlot]);
 
-        <div className="sg-action-grid">
-          {!selectedPlot.potId && (
-            <button
-              type="button"
-              className="sg-btn sg-btn--primary sg-icon-btn"
-              onClick={() =>
-                onAction({ type: 'place_pot', plotIndex: selectedPlot.plotIndex, potId: 'terracotta' })
-              }
-            >
-              <SkygardenSprite coord={POT_BY_ID.terracotta.sprite} size={22} alt="Chậu Đất Nung" />
-              <span>Đặt Chậu Đất Nung (80V)</span>
-            </button>
-          )}
-          {selectedPlot.plantId && selectedPlot.progress >= 10000 && (
-            <button
-              type="button"
-              className="sg-btn sg-btn--success sg-icon-btn"
-              onClick={() => onAction({ type: 'harvest', plotIndex: selectedPlot.plotIndex })}
-            >
-              <SkygardenSprite coord={SKYGARDEN_TOOL_SPRITES.tool_harvest} size={22} alt="Thu hoạch" />
-              <span>{`Thu hoạch ${plantSpec?.nameVi ?? ''}`}</span>
-            </button>
-          )}
-          {selectedPlot.plantId && !selectedPlot.watered && selectedPlot.progress < 10000 && (
-            <button
-              type="button"
-              className="sg-btn sg-btn--sky sg-icon-btn"
-              onClick={() => onAction({ type: 'water', plotIndex: selectedPlot.plotIndex })}
-            >
-              <SkygardenSprite coord={SKYGARDEN_TOOL_SPRITES.tool_water} size={22} alt="Tưới nước" />
-              <span>Tưới nước (+20% tốc)</span>
-            </button>
-          )}
-          {selectedPlot.pest !== 'none' && (
-            <button
-              type="button"
-              className="sg-btn sg-btn--danger sg-icon-btn"
-              onClick={() => onAction({ type: 'clear_pest', plotIndex: selectedPlot.plotIndex })}
-            >
-              <SkygardenSprite coord={SKYGARDEN_TOOL_SPRITES.tool_pest_net} size={22} alt="Bắt sâu" />
-              <span>{selectedPlot.pest === 'crow' ? 'Đuổi Quạ (+40V)' : 'Bắt Sâu (+25V)'}</span>
-            </button>
-          )}
-          {potSpec && selectedPlot.potLevel < 10 && cost && (
-            <button
-              type="button"
-              className="sg-btn sg-btn--accent sg-icon-btn"
-              onClick={() => onAction({ type: 'enhance_pot', plotIndex: selectedPlot.plotIndex })}
-            >
-              <SkygardenSprite coord={SKYGARDEN_TOOL_SPRITES.tool_enhance} size={22} alt="Cường hóa" />
-              <span>{`Cường hóa +${selectedPlot.potLevel + 1} (${cost.gold}V · ${chancePct}%)`}</span>
-            </button>
-          )}
-        </div>
+  if (tab === 'garden' || tab === 'shop' || tab === 'plot') {
+    const floorPads = garden.floorDecors?.[activeTier] ?? [null, null, null];
+    const tierName = SKYGARDEN_TIERS[activeTier]?.nameVi ?? `Tầng ${activeTier + 1}`;
 
-        {selectedPlot.potId && !selectedPlot.plantId && (
-          <div className="sg-sub-section">
-            <div className="sg-sub-title">Gieo hạt ngay vào ô này</div>
-            <div className="sg-seed-quick-grid">
-              {availableSeeds.map((p) => {
-                const owned = garden.seeds[p.id] ?? 0;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="sg-seed-quick-card"
-                    onClick={() =>
-                      onAction({ type: 'plant', plotIndex: selectedPlot.plotIndex, plantId: p.id })
-                    }
-                  >
-                    <SkygardenSprite coord={p.sprite} size={42} alt={p.nameVi} />
-                    <span className="sg-seed-quick-name">{p.nameVi}</span>
-                    <small className="sg-seed-quick-meta">
-                      {owned > 0 ? `Kho: ${owned}` : `${p.seedCost}V`}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {selectedPlot.potId && (
-          <div className="sg-sub-section">
-            <div className="sg-sub-title">Khảm Ngọc Nguyên Tố</div>
-            <div className="sg-gem-grid">
-              {SKYGARDEN_GEMS.map((gem) => {
-                const active = selectedPlot.gemId === gem.id;
-                const bagCount = garden.gemsBag[gem.id] ?? 0;
-                return (
-                  <button
-                    key={gem.id}
-                    type="button"
-                    className={active ? 'sg-gem-card sg-gem-card--active' : 'sg-gem-card'}
-                    onClick={() =>
-                      onAction({ type: 'inlay_gem', plotIndex: selectedPlot.plotIndex, gemId: gem.id })
-                    }
-                  >
-                    <SkygardenSprite coord={gem.sprite} size={38} alt={gem.nameVi} />
-                    <div className="sg-item-card-info">
-                      <strong className="sg-item-title">{gem.nameVi}</strong>
-                      <span className="sg-muted">{gem.buffLabelVi}</span>
-                      <small className="sg-gem-cost">
-                        {active ? 'Đang khảm' : bagCount > 0 ? `Túi: ${bagCount}` : `${gem.costGold}V`}
-                      </small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (tab === 'shop') {
     return (
       <div className="sg-drawer-body">
         <div className="sg-sub-tabs">
           <button
             type="button"
-            className={shopSub === 'seeds' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
-            onClick={() => setShopSub('seeds')}
+            className={gardenSub === 'seeds' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setGardenSub('seeds')}
           >
-            <SkygardenSprite coord={PLANT_BY_ID.sunflower.sprite} size={18} />
-            <span>Hạt giống (24)</span>
+            <SkygardenSprite coord={PLANT_BY_ID.sunflower.sprite} size={16} />
+            <span>Hạt (36)</span>
           </button>
           <button
             type="button"
-            className={shopSub === 'pots' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
-            onClick={() => setShopSub('pots')}
+            className={gardenSub === 'pots' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setGardenSub('pots')}
           >
-            <SkygardenSprite coord={POT_BY_ID.terracotta.sprite} size={18} />
-            <span>Chậu phép (12)</span>
+            <SkygardenSprite coord={POT_BY_ID.terracotta.sprite} size={16} />
+            <span>Chậu (16)</span>
           </button>
           <button
             type="button"
-            className={shopSub === 'gems' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
-            onClick={() => setShopSub('gems')}
+            className={gardenSub === 'decors' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setGardenSub('decors')}
           >
-            <SkygardenSprite coord={SKYGARDEN_GEMS[0].sprite} size={18} />
+            <SkygardenSprite coord={SKYGARDEN_DECORS[0].sprite} size={16} />
+            <span>Trang Trí (8)</span>
+          </button>
+          <button
+            type="button"
+            className={gardenSub === 'boosters' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setGardenSub('boosters')}
+          >
+            <SkygardenSprite coord={SKYGARDEN_BOOSTERS[0].sprite} size={16} />
+            <span>Vật Phẩm (8)</span>
+          </button>
+          <button
+            type="button"
+            className={gardenSub === 'gems' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setGardenSub('gems')}
+          >
+            <SkygardenSprite coord={SKYGARDEN_GEMS[0].sprite} size={16} />
             <span>Ngọc (4)</span>
           </button>
         </div>
 
-        {shopSub === 'seeds' && (
+        {gardenSub === 'seeds' && (
           <div className="sg-visual-grid">
             {SKYGARDEN_PLANTS.map((p) => {
               const locked = p.isHybrid
@@ -267,42 +161,62 @@ export function SkygardenDrawers({
                 : p.tier >= garden.unlockedTiers;
               const ownedSeeds = garden.seeds[p.id] ?? 0;
               return (
-                <div key={p.id} className={locked ? 'sg-item-card sg-item-card--locked' : 'sg-item-card'}>
+                <div
+                  key={p.id}
+                  className={
+                    locked
+                      ? `sg-item-card sg-item-card--locked sg-rarity-${p.rarity}`
+                      : `sg-item-card sg-rarity-${p.rarity}`
+                  }
+                >
                   <div className="sg-item-card-top">
-                    <SkygardenSprite coord={p.sprite} size={48} alt={p.nameVi} dimmed={locked} />
+                    <SkygardenSprite coord={p.sprite} size={44} alt={p.nameVi} dimmed={locked} />
                     <div className="sg-item-card-info">
-                      <strong className="sg-item-title">
-                        {`${p.nameVi}${p.isHybrid ? ' (Lai)' : ''}`}
-                      </strong>
-                      <span className="sg-muted">{`T${p.tier + 1} · ${p.growthSec}s · Bán ${p.baseSell}V`}</span>
-                      <span className="sg-muted">{`Kho hạt: ${ownedSeeds}`}</span>
+                      <strong className="sg-item-title">{p.nameVi}</strong>
+                      <span className={`sg-rarity-tag sg-rarity-tag--${p.rarity}`}>
+                        {`${RARITY_VI[p.rarity] ?? p.rarity} · T${p.tier + 1}`}
+                      </span>
+                      <span className="sg-muted">{`Bán ${p.baseSell.toLocaleString('en-US')}V · Kho: ${ownedSeeds}`}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={locked}
-                    className="sg-btn sg-btn--primary sg-btn--compact sg-icon-btn"
-                    onClick={() =>
-                      onAction({ type: 'buy_item', itemKind: 'seed', itemId: p.id, quantity: 1 })
-                    }
-                  >
-                    {!locked && <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={15} />}
-                    <span>{locked ? (p.isHybrid ? 'Cần Lai Tạo' : `Mở Tầng ${p.tier + 1}`) : `${p.seedCost}V`}</span>
-                  </button>
+                  <div className="sg-row-btns">
+                    {!locked && selectedPlot.potId && !selectedPlot.plantId && (
+                      <button
+                        type="button"
+                        className="sg-btn sg-btn--success sg-btn--compact"
+                        onClick={() =>
+                          onAction({ type: 'plant', plotIndex: selectedPlot.plotIndex, plantId: p.id })
+                        }
+                      >
+                        {`Gieo #${selectedPlot.plotIndex + 1}`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={locked}
+                      className="sg-btn sg-btn--primary sg-btn--compact sg-icon-btn"
+                      onClick={() =>
+                        onAction({ type: 'buy_item', itemKind: 'seed', itemId: p.id, quantity: 1 })
+                      }
+                    >
+                      {!locked && <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={13} />}
+                      <span>{locked ? (p.isHybrid ? 'Lai Tạo' : `Mở T${p.tier + 1}`) : `${p.seedCost}V`}</span>
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
 
-        {shopSub === 'pots' && (
+        {gardenSub === 'pots' && (
           <div className="sg-visual-grid">
             {SKYGARDEN_POTS.map((pot) => (
               <div key={pot.id} className="sg-item-card">
                 <div className="sg-item-card-top">
-                  <SkygardenSprite coord={pot.sprite} size={48} alt={pot.nameVi} />
+                  <SkygardenSprite coord={pot.sprite} size={44} alt={pot.nameVi} />
                   <div className="sg-item-card-info">
-                    <strong className="sg-item-title">{`${pot.nameVi} (${'★'.repeat(pot.tier)})`}</strong>
+                    <strong className="sg-item-title">{`${pot.nameVi} (${'★'.repeat(Math.min(6, pot.tier))})`}</strong>
                     <span className="sg-muted">{`Tốc +${pot.speedBps / 100}% · ĐB +${pot.mutBps / 100}%`}</span>
                     <span className="sg-muted">{`Kho dự phòng: ${garden.sparePots[pot.id] ?? 0}`}</span>
                   </div>
@@ -324,8 +238,8 @@ export function SkygardenDrawers({
                       onAction({ type: 'buy_item', itemKind: 'pot', itemId: pot.id, quantity: 1 })
                     }
                   >
-                    <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={14} />
-                    <span>{`${pot.cost}V`}</span>
+                    <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={13} />
+                    <span>{`${pot.cost.toLocaleString('en-US')}V`}</span>
                   </button>
                 </div>
               </div>
@@ -333,31 +247,231 @@ export function SkygardenDrawers({
           </div>
         )}
 
-        {shopSub === 'gems' && (
-          <div className="sg-gem-grid">
-            {SKYGARDEN_GEMS.map((gem) => (
-              <div key={gem.id} className="sg-item-card">
-                <div className="sg-item-card-top">
-                  <SkygardenSprite coord={gem.sprite} size={48} alt={gem.nameVi} />
-                  <div className="sg-item-card-info">
-                    <strong className="sg-item-title">{gem.nameVi}</strong>
-                    <span className="sg-muted">{gem.buffLabelVi}</span>
-                    <span className="sg-muted">{`Túi: ${garden.gemsBag[gem.id] ?? 0}`}</span>
+        {gardenSub === 'decors' && (
+          <div className="sg-sub-section">
+            <div className="sg-sub-title">{`3 Ô Trang Trí · ${tierName}`}</div>
+            <div className="sg-decor-pad-row">
+              {[0, 1, 2].map((slot) => {
+                const placedId = floorPads[slot];
+                const spec = placedId ? DECOR_BY_ID[placedId] : null;
+                return (
+                  <div
+                    key={slot}
+                    className={
+                      decorSlot === slot
+                        ? 'sg-decor-slot-card sg-decor-slot-card--active'
+                        : 'sg-decor-slot-card'
+                    }
+                    onClick={() => setDecorSlot(slot)}
+                  >
+                    {spec ? (
+                      <SkygardenSprite coord={spec.sprite} size={34} alt={spec.nameVi} />
+                    ) : (
+                      <span className="sg-formula-unknown">+</span>
+                    )}
+                    <strong>{`Ô #${slot + 1}`}</strong>
+                    <small>{spec ? spec.nameVi : 'Trống'}</small>
+                    {spec && (
+                      <button
+                        type="button"
+                        className="sg-btn sg-btn--muted sg-btn--compact"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAction({ type: 'remove_decor', tierIndex: activeTier, decorSlot: slot });
+                        }}
+                      >
+                        Cất
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="sg-visual-grid">
+              {SKYGARDEN_DECORS.map((dec) => {
+                const owned = garden.decorsBag?.[dec.id] ?? 0;
+                return (
+                  <div key={dec.id} className="sg-item-card">
+                    <div className="sg-item-card-top">
+                      <SkygardenSprite coord={dec.sprite} size={44} alt={dec.nameVi} />
+                      <div className="sg-item-card-info">
+                        <strong className="sg-item-title">{dec.nameVi}</strong>
+                        <span className="sg-muted">{dec.effectLabelVi}</span>
+                        <span className="sg-muted">{`Kho: ${owned}`}</span>
+                      </div>
+                    </div>
+                    <div className="sg-row-btns">
+                      <button
+                        type="button"
+                        className="sg-btn sg-btn--success sg-btn--compact"
+                        onClick={() =>
+                          onAction({
+                            type: 'place_decor',
+                            tierIndex: activeTier,
+                            decorSlot,
+                            decorId: dec.id,
+                          })
+                        }
+                      >
+                        {`Đặt Ô #${decorSlot + 1}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="sg-btn sg-btn--primary sg-btn--compact"
+                        onClick={() => onAction({ type: 'buy_decor', decorId: dec.id, quantity: 1 })}
+                      >
+                        {`${dec.cost.toLocaleString('en-US')}V`}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {gardenSub === 'boosters' && (
+          <div className="sg-visual-grid">
+            {SKYGARDEN_BOOSTERS.map((b) => {
+              const bag = garden.boostersBag?.[b.id] ?? 0;
+              return (
+                <div key={b.id} className="sg-item-card">
+                  <div className="sg-item-card-top">
+                    <SkygardenSprite coord={b.sprite} size={44} alt={b.nameVi} />
+                    <div className="sg-item-card-info">
+                      <strong className="sg-item-title">{b.nameVi}</strong>
+                      <span className="sg-muted">{b.descVi}</span>
+                      <span className="sg-muted">{`Túi: ${bag}`}</span>
+                    </div>
+                  </div>
+                  <div className="sg-row-btns">
+                    <button
+                      type="button"
+                      className="sg-btn sg-btn--accent sg-btn--compact"
+                      onClick={() =>
+                        onAction({
+                          type: 'use_booster',
+                          boosterId: b.id,
+                          ...(b.targetKind === 'plot' ? { plotIndex: selectedPlot.plotIndex } : {}),
+                        })
+                      }
+                    >
+                      {b.targetKind === 'plot' ? `Dùng #${selectedPlot.plotIndex + 1}` : 'Dùng ngay'}
+                    </button>
+                    <button
+                      type="button"
+                      className="sg-btn sg-btn--primary sg-btn--compact"
+                      onClick={() => onAction({ type: 'buy_booster', boosterId: b.id, quantity: 1 })}
+                    >
+                      {`${b.costGold}V`}
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="sg-btn sg-btn--accent sg-btn--compact sg-icon-btn"
-                  onClick={() =>
-                    onAction({ type: 'buy_item', itemKind: 'gem', itemId: gem.id, quantity: 1 })
-                  }
-                >
-                  <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={15} />
-                  <span>{`${gem.costGold}V / ${gem.costGems} Ngọc`}</span>
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
+        )}
+
+        {gardenSub === 'gems' && (
+          <div className="sg-gem-grid">
+            {SKYGARDEN_GEMS.map((gem) => {
+              const active = selectedPlot.gemId === gem.id;
+              const bagCount = garden.gemsBag[gem.id] ?? 0;
+              return (
+                <div key={gem.id} className={active ? 'sg-item-card sg-item-card--active' : 'sg-item-card'}>
+                  <div className="sg-item-card-top">
+                    <SkygardenSprite coord={gem.sprite} size={44} alt={gem.nameVi} />
+                    <div className="sg-item-card-info">
+                      <strong className="sg-item-title">{gem.nameVi}</strong>
+                      <span className="sg-muted">{gem.buffLabelVi}</span>
+                      <span className="sg-muted">{`Túi: ${bagCount}`}</span>
+                    </div>
+                  </div>
+                  <div className="sg-row-btns">
+                    {selectedPlot.potId && (
+                      <button
+                        type="button"
+                        className="sg-btn sg-btn--sky sg-btn--compact"
+                        onClick={() =>
+                          onAction({ type: 'inlay_gem', plotIndex: selectedPlot.plotIndex, gemId: gem.id })
+                        }
+                      >
+                        {active ? 'Đang khảm' : `Khảm #${selectedPlot.plotIndex + 1}`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="sg-btn sg-btn--accent sg-btn--compact"
+                      onClick={() => onAction({ type: 'buy_item', itemKind: 'gem', itemId: gem.id, quantity: 1 })}
+                    >
+                      {`${gem.costGold}V`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (tab === 'journey') {
+    return (
+      <SkygardenCampaignSheet
+        garden={garden}
+        onAction={onAction}
+        onStartStage={onStartCampaignStage}
+      />
+    );
+  }
+
+  if (tab === 'workshop') {
+    return (
+      <div className="sg-drawer-stack">
+        <div className="sg-sub-tabs sg-sub-tabs--pad">
+          <button
+            type="button"
+            className={workshopSub === 'craft' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setWorkshopSub('craft')}
+          >
+            <SkygardenSprite coord={SKYGARDEN_PROP_SPRITES.cloud_platform} size={16} />
+            <span>8 Xưởng Máy (24)</span>
+          </button>
+          <button
+            type="button"
+            className={workshopSub === 'hybrid' ? 'sg-pill sg-pill--active sg-icon-btn' : 'sg-pill sg-icon-btn'}
+            onClick={() => setWorkshopSub('hybrid')}
+          >
+            <SkygardenSprite coord={SKYGARDEN_PROP_SPRITES.hybrid_bench} size={16} />
+            <span>Lai Tạo (12)</span>
+          </button>
+        </div>
+        {workshopSub === 'craft' ? (
+          <SkygardenCraftTab garden={garden} onAction={onAction} />
+        ) : (
+          <SkygardenHybridTab
+            garden={garden}
+            parentA={parentA}
+            parentB={parentB}
+            activeParentSlot={activeParentSlot}
+            onSelectParentSlot={setActiveParentSlot}
+            onSelectParentCrop={(plantId) => {
+              if (activeParentSlot === 'A') {
+                setParentA(plantId);
+                setActiveParentSlot('B');
+              } else {
+                setParentB(plantId);
+                setActiveParentSlot('A');
+              }
+            }}
+            onSelectRecipePair={(a, b) => {
+              setParentA(a);
+              setParentB(b);
+            }}
+            onAction={onAction}
+          />
         )}
       </div>
     );
@@ -394,7 +508,52 @@ export function SkygardenDrawers({
   }
 
   if (tab === 'airship') {
-    return <SkygardenAirshipTab garden={garden} onAction={onAction} />;
+    return (
+      <SkygardenAirshipTab
+        garden={garden}
+        initialSub={initialAirshipSub}
+        onAction={onAction}
+      />
+    );
+  }
+
+  if (tab === 'community') {
+    return (
+      <div className="sg-drawer-stack">
+        <div className="sg-sub-tabs sg-sub-tabs--pad">
+          <button
+            type="button"
+            className={communitySub === 'social' ? 'sg-pill sg-pill--active' : 'sg-pill'}
+            onClick={() => setCommunitySub('social')}
+          >
+            Linh Thú (8) & Hàng Xóm
+          </button>
+          <button
+            type="button"
+            className={communitySub === 'almanac' ? 'sg-pill sg-pill--active' : 'sg-pill'}
+            onClick={() => setCommunitySub('almanac')}
+          >
+            24 Thành Tựu & Bách Khoa
+          </button>
+        </div>
+        {communitySub === 'social' ? (
+          <SkygardenSocialTab
+            garden={garden}
+            selectedPlot={selectedPlot}
+            neighbors={neighbors}
+            visitingNeighbor={visitingNeighbor}
+            onAction={onAction}
+            onVisitNeighbor={onVisitNeighbor}
+            onLeaveNeighbor={onLeaveNeighbor}
+            onNeighborInteract={onNeighborInteract}
+            onSaveLeaderboard={onSaveLeaderboard}
+            submittingScore={submittingScore}
+          />
+        ) : (
+          <SkygardenAlmanacTab garden={garden} onAction={onAction} />
+        )}
+      </div>
+    );
   }
 
   if (tab === 'social') {
@@ -408,6 +567,8 @@ export function SkygardenDrawers({
         onVisitNeighbor={onVisitNeighbor}
         onLeaveNeighbor={onLeaveNeighbor}
         onNeighborInteract={onNeighborInteract}
+        onSaveLeaderboard={onSaveLeaderboard}
+        submittingScore={submittingScore}
       />
     );
   }

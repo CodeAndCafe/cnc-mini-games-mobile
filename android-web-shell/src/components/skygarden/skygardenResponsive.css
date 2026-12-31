@@ -1,55 +1,101 @@
-/* Vuon May Landscape & Wide Viewport Responsive Layout.
- * Opaque surfaces only, zero legacy amber hex, zero em/en dashes. */
+/* Sky Garden 2.0 Narrow Portrait (360px-412px) & Landscape / Tablet Responsive Rules.
+ * Strict guardrails: opaque surfaces only, zero blur filters, zero legacy amber hex, zero em/en-dashes. */
 
-@media (orientation: landscape) {
-  .sg-main-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(270px, 0.95fr);
-    gap: 0;
+/* Narrow portrait phones (360px-390px): ultra-compact top HUD pills, zero horizontal clipping */
+@media (max-width: 396px) {
+  .sg-hud-icon-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    font-size: 12px;
   }
 
-  .sg-stage-panel {
-    flex: none;
-    height: 100%;
-    padding: 5px 10px 6px;
-    box-sizing: border-box;
-    min-height: 0;
+  .sg-level-crest {
+    height: 30px;
+    padding: 0 6px;
   }
 
-  .sg-dock-panel {
-    border-top: none;
-    border-left: 1px solid var(--sg-border);
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
+  .sg-xp-track {
+    width: 28px;
   }
 
-  .sg-tabs-strip {
-    flex: 0 0 auto;
-    flex-shrink: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
+  .sg-curr-pill {
+    height: 30px;
+    padding: 0 5px;
+    font-size: 10.5px;
+  }
+
+  .sg-weather-chip {
+    height: 30px;
+    padding: 0 6px 0 4px;
+    font-size: 10px;
+  }
+
+  .sg-dock-lbl {
+    font-size: 9.5px;
   }
 }
 
-@media (orientation: landscape) and (max-height: 460px) {
-  .sg-topbar {
-    padding: 3px 8px;
+/* Landscape phone & wide desktop/tablet: full-bleed sky on left, 380px side sheet on right */
+@media (orientation: landscape), (min-width: 768px) {
+  .sg-bottom-dock {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(500px, calc(100% - 28px));
   }
 
-  .sg-resource-bar {
-    padding: 3px 8px;
+  .sg-sheet {
+    left: auto;
+    top: calc(max(50px, var(--sg-safe-top, 0px) + 46px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: calc(76px + max(10px, var(--sg-safe-bottom, env(safe-area-inset-bottom, 0px))));
+    width: min(390px, 46vw);
+    height: auto;
+    max-height: none;
   }
 
-  .sg-orb-btn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+  .sg-sheet--expanded {
+    width: min(440px, 52vw);
+    height: auto;
   }
 
-  .sg-next-step-bar {
-    padding: 3px 7px;
+  .sg-beanstalk-rail[data-sheet-state='open'] {
+    right: calc(min(390px, 46vw) + max(16px, env(safe-area-inset-right, 0px)));
+  }
+
+  .sg-beanstalk-rail[data-sheet-state='expanded'] {
+    right: calc(min(440px, 52vw) + max(16px, env(safe-area-inset-right, 0px)));
+  }
+}
+
+/* Ultra-short mobile landscape (<= 440px height): keep dock compact so canvas stays 85%+ open */
+@media (orientation: landscape) and (max-height: 440px) {
+  .sg-bottom-dock {
+    bottom: 6px;
+    padding: 3px;
+  }
+
+  .sg-dock-btn {
+    min-height: 40px;
+    padding: 2px;
+  }
+
+  .sg-sheet {
+    bottom: 58px;
+  }
+
+  .sg-beanstalk-rail {
+    top: 46px;
+    bottom: 58px;
+    max-height: calc(100dvh - 104px);
+  }
+
+  .sg-floor-node {
+    width: 32px;
+    height: 26px;
+    font-size: 9.5px;
   }
 
   .sg-visual-grid,
