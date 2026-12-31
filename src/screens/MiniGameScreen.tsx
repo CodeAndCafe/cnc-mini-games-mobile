@@ -15,6 +15,7 @@ import { useAuth, useNavigation, useThemeLocale } from '../store/AppContext';
 import {
   ArcadeGameCatalog,
   ArcadeGameDetailBar,
+  isAuthRequiredHubGame,
   type ActiveHubGame,
 } from './minigame/ArcadeGameCatalog';
 import { MiniGameActiveHubSwitch } from './minigame/MiniGameActiveHubSwitch';
@@ -161,13 +162,50 @@ export function MiniGameScreen() {
     authToken: auth.token,
     guestToken: effectiveGuestToken,
   });
+  const handleSelectGame = useCallback(
+    (game: ActiveHubGame) => {
+      if (!auth.isLoggedIn && isAuthRequiredHubGame(game)) {
+        navigateAuth('login');
+        return;
+      }
+      setSelectedGame(game);
+      setStatusNote(null);
+    },
+    [auth.isLoggedIn, navigateAuth],
+  );
+
+  useEffect(() => {
+    if (auth.isLoggedIn) return;
+    if (selectedGame && isAuthRequiredHubGame(selectedGame)) {
+      setSelectedGame(null);
+      setStatusNote(null);
+    }
+    monopoly.setLobbyOpen(false);
+    gunny.setLobbyOpen(false);
+    uno.setLobbyOpen(false);
+    kittens.setLobbyOpen(false);
+    bomber.setLobbyOpen(false);
+    baucua.setLobbyOpen(false);
+    skygarden.setLobbyOpen(false);
+  }, [
+    auth.isLoggedIn,
+    selectedGame,
+    monopoly.setLobbyOpen,
+    gunny.setLobbyOpen,
+    uno.setLobbyOpen,
+    kittens.setLobbyOpen,
+    bomber.setLobbyOpen,
+    baucua.setLobbyOpen,
+    skygarden.setLobbyOpen,
+  ]);
+
   const { pendingRejoin, rejoiningRoomId, handleQuickRejoin, clearPendingRejoin } =
     useQuickRejoinRoom({
       mountedRef,
       authToken: auth.token,
       guestToken: effectiveGuestToken,
       notFoundText: t('minigame.lobby.roomNotFound'),
-      onSelectGame: setSelectedGame,
+      onSelectGame: handleSelectGame,
       onStatusError: (text) => setStatusNote({ text, isError: true }),
       onRefreshSummary: refreshLobbySummary,
       hubs: { monopoly, gunny, uno, kittens, bomber, ludo, baucua, skygarden, chess, xiangqi, domino, go },
@@ -277,11 +315,6 @@ export function MiniGameScreen() {
     });
   }, [selectedGame, registerBackHandler]);
 
-  const handleSelectGame = useCallback((game: ActiveHubGame) => {
-    setSelectedGame(game);
-    setStatusNote(null);
-  }, []);
-
   const handleBackToCatalog = useCallback(() => {
     setSelectedGame(null);
     setStatusNote(null);
@@ -374,6 +407,14 @@ export function MiniGameScreen() {
     go.fetchLeaderboardAndHistory,
   ]);
 
+  const visibleMyRooms = lobbySummary.myRooms.filter(
+    (room) => auth.isLoggedIn || !isAuthRequiredHubGame(room.game),
+  );
+  const safeSelectedGame =
+    selectedGame && (!auth.isLoggedIn && isAuthRequiredHubGame(selectedGame))
+      ? null
+      : selectedGame;
+
   return (
     <>
       <scroll-view className="screen-scroll" scroll-orientation="vertical">
@@ -421,32 +462,35 @@ export function MiniGameScreen() {
             </view>
           )}
 
-          {lobbySummary.myRooms.length > 0 && (
+          {visibleMyRooms.length > 0 && (
             <QuickRejoinStrip
               t={t}
-              rooms={lobbySummary.myRooms}
+              rooms={visibleMyRooms}
               rejoiningRoomId={rejoiningRoomId}
               onRejoin={(item) => void handleQuickRejoin(item)}
             />
           )}
 
-          {selectedGame === null ? (
+          {safeSelectedGame === null ? (
             <ArcadeGameCatalog
               t={t}
               lobbySummary={lobbySummary}
+              isLoggedIn={auth.isLoggedIn}
               onSelectGame={handleSelectGame}
+              onNavigateLogin={() => navigateAuth('login')}
             />
           ) : (
             <>
               <ArcadeGameDetailBar
                 t={t}
-                selectedGame={selectedGame}
+                selectedGame={safeSelectedGame}
+                isLoggedIn={auth.isLoggedIn}
                 onBack={handleBackToCatalog}
                 onSelectGame={handleSelectGame}
               />
 
               <MiniGameActiveHubSwitch
-                selectedGame={selectedGame}
+                selectedGame={safeSelectedGame}
                 t={t}
                 locale={locale}
                 selfPlayerId={selfPlayerId}

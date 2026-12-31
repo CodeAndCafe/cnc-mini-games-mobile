@@ -154,13 +154,15 @@ describe('Luxury 2027 Board Suite (Chess, Xiangqi, Domino, Go) Mobile Hub, Lobby
       );
     }) as unknown as typeof fetch;
 
-    const { container, getAllByText, getByText } = render(
+    const { container, getAllByText, getByText, queryByText } = render(
       <AppProvider initialLocale="vi" initialRoute={{ name: 'minigame' }}>
         <MiniGameScreen />
       </AppProvider>,
     );
 
-    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
+    expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(5);
+    expect(queryByText('Bầu Cua 3D')).toBeNull();
+    expect(queryByText('Ai Là Tỷ Phú')).toBeNull();
     fireEvent.tap(getByText('Cờ Vua'));
 
     await waitFor(() => {

@@ -32,6 +32,8 @@ export interface ArcadeCatalogGameMeta {
   iconFilled: boolean;
   accentHex: string;
   fallbackGradient: string;
+  /** True when the game must stay hidden behind member login. */
+  requiresAuth: boolean;
 }
 
 export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
@@ -48,6 +50,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: false,
     accentHex: '#2563eb',
     fallbackGradient: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #0ea5e9 100%)',
+    requiresAuth: true,
   },
   {
     id: 'gunny',
@@ -62,6 +65,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#ea580c',
     fallbackGradient: 'linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #eab308 100%)',
+    requiresAuth: true,
   },
   {
     id: 'uno',
@@ -76,6 +80,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#dc2626',
     fallbackGradient: 'linear-gradient(135deg, #b91c1c 0%, #e11d48 55%, #f97316 100%)',
+    requiresAuth: true,
   },
   {
     id: 'kittens',
@@ -90,6 +95,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: false,
     accentHex: '#e11d48',
     fallbackGradient: 'linear-gradient(135deg, #9f1239 0%, #e11d48 52%, #7c3aed 100%)',
+    requiresAuth: true,
   },
   {
     id: 'bomber',
@@ -104,6 +110,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#d97706',
     fallbackGradient: 'linear-gradient(135deg, #991b1b 0%, #ea580c 55%, #d97706 100%)',
+    requiresAuth: true,
   },
   {
     id: 'ludo',
@@ -118,6 +125,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#059669',
     fallbackGradient: 'linear-gradient(135deg, #047857 0%, #059669 55%, #7c3aed 100%)',
+    requiresAuth: false,
   },
   {
     id: 'baucua',
@@ -132,6 +140,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#dc2626',
     fallbackGradient: 'linear-gradient(135deg, #991b1b 0%, #dc2626 52%, #ca8a04 100%)',
+    requiresAuth: true,
   },
   {
     id: 'skygarden',
@@ -146,6 +155,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#0284c7',
     fallbackGradient: 'linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #059669 100%)',
+    requiresAuth: true,
   },
   {
     id: 'chess',
@@ -160,6 +170,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#8c6a32',
     fallbackGradient: 'linear-gradient(135deg, #2b2418 0%, #6b4e22 54%, #9a7437 100%)',
+    requiresAuth: false,
   },
   {
     id: 'xiangqi',
@@ -174,6 +185,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#9f2a2b',
     fallbackGradient: 'linear-gradient(135deg, #5c1619 0%, #9f2a2b 55%, #b88442 100%)',
+    requiresAuth: false,
   },
   {
     id: 'domino',
@@ -188,6 +200,7 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#0f766e',
     fallbackGradient: 'linear-gradient(135deg, #0b3b32 0%, #0f766e 55%, #1d8a74 100%)',
+    requiresAuth: false,
   },
   {
     id: 'go',
@@ -202,8 +215,26 @@ export const ARCADE_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] = [
     iconFilled: true,
     accentHex: '#4338ca',
     fallbackGradient: 'linear-gradient(135deg, #242159 0%, #4338ca 55%, #6366f1 100%)',
+    requiresAuth: false,
   },
 ];
+
+export const PUBLIC_CATALOG_GAMES: readonly ArcadeCatalogGameMeta[] =
+  ARCADE_CATALOG_GAMES.filter((g) => !g.requiresAuth);
+
+export const AUTH_REQUIRED_HUB_GAMES: ReadonlySet<ActiveHubGame> = new Set(
+  ARCADE_CATALOG_GAMES.filter((g) => g.requiresAuth).map((g) => g.id),
+);
+
+export function isAuthRequiredHubGame(id: ActiveHubGame): boolean {
+  return AUTH_REQUIRED_HUB_GAMES.has(id);
+}
+
+export function getVisibleCatalogGames(
+  isLoggedIn: boolean,
+): readonly ArcadeCatalogGameMeta[] {
+  return isLoggedIn ? ARCADE_CATALOG_GAMES : PUBLIC_CATALOG_GAMES;
+}
 
 const CATEGORY_FILTERS: ReadonlyArray<{ id: ArcadeCatalogCategory; labelKey: string }> = [
   { id: 'all', labelKey: 'minigame.catalog.catAll' },
@@ -219,23 +250,38 @@ export function getCatalogGameMeta(id: ActiveHubGame): ArcadeCatalogGameMeta {
 export interface ArcadeGameCatalogProps {
   t: TranslateFn;
   lobbySummary?: ArcadeLobbySummary | null;
+  isLoggedIn?: boolean;
   onSelectGame: (game: ActiveHubGame) => void;
+  onNavigateLogin?: () => void;
 }
 
 export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
   t,
   lobbySummary,
+  isLoggedIn = false,
   onSelectGame,
+  onNavigateLogin,
 }: ArcadeGameCatalogProps) {
   if (__MAIN_THREAD__) return null;
 
   const [category, setCategory] = useState<ArcadeCatalogCategory>('all');
   const [failedBanners, setFailedBanners] = useState<Record<string, boolean>>({});
 
+  const catalogGames = getVisibleCatalogGames(isLoggedIn);
+  const availableCategories = CATEGORY_FILTERS.filter(
+    (cat) => cat.id === 'all' || catalogGames.some((g) => g.category === cat.id),
+  );
+  const effectiveCategory = availableCategories.some((c) => c.id === category)
+    ? category
+    : 'all';
   const visibleGames =
-    category === 'all'
-      ? ARCADE_CATALOG_GAMES
-      : ARCADE_CATALOG_GAMES.filter((g) => g.category === category);
+    effectiveCategory === 'all'
+      ? catalogGames
+      : catalogGames.filter((g) => g.category === effectiveCategory);
+  const visibleOpenRooms = catalogGames.reduce(
+    (acc, g) => acc + (lobbySummary?.games?.[g.id]?.openRooms ?? 0),
+    0,
+  );
 
   return (
     <view className="arcade-catalog-root">
@@ -244,15 +290,15 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
           <view className="arcade-catalog-badge">
             <NavIcon name="minigame" size={13} color="#ffffff" filled={true} />
             <text className="arcade-catalog-badge-text">
-              {t('minigame.catalog.countBadge', { count: ARCADE_CATALOG_GAMES.length })}
+              {t('minigame.catalog.countBadge', { count: catalogGames.length })}
             </text>
           </view>
-          {(lobbySummary?.totalOpenRooms ?? 0) > 0 && (
+          {visibleOpenRooms > 0 && (
             <view className="arcade-catalog-live-total">
               <view className="quick-rejoin-dot" />
               <text className="arcade-catalog-live-total-text">
                 {t('minigame.lobby.totalOpenRooms', {
-                  count: lobbySummary?.totalOpenRooms ?? 0,
+                  count: visibleOpenRooms,
                 })}
               </text>
             </view>
@@ -261,34 +307,38 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
         <text className="arcade-catalog-title">{t('minigame.catalog.title')}</text>
         <text className="arcade-catalog-subtitle">{t('minigame.catalog.subtitle')}</text>
 
-        <scroll-view className="arcade-cat-scroll" scroll-orientation="horizontal">
-          <view className="arcade-cat-row">
-            {CATEGORY_FILTERS.map((cat) => {
-              const active = category === cat.id;
-              const label = t(cat.labelKey);
-              return (
-                <view
-                  key={`cat-${cat.id}`}
-                  className={active ? 'arcade-cat-pill arcade-cat-pill--active' : 'arcade-cat-pill'}
-                  accessibility-element={true}
-                  accessibility-label={label}
-                  accessibility-traits={active ? 'selected' : 'button'}
-                  bindtap={() => setCategory(cat.id)}
-                >
-                  <text
+        {availableCategories.length > 2 && (
+          <scroll-view className="arcade-cat-scroll" scroll-orientation="horizontal">
+            <view className="arcade-cat-row">
+              {availableCategories.map((cat) => {
+                const active = effectiveCategory === cat.id;
+                const label = t(cat.labelKey);
+                return (
+                  <view
+                    key={`cat-${cat.id}`}
                     className={
-                      active
-                        ? 'arcade-cat-pill-text arcade-cat-pill-text--active'
-                        : 'arcade-cat-pill-text'
+                      active ? 'arcade-cat-pill arcade-cat-pill--active' : 'arcade-cat-pill'
                     }
+                    accessibility-element={true}
+                    accessibility-label={label}
+                    accessibility-traits={active ? 'selected' : 'button'}
+                    bindtap={() => setCategory(cat.id)}
                   >
-                    {label}
-                  </text>
-                </view>
-              );
-            })}
-          </view>
-        </scroll-view>
+                    <text
+                      className={
+                        active
+                          ? 'arcade-cat-pill-text arcade-cat-pill-text--active'
+                          : 'arcade-cat-pill-text'
+                      }
+                    >
+                      {label}
+                    </text>
+                  </view>
+                );
+              })}
+            </view>
+          </scroll-view>
+        )}
       </view>
 
       <view className="arcade-catalog-list">
@@ -372,6 +422,37 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
           );
         })}
       </view>
+
+      {!isLoggedIn && (
+        <view className="card-surface arcade-member-unlock-card">
+          <view className="arcade-member-unlock-head">
+            <view className="arcade-member-unlock-icon">
+              <NavIcon name="crown" size={18} color="#ffffff" filled={true} />
+            </view>
+            <view className="arcade-member-unlock-copy">
+              <text className="arcade-member-unlock-title">
+                {t('minigame.catalog.memberUnlockTitle')}
+              </text>
+              <text className="arcade-member-unlock-desc">
+                {t('minigame.catalog.memberUnlockDesc')}
+              </text>
+            </view>
+          </view>
+          {onNavigateLogin && (
+            <view
+              className="arcade-member-unlock-btn"
+              accessibility-element={true}
+              accessibility-label={t('minigame.catalog.memberUnlockCta')}
+              accessibility-traits="button"
+              bindtap={onNavigateLogin}
+            >
+              <text className="arcade-member-unlock-btn-text">
+                {t('minigame.catalog.memberUnlockCta')}
+              </text>
+            </view>
+          )}
+        </view>
+      )}
     </view>
   );
 });
@@ -379,6 +460,7 @@ export const ArcadeGameCatalog = memo(function ArcadeGameCatalog({
 export interface ArcadeGameDetailBarProps {
   t: TranslateFn;
   selectedGame: ActiveHubGame;
+  isLoggedIn?: boolean;
   onBack: () => void;
   onSelectGame: (game: ActiveHubGame) => void;
 }
@@ -386,6 +468,7 @@ export interface ArcadeGameDetailBarProps {
 export const ArcadeGameDetailBar = memo(function ArcadeGameDetailBar({
   t,
   selectedGame,
+  isLoggedIn = false,
   onBack,
   onSelectGame,
 }: ArcadeGameDetailBarProps) {
@@ -393,6 +476,7 @@ export const ArcadeGameDetailBar = memo(function ArcadeGameDetailBar({
 
   const [switchOpen, setSwitchOpen] = useState(false);
   const current = getCatalogGameMeta(selectedGame);
+  const switchGames = getVisibleCatalogGames(isLoggedIn);
   const backLabel = t('minigame.catalog.backToList');
   const switchLabel = t('minigame.catalog.quickSwitch');
 
@@ -449,7 +533,7 @@ export const ArcadeGameDetailBar = memo(function ArcadeGameDetailBar({
       {switchOpen && (
         <view className="arcade-quick-switch-tray">
           <view className="arcade-quick-switch-grid">
-            {ARCADE_CATALOG_GAMES.map((game) => {
+            {switchGames.map((game) => {
               const active = game.id === selectedGame;
               const label = t(game.labelKey);
               return (

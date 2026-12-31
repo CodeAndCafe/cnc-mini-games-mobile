@@ -60,12 +60,12 @@ describe('Bau Cua Tom Ca 3D Mobile Hub, 7-Game Catalog, Lobby, Leaderboard & Gua
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-baucua', userId: 'u-bc-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api-mini-games.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-baucua');
   });
 
   afterEach(() => {
@@ -255,13 +255,13 @@ describe('Bau Cua Tom Ca 3D Mobile Hub, 7-Game Catalog, Lobby, Leaderboard & Gua
       status: 'waiting',
       maxPlayers: 6,
       aiDifficulty: 'medium',
-      hostPlayerId: 'guest-bc2',
+      hostPlayerId: 'u-bc-member',
       players: [
         {
           id: 'seat-0',
           seatIndex: 0,
-          playerType: 'guest',
-          playerId: 'guest-bc2',
+          playerType: 'user',
+          playerId: 'u-bc-member',
           displayName: 'Chu Phong Tet',
           isAi: false,
           isHost: true,

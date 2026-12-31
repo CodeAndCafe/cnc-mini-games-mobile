@@ -291,6 +291,8 @@ describe('Leaderboard & Ranking v2: Canonical 7-Tier ELO, Global Hall of Fame, 6
   });
 
   it('renders Global Hall of Fame, jumps to Bomber & Ludo with clean classes/metrics, and shows ProfileScreen live + offline fallback ranks', async () => {
+    getLynxObj().__globalProps = { token: 'jwt-member-lbv2', userId: 'u-lbv2' };
+    setAuthToken('jwt-member-lbv2');
     globalThis.fetch = vi.fn().mockImplementation((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/guest-session')) {

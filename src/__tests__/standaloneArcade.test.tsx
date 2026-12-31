@@ -85,18 +85,58 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       return Promise.resolve(new Response('{}', { status: 200 }));
     }) as unknown as typeof fetch;
 
-    const { container, getAllByText, getByText, queryByText } = render(<App />);
+    const guestView = render(<App />);
 
     // Exactly 3 standalone tabs; blog/chat/write tabs are completely gone
-    expect(container.querySelectorAll('.bottom-tab-item')).toHaveLength(3);
-    expect(getByText('Mini Game')).toBeTruthy();
-    expect(getByText('Xếp hạng')).toBeTruthy();
-    expect(getByText('Tài khoản')).toBeTruthy();
-    expect(queryByText('Trang chủ')).toBeNull();
-    expect(queryByText('Tin nhắn')).toBeNull();
-    expect(queryByText('Viết bài')).toBeNull();
+    expect(guestView.container.querySelectorAll('.bottom-tab-item')).toHaveLength(3);
+    expect(guestView.getByText('Mini Game')).toBeTruthy();
+    expect(guestView.getByText('Xếp hạng')).toBeTruthy();
+    expect(guestView.getByText('Tài khoản')).toBeTruthy();
+    expect(guestView.queryByText('Trang chủ')).toBeNull();
+    expect(guestView.queryByText('Tin nhắn')).toBeNull();
+    expect(guestView.queryByText('Viết bài')).toBeNull();
 
-    // Default home screen is Catalog-First MiniGameScreen (12 game cards, NO pre-expanded Monopoly lobby!)
+    // Unauthenticated Guest sees ONLY the 5 public traditional games + neutral member unlock prompt
+    await waitFor(() => {
+      expect(guestView.container.querySelectorAll('.minigame-catalog-card')).toHaveLength(5);
+      expect(guestView.getByText('Danh Sách Mini Games')).toBeTruthy();
+      expect(guestView.getByText('Cờ Cá Ngựa')).toBeTruthy();
+      expect(guestView.getByText('Cờ Vua')).toBeTruthy();
+      expect(guestView.getByText('Cờ Tướng')).toBeTruthy();
+      expect(guestView.getByText('Cờ Domino')).toBeTruthy();
+      expect(guestView.getByText('Cờ Vây')).toBeTruthy();
+      expect(guestView.getByText('Kho trò chơi mở rộng cho thành viên')).toBeTruthy();
+      expect(guestView.getByText('Đăng nhập để mở khóa')).toBeTruthy();
+      expect(guestView.queryByText('Ai Là Tỷ Phú')).toBeNull();
+      expect(guestView.queryByText('Gunny II')).toBeNull();
+      expect(guestView.queryByText('UNO HD')).toBeNull();
+      expect(guestView.queryByText('Mèo Nổ')).toBeNull();
+      expect(guestView.queryByText('Đặt Boom HD')).toBeNull();
+      expect(guestView.queryByText('Bầu Cua 3D')).toBeNull();
+      expect(guestView.queryByText('Vườn Mây')).toBeNull();
+    });
+    expect(guestView.queryByText('Bảng Xếp Hạng Tỷ Phú')).toBeNull();
+
+    // Guest Rankings tab shows Global Hall of Fame + 5 public games (6 total)
+    fireEvent.tap(guestView.getByText('Xếp hạng'));
+    await waitFor(() => {
+      expect(guestView.container.querySelectorAll('.minigame-game-tab')).toHaveLength(6);
+      expect(guestView.queryByText('Bầu Cua 3D')).toBeNull();
+      expect(guestView.queryByText('Ai Là Tỷ Phú')).toBeNull();
+    });
+
+    // Switch to Account tab -> renders Guest Login/Profile & Theme/Language Settings
+    fireEvent.tap(guestView.getByText('Tài khoản'));
+    await waitFor(() => {
+      expect(guestView.getAllByText('Đăng nhập').length).toBeGreaterThanOrEqual(1);
+    });
+    guestView.unmount();
+
+    // Signed-in Member unlocks full 12-game Catalog Home & 13 leaderboard tabs
+    getLynxObj().__globalProps = { token: 'jwt-member-arcade', userId: 'u-arcade-1' };
+    setAuthToken('jwt-member-arcade');
+    const { container, getAllByText, getByText, queryByText } = render(<App />);
+
     await waitFor(() => {
       expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
       expect(getByText('Danh Sách Mini Games')).toBeTruthy();
@@ -202,10 +242,10 @@ describe('Standalone CNC Mini Games Mobile App (3-Tab Arcade, Lobby Leave Cleanu
       expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
     });
 
-    // Switch to Account tab -> renders Guest Login/Profile & Theme/Language Settings
+    // Switch to Account tab -> renders Signed-In Member Profile & Logout button
     fireEvent.tap(getByText('Tài khoản'));
     await waitFor(() => {
-      expect(getAllByText('Đăng nhập').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Đăng xuất').length).toBeGreaterThanOrEqual(1);
     });
   });
 

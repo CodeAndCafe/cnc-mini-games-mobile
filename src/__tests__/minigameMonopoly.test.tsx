@@ -238,7 +238,7 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
       return Promise.resolve(new Response('{}', { status: 404 }));
     }) as unknown as typeof fetch;
 
-    const { container, getAllByText, getByText } = render(<App />);
+    const { container, getAllByText, getByText, queryByText, unmount } = render(<App />);
 
     // Standalone CNC Mini Games renders 3 crisp tabs with MiniGameScreen as the primary home experience
     const tabItems = container.querySelectorAll('.bottom-tab-item');
@@ -247,16 +247,13 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     expect(getByText('Xếp hạng')).toBeTruthy();
     expect(getByText('Tài khoản')).toBeTruthy();
 
-    // MiniGameScreen opens directly on launch to Catalog Home for Guests without any login wall!
+    // MiniGameScreen opens directly on launch to Catalog Home for Guests with ONLY 5 public games
     await waitFor(() => {
-      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
-      expect(getByText('Ai Là Tỷ Phú')).toBeTruthy();
-    });
-    fireEvent.tap(getByText('Ai Là Tỷ Phú'));
-    await waitFor(() => {
-      expect(getByText('Ai Là Tỷ Phú?')).toBeTruthy();
-      expect(getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
-      expect(getByText('Lương Minh Hiếu')).toBeTruthy();
+      expect(container.querySelectorAll('.minigame-catalog-card')).toHaveLength(5);
+      expect(getByText('Cờ Cá Ngựa')).toBeTruthy();
+      expect(getByText('Kho trò chơi mở rộng cho thành viên')).toBeTruthy();
+      expect(queryByText('Ai Là Tỷ Phú')).toBeNull();
+      expect(queryByText('Bầu Cua 3D')).toBeNull();
     });
 
     // Catalog/Hub screens allow ambient snowfall (only live game overlays suppress snowfall)
@@ -281,12 +278,29 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
     await waitFor(() => {
       expect(getAllByText('Tỷ Phú Sài Gòn').length).toBeGreaterThanOrEqual(1);
     });
+    unmount();
+
+    // Logged-in member unlocks all 12 games including Ai Là Tỷ Phú
+    getLynxObj().__globalProps = { token: 'member-jwt-mp', userId: 'u-mp-1' };
+    setAuthToken('member-jwt-mp');
+    const memberView = render(<App />);
+    await waitFor(() => {
+      expect(memberView.container.querySelectorAll('.minigame-catalog-card')).toHaveLength(12);
+      expect(memberView.getByText('Ai Là Tỷ Phú')).toBeTruthy();
+    });
+    fireEvent.tap(memberView.getByText('Ai Là Tỷ Phú'));
+    await waitFor(() => {
+      expect(memberView.getByText('Ai Là Tỷ Phú?')).toBeTruthy();
+      expect(memberView.getByText('Bảng Xếp Hạng Tỷ Phú')).toBeTruthy();
+      expect(memberView.getByText('Lương Minh Hiếu')).toBeTruthy();
+    });
 
     // Tap "Chơi Ngay với Bot AI" -> invokes bridge minigame.openMonopoly
-    fireEvent.tap(getByText('Chơi Ngay với Bot AI'));
+    fireEvent.tap(memberView.getByText('Chơi Ngay với Bot AI'));
     await waitFor(() => {
       expect(bridgeCalls.some((c) => c.name === 'minigame.openMonopoly')).toBe(true);
     });
+    memberView.unmount();
 
     // Verify minigame NavIcon resolves hex colors cleanly (Vietnamese-only locale)
     const iconView = render(
@@ -999,6 +1013,8 @@ describe('Mini Game 5th Tab, Hub, Guest/Member Leaderboard & Vietnamese Monopoly
   });
 
   it('applies 1-click Vietnamese rule presets (Chuẩn Xếp Hạng, Cổ Điển VN, Thắng Nhanh ZingPlay) in MiniGameScreen and forwards rules to bridge', async () => {
+    getLynxObj().__globalProps = { token: 'member-jwt-preset', userId: 'u-preset-1' };
+    setAuthToken('member-jwt-preset');
     const bridgeCalls: Array<{ name: string; data: Record<string, unknown> }> = [];
     getNativeModulesHolder().NativeModules = {
       bridge: {

@@ -11,6 +11,7 @@ import {
 import type { MinigameKind } from '../../api/minigames';
 import { computeRankTier, formatWinRate } from '../../lib/rankTier';
 import type { TranslateFn } from '../../utils/time';
+import { isAuthRequiredHubGame } from './ArcadeGameCatalog';
 import {
   LeaderboardCardHeader,
   LeaderboardFilterBar,
@@ -30,6 +31,7 @@ export interface GlobalLeaderboardSectionProps {
   selfPlayerId: string;
   selfDisplayName: string;
   selfIsGuest: boolean;
+  isLoggedIn?: boolean;
   filter: ArcadeLeaderboardFilter;
   onChangeFilter: (next: ArcadeLeaderboardFilter) => void;
   gameFilter: ArcadeLeaderboardGameFilter;
@@ -65,6 +67,7 @@ function getGlobalMetric(
   entry: ArcadeLeaderboardEntry,
   sort: ArcadeLeaderboardSort,
   t: TranslateFn,
+  visibleGameCount: number,
 ): string {
   if (sort === 'avg_elo') return t('minigame.lb.avgEloVal', { elo: entry.avgElo });
   if (sort === 'total_wins') {
@@ -74,7 +77,10 @@ function getGlobalMetric(
     return t('minigame.lb.matchesVal', { count: entry.totalMatches });
   }
   if (sort === 'games_played') {
-    return t('minigame.lb.gamesCountVal', { count: entry.gamesPlayedCount });
+    return t('minigame.lb.gamesCountDynamic', {
+      count: entry.gamesPlayedCount,
+      total: visibleGameCount,
+    });
   }
   return t('minigame.lb.powerVal', { power: entry.arcadePower });
 }
@@ -88,6 +94,7 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
   selfPlayerId,
   selfDisplayName,
   selfIsGuest,
+  isLoggedIn,
   filter,
   onChangeFilter,
   gameFilter,
@@ -105,6 +112,12 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
 }: GlobalLeaderboardSectionProps) {
   if (__MAIN_THREAD__) return null;
 
+  const effectiveLoggedIn = isLoggedIn ?? !selfIsGuest;
+  const visibleGameKeys = ARCADE_GAME_KEYS.filter(
+    (g) => effectiveLoggedIn || !isAuthRequiredHubGame(g),
+  );
+  const visibleGameCount = visibleGameKeys.length;
+
   const effectiveSelf = myEntry ?? profileRanks?.overall ?? null;
   const selfPower = effectiveSelf?.arcadePower ?? 1200;
   const selfTier = effectiveSelf?.rankTier ?? computeRankTier(selfPower);
@@ -121,8 +134,11 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
   ];
 
   const gameOptions = [
-    { id: 'all' as const, label: t('minigame.lb.allSixGames') },
-    ...ARCADE_GAME_KEYS.map((g) => ({ id: g, label: t(GAME_NAME_KEY[g]) })),
+    {
+      id: 'all' as const,
+      label: t('minigame.lb.allVisibleGames', { count: visibleGameCount }),
+    },
+    ...visibleGameKeys.map((g) => ({ id: g, label: t(GAME_NAME_KEY[g]) })),
   ];
 
   const sortOptions = [
@@ -134,7 +150,10 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
   ];
 
   const rows: LeaderboardDisplayRow[] = entries.map((entry) => {
-    const bestLabel = entry.bestGame ? t(GAME_NAME_KEY[entry.bestGame]) : '--';
+    const bestGame = entry.bestGame;
+    const canShowBest =
+      bestGame !== null && (effectiveLoggedIn || !isAuthRequiredHubGame(bestGame));
+    const bestLabel = canShowBest ? t(GAME_NAME_KEY[bestGame]) : '--';
     return {
       key: `global-${entry.playerType}-${entry.playerId}`,
       rank: entry.rank,
@@ -142,9 +161,12 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
       playerId: entry.playerId,
       displayName: entry.displayName,
       tier: entry.rankTier,
-      primaryMetric: getGlobalMetric(entry, sort, t),
+      primaryMetric: getGlobalMetric(entry, sort, t, visibleGameCount),
       secondaryMetric: t('minigame.lb.winRateVal', { rate: `${entry.winRate}%` }),
-      subLine: `${t('minigame.lb.gamesCountVal', { count: entry.gamesPlayedCount })} | ${t(
+      subLine: `${t('minigame.lb.gamesCountDynamic', {
+        count: entry.gamesPlayedCount,
+        total: visibleGameCount,
+      })} | ${t(
         'minigame.winsGames',
         { wins: entry.totalWins, games: entry.totalMatches },
       )} | ${bestLabel}`,
@@ -186,8 +208,8 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
         elo={selfPower}
         tier={selfTier}
         metaLine={`${t('minigame.lb.powerVal', { power: selfPower })} | ${t(
-          'minigame.lb.gamesCountVal',
-          { count: selfGamesCount },
+          'minigame.lb.gamesCountDynamic',
+          { count: selfGamesCount, total: visibleGameCount },
         )} | ${t('minigame.lb.winRateVal', { rate: selfWinRate })}`}
         rightSub={t('minigame.winsGames', { wins: selfWins, games: selfMatches })}
         t={t}
@@ -209,10 +231,13 @@ export const GlobalLeaderboardSection = memo(function GlobalLeaderboardSection({
 
       {profileRanks && (
         <view className="lb-six-game-section">
-          <text className="lb-six-game-title">{t('minigame.lb.yourSixGamesTitle')}</text>
+          <text className="lb-six-game-title">
+            {t('minigame.lb.yourVisibleGamesTitle', { count: visibleGameCount })}
+          </text>
           <view className="lb-six-game-grid">
-            {ARCADE_GAME_KEYS.map((gameKey) => {
+            {visibleGameKeys.map((gameKey) => {
               const info = profileRanks.games[gameKey];
+              if (!info) return null;
               const gameName = t(GAME_NAME_KEY[gameKey]);
               return (
                 <view

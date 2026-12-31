@@ -57,12 +57,12 @@ describe('UNO Dai Chien Mobile Hub, 3-Locale Parity, Catalogs & Bridge Launch', 
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-uno', userId: 'u-uno-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-uno');
   });
 
   afterEach(() => {

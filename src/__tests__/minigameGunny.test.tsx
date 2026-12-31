@@ -71,12 +71,12 @@ describe('Gunny II: Huyen Thoai Ga Mobile Hub, Locales, Assets, Terrain & Physic
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-gunny', userId: 'u-gn-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-gunny');
   });
 
   afterEach(() => {

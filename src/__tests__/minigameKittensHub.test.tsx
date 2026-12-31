@@ -61,12 +61,12 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-kittens', userId: 'u-ek-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-kittens');
   });
 
   afterEach(() => {
@@ -275,13 +275,13 @@ describe('Exploding Kittens Mobile Hub, 2x2 Switcher, 3-Locale Parity & Bridge L
       aiDifficulty: 'medium',
       turnTimeoutSec: 20,
       nopeWindowMs: 4000,
-      hostPlayerId: 'guest-ek2',
+      hostPlayerId: 'u-ek-member',
       players: [
         {
           id: 'seat-0',
           seatIndex: 0,
-          playerType: 'guest',
-          playerId: 'guest-ek2',
+          playerType: 'user',
+          playerId: 'u-ek-member',
           displayName: 'Host Meo',
           avatarId: 'bomber',
           isAi: false,

@@ -21,6 +21,7 @@ import {
 } from '../api/minigames';
 import { NavIcon } from '../components/NavIcons';
 import { useAuth, useThemeLocale } from '../store/AppContext';
+import { isAuthRequiredHubGame } from './minigame/ArcadeGameCatalog';
 import { BaucuaLeaderboardSection } from './minigame/BaucuaLeaderboardSection';
 import { BoardGameLeaderboardSection } from './minigame/BoardGameLeaderboardSection';
 import { BomberLeaderboardSection } from './minigame/BomberLeaderboardSection';
@@ -188,6 +189,16 @@ export function ArcadeLeaderboardScreen() {
   const [gLoading, setGLoading] = useState<boolean>(false);
   const [gLoadingMore, setGLoadingMore] = useState<boolean>(false);
   const [gError, setGError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (auth.isLoggedIn) return;
+    if (activeTab !== 'overall' && isAuthRequiredHubGame(activeTab)) {
+      setActiveTab('overall');
+    }
+    if (gGame !== 'all' && isAuthRequiredHubGame(gGame)) {
+      setGGame('all');
+    }
+  }, [auth.isLoggedIn, activeTab, gGame]);
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -389,8 +400,15 @@ export function ArcadeLeaderboardScreen() {
     go.handleScoreEvent,
   ]);
 
+  const visibleGameTabs = GAME_LEADERBOARD_TABS.filter(
+    (tab) => auth.isLoggedIn || !isAuthRequiredHubGame(tab.id),
+  );
+  const safeActiveTab: LeaderboardTabId =
+    activeTab !== 'overall' && !auth.isLoggedIn && isAuthRequiredHubGame(activeTab)
+      ? 'overall'
+      : activeTab;
   const commonLbProps = { t, selfPlayerId, selfDisplayName, selfIsGuest: !auth.isLoggedIn };
-  const overallSelected = activeTab === 'overall';
+  const overallSelected = safeActiveTab === 'overall';
 
   return (
     <scroll-view className="screen-scroll" scroll-orientation="vertical">
@@ -426,8 +444,8 @@ export function ArcadeLeaderboardScreen() {
               </text>
             </view>
 
-            {GAME_LEADERBOARD_TABS.map((tab) => {
-              const isSelected = activeTab === tab.id;
+            {visibleGameTabs.map((tab) => {
+              const isSelected = safeActiveTab === tab.id;
               const label = t(tab.labelKey);
               return (
                 <view
@@ -456,9 +474,10 @@ export function ArcadeLeaderboardScreen() {
           </view>
         </scroll-view>
 
-        {activeTab === 'overall' ? (
+        {safeActiveTab === 'overall' ? (
           <GlobalLeaderboardSection
             {...commonLbProps}
+            isLoggedIn={auth.isLoggedIn}
             entries={gEntries}
             myEntry={gMyEntry}
             profileRanks={gProfileRanks}
@@ -480,9 +499,13 @@ export function ArcadeLeaderboardScreen() {
             onLoadMore={() => {
               void loadMoreGlobal();
             }}
-            onJumpToGame={(game) => setActiveTab(game)}
+            onJumpToGame={(game) => {
+              if (auth.isLoggedIn || !isAuthRequiredHubGame(game)) {
+                setActiveTab(game);
+              }
+            }}
           />
-        ) : activeTab === 'monopoly' ? (
+        ) : safeActiveTab === 'monopoly' ? (
           <LeaderboardSection
             {...commonLbProps}
             entries={monopoly.lbEntries}
@@ -511,7 +534,7 @@ export function ArcadeLeaderboardScreen() {
               void monopoly.loadMoreLeaderboard();
             }}
           />
-        ) : activeTab === 'gunny' ? (
+        ) : safeActiveTab === 'gunny' ? (
           <GunnyLeaderboardSection
             {...commonLbProps}
             entries={gunny.lbEntries}
@@ -538,7 +561,7 @@ export function ArcadeLeaderboardScreen() {
               void gunny.loadMoreLeaderboard();
             }}
           />
-        ) : activeTab === 'uno' ? (
+        ) : safeActiveTab === 'uno' ? (
           <UnoLeaderboardSection
             {...commonLbProps}
             entries={uno.lbEntries}
@@ -565,7 +588,7 @@ export function ArcadeLeaderboardScreen() {
               void uno.loadMoreLeaderboard();
             }}
           />
-        ) : activeTab === 'kittens' ? (
+        ) : safeActiveTab === 'kittens' ? (
           <KittensLeaderboardSection
             {...commonLbProps}
             entries={kittens.lbEntries}
@@ -592,7 +615,7 @@ export function ArcadeLeaderboardScreen() {
               void kittens.loadMoreLeaderboard();
             }}
           />
-        ) : activeTab === 'bomber' ? (
+        ) : safeActiveTab === 'bomber' ? (
           <BomberLeaderboardSection
             {...commonLbProps}
             entries={bomber.lbEntries}
@@ -619,7 +642,7 @@ export function ArcadeLeaderboardScreen() {
               void bomber.loadMoreLeaderboard();
             }}
           />
-        ) : activeTab === 'ludo' ? (
+        ) : safeActiveTab === 'ludo' ? (
           <LudoLeaderboardSection
             {...commonLbProps}
             entries={ludo.lbEntries}
@@ -642,7 +665,7 @@ export function ArcadeLeaderboardScreen() {
             onRefresh={() => void ludo.fetchLeaderboardAndHistory()}
             onLoadMore={() => void ludo.loadMoreLeaderboard()}
           />
-        ) : activeTab === 'baucua' ? (
+        ) : safeActiveTab === 'baucua' ? (
           <BaucuaLeaderboardSection
             {...commonLbProps}
             entries={baucua.lbEntries}
@@ -665,7 +688,7 @@ export function ArcadeLeaderboardScreen() {
             onRefresh={() => void baucua.fetchLeaderboardAndHistory()}
             onLoadMore={() => void baucua.loadMoreLeaderboard()}
           />
-        ) : activeTab === 'skygarden' ? (
+        ) : safeActiveTab === 'skygarden' ? (
           <SkygardenLeaderboardSection
             {...commonLbProps}
             entries={skygarden.lbEntries}
@@ -691,11 +714,11 @@ export function ArcadeLeaderboardScreen() {
         ) : (
           (() => {
             const bd =
-              activeTab === 'chess'
+              safeActiveTab === 'chess'
                 ? chess
-                : activeTab === 'xiangqi'
+                : safeActiveTab === 'xiangqi'
                   ? xiangqi
-                  : activeTab === 'domino'
+                  : safeActiveTab === 'domino'
                     ? domino
                     : go;
             return (

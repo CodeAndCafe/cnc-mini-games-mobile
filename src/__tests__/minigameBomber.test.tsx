@@ -62,12 +62,12 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-bomber', userId: 'u-bm-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api-mini-games.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-bomber');
   });
 
   afterEach(() => {
@@ -298,13 +298,13 @@ describe('Bomber HD Mobile Hub, 5-Game Switcher, Secret Stage #11, Lobby & Snowf
       status: 'waiting',
       maxPlayers: 4,
       aiDifficulty: 'medium',
-      hostPlayerId: 'guest-bm2',
+      hostPlayerId: 'u-bm-member',
       players: [
         {
           id: 'seat-0',
           seatIndex: 0,
-          playerType: 'guest',
-          playerId: 'guest-bm2',
+          playerType: 'user',
+          playerId: 'u-bm-member',
           displayName: 'Host Bomber',
           characterId: 'classic',
           isAi: false,

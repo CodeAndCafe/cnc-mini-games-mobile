@@ -336,7 +336,12 @@ describe('Unified Mobile Hub Catalog, Quick-Rejoin & Lobby Sheets', () => {
           rejoiningRoomId={null}
           onRejoin={onRejoin}
         />
-        <ArcadeGameCatalog t={t} lobbySummary={summary} onSelectGame={onSelect} />
+        <ArcadeGameCatalog
+          t={t}
+          isLoggedIn={true}
+          lobbySummary={summary}
+          onSelectGame={onSelect}
+        />
       </view>,
     );
 
@@ -346,6 +351,15 @@ describe('Unified Mobile Hub Catalog, Quick-Rejoin & Lobby Sheets', () => {
     expect(rejoinBtn).toBeInTheDocument();
     fireEvent.tap(rejoinBtn);
     expect(onRejoin).toHaveBeenCalledWith(summary.myRooms[0]);
+
+    // Guest view hides restricted games and counts only public open rooms
+    const guestView = render(
+      <ArcadeGameCatalog t={t} isLoggedIn={false} lobbySummary={summary} onSelectGame={onSelect} />,
+    );
+    expect(guestView.getByText('1 phòng đang mở')).toBeInTheDocument();
+    expect(guestView.getByText('5 GAME ARCADE HD')).toBeInTheDocument();
+    expect(guestView.queryByText('Ai Là Tỷ Phú')).toBeNull();
+    expect(guestView.queryByText('Bầu Cua 3D')).toBeNull();
   });
 
   it('supports RoomLobbySheet Join tab Quick-Join, password lock prompt, Waiting Room invite link, Ready toggle, and Host Kick', async () => {

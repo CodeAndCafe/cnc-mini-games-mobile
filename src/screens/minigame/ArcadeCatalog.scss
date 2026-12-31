@@ -389,3 +389,64 @@
   font-weight: 800;
   color: var(--pill-selected-fg);
 }
+
+.arcade-member-unlock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+}
+
+.arcade-member-unlock-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.arcade-member-unlock-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background-color: var(--accent, var(--prominent-fill, #0071e3));
+  flex-shrink: 0;
+}
+
+.arcade-member-unlock-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.arcade-member-unlock-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-01);
+}
+
+.arcade-member-unlock-desc {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--color-05);
+}
+
+.arcade-member-unlock-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background-color: var(--accent, var(--prominent-fill, #0071e3));
+}
+
+.arcade-member-unlock-btn-text {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}

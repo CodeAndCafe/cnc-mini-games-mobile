@@ -60,12 +60,12 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
   beforeEach(() => {
     prevGlobalProps = getLynxObj().__globalProps;
     prevNativeModules = getNativeModulesHolder().NativeModules;
-    getLynxObj().__globalProps = {};
+    getLynxObj().__globalProps = { token: 'jwt-member-skygarden', userId: 'u-sg-member' };
     window.localStorage.clear();
     resetNativeStorageForTest();
     resetSnowfallSuppressionCountForTest();
     setApiBaseUrl('https://api-mini-games.codeandcafe.com');
-    setAuthToken(null);
+    setAuthToken('jwt-member-skygarden');
   });
 
   afterEach(() => {
@@ -268,13 +268,13 @@ describe('Sky Garden (Vuon May) Mobile Hub, 8-Game Catalog, Lobby, Leaderboard &
       status: 'waiting',
       maxPlayers: 4,
       aiDifficulty: 'medium',
-      hostActorId: 'guest-sg2',
+      hostActorId: 'u-sg-member',
       players: [
         {
           id: 'seat-0',
           seatIndex: 0,
-          playerType: 'guest',
-          playerId: 'guest-sg2',
+          playerType: 'user',
+          playerId: 'u-sg-member',
           displayName: 'Chu Vuon May',
           isAi: false,
           isHost: true,

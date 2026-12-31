@@ -33,6 +33,7 @@ import { NavIcon } from '../../components/NavIcons';
 import { APP_DISPLAY_NAME, APP_VERSION_LABEL } from '../../lib/appVersion';
 import { RANK_TIER_VISUALS } from '../../lib/rankTier';
 import { useApp } from '../../store/AppContext';
+import { isAuthRequiredHubGame } from '../minigame/ArcadeGameCatalog';
 import { RankTierBadge } from '../minigame/LeaderboardPrimitives';
 import '../minigame/ArcadeLeaderboard.scss';
 import {
@@ -275,33 +276,6 @@ export function ProfileScreen() {
   const xiangqiLocal = readLocalBoardStats('xiangqi');
   const dominoLocal = readLocalBoardStats('domino');
   const goLocal = readLocalBoardStats('go');
-  const totalLocalMatches =
-    monopolyLocal.gamesPlayed +
-    gunnyLocal.gamesPlayed +
-    unoLocal.matchesPlayed +
-    kittensLocal.matchesPlayed +
-    bomberLocal.matchesPlayed +
-    ludoLocal.matchesPlayed +
-    baucuaLocal.matchesPlayed +
-    skygardenLocal.matchesPlayed +
-    chessLocal.matchesPlayed +
-    xiangqiLocal.matchesPlayed +
-    dominoLocal.matchesPlayed +
-    goLocal.matchesPlayed;
-  const totalLocalWins =
-    monopolyLocal.wins +
-    gunnyLocal.wins +
-    unoLocal.wins +
-    kittensLocal.wins +
-    bomberLocal.wins +
-    ludoLocal.wins +
-    baucuaLocal.wins +
-    skygardenLocal.wins +
-    chessLocal.wins +
-    xiangqiLocal.wins +
-    dominoLocal.wins +
-    goLocal.wins;
-
   const localGameSummary: Record<MinigameKind, { elo: number; matches: number; wins: number }> = {
     monopoly: { elo: monopolyLocal.elo, matches: monopolyLocal.gamesPlayed, wins: monopolyLocal.wins },
     gunny: { elo: gunnyLocal.elo, matches: gunnyLocal.gamesPlayed, wins: gunnyLocal.wins },
@@ -320,9 +294,20 @@ export function ProfileScreen() {
     domino: { elo: dominoLocal.eloRating, matches: dominoLocal.matchesPlayed, wins: dominoLocal.wins },
     go: { elo: goLocal.eloRating, matches: goLocal.matchesPlayed, wins: goLocal.wins },
   };
-  const localPlayedElos = ARCADE_GAME_KEYS.filter((k) => localGameSummary[k].matches > 0).map(
-    (k) => localGameSummary[k].elo,
+  const visibleGameKeys = ARCADE_GAME_KEYS.filter(
+    (k) => auth.isLoggedIn || !isAuthRequiredHubGame(k),
   );
+  const totalLocalMatches = visibleGameKeys.reduce(
+    (acc, k) => acc + localGameSummary[k].matches,
+    0,
+  );
+  const totalLocalWins = visibleGameKeys.reduce(
+    (acc, k) => acc + localGameSummary[k].wins,
+    0,
+  );
+  const localPlayedElos = visibleGameKeys
+    .filter((k) => localGameSummary[k].matches > 0)
+    .map((k) => localGameSummary[k].elo);
   const localPower = computeArcadePower(localPlayedElos, totalLocalWins).arcadePower;
   const overallServer = serverRanks?.overall ?? null;
   const displayPower = overallServer?.arcadePower ?? localPower;
@@ -394,7 +379,7 @@ export function ProfileScreen() {
       </view>
 
       <view className="lb-six-game-grid">
-        {ARCADE_GAME_KEYS.map((gameKey) => {
+        {visibleGameKeys.map((gameKey) => {
           const srv = serverRanks?.games[gameKey];
           const loc = localGameSummary[gameKey];
           const gElo = srv ? srv.elo : loc.elo;
