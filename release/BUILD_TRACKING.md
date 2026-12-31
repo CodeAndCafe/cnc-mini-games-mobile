@@ -2,8 +2,36 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.13 (`versionCode = 14`) - Built & Verified (Ready for S3 Publish)
+## v1.0.14 (`versionCode = 15`) - Built, Verified & Published to S3
 
+- **Build Date (UTC)**: `2026-12-31`
+- **Published At (UTC)**: `2026-12-31T03:47:49Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.14-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.14` (`versionCode = 15`, visible in Account/Profile UI as `v1.0.14 (build 15)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.14-release.apk`
+  - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
+  - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
+- **APK Size**: `8,521,056` bytes (`8.13 MiB`)
+- **SHA-256**: `d1043b45b2240390e227a1be5d7ace65a41b38345b72665db780725c5555e305`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Sửa lỗi chọn quân Cờ Tướng và Cờ Vua bị thả mất mỗi nhịp đồng hồ 1 giây, bổ sung vòng sáng chọn quân và hỗ trợ thao tác kéo thả quân mượt mà.
+  - Tối ưu độ mượt khi mở và đóng bàn phím Android bằng cách bỏ resize WebView và JS IPC thừa trên từng khung hình onProgress.
+- **Offline Assets Bundled**: `199` files (`9941.1 KiB`, `199/199` SHA-256 sync parity)
+- **Gradle & Verification**: `testReleaseUnitTest` + `lintVitalRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**; S3 live HTTP 200 + SHA-256 verified.
+
+## v1.0.13 (`versionCode = 14`) - Superseded
+
+- **Published At (UTC)**: `2026-12-31T02:28:25Z`
+- **APK Size**: `8,521,163` bytes (`8.13 MiB`, Annual Jan 1 New Year Intro Overlay)
+- **SHA-256**: `f4b5c597bca8ab4c1ed1aeca2f405014529922d59fb6c5affa4f8d4ef3f65f2f`
+- **Versioned APK**: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.13-release.apk`
+
+<!-- Superseded detailed v1.0.13 notes collapsed below -->
 - **Build Date (UTC)**: `2026-12-31`
 - **Published At (UTC)**: `2026-12-31T02:28:25Z`
 - **APK Artifact (local)**: `release/cnc-mini-games-v1.0.13-release.apk`

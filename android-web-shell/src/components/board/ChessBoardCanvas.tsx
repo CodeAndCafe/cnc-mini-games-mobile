@@ -224,6 +224,7 @@ export function ChessBoardCanvas({
   const [boardSidePx, setBoardSidePx] = useState<number>(360);
   const [selectedSq, setSelectedSq] = useState<string | null>(null);
   const [pendingPromo, setPendingPromo] = useState<{ from: string; to: string } | null>(null);
+  const dragOriginRef = useRef<string | null>(null);
   const animRef = useRef<{
     key: string;
     from: [number, number];
@@ -265,24 +266,35 @@ export function ChessBoardCanvas({
     return () => ro.disconnect();
   }, []);
 
+  // Clear selection only when a move actually happens or the turn changes (ignore
+  // 1s clock ticks or SSE heartbeats that clone snapshot.lastMove).
+  const lastMoveKey = snapshot.lastMove
+    ? `${snapshot.moves.length}:${snapshot.lastMove.from}-${snapshot.lastMove.to}`
+    : `${snapshot.moves.length}:none`;
+  const latestLastMoveRef = useRef(snapshot.lastMove);
+  latestLastMoveRef.current = snapshot.lastMove;
+
   useEffect(() => {
     setSelectedSq(null);
     setPendingPromo(null);
-    if (snapshot.lastMove) {
-      const f = parseSq(snapshot.lastMove.from);
-      const t = parseSq(snapshot.lastMove.to);
-      const key = `${snapshot.moves.length}:${snapshot.lastMove.from}-${snapshot.lastMove.to}`;
-      if (f && t && animRef.current?.key !== key) {
+    dragOriginRef.current = null;
+    const lm = latestLastMoveRef.current;
+    if (lm) {
+      const f = parseSq(lm.from);
+      const t = parseSq(lm.to);
+      if (f && t && animRef.current?.key !== lastMoveKey) {
         animRef.current = {
-          key,
+          key: lastMoveKey,
           from: f,
           to: t,
-          piece: snapshot.lastMove.piece,
+          piece: lm.piece,
           startMs: performance.now(),
         };
       }
+    } else {
+      animRef.current = null;
     }
-  }, [snapshot.lastMove, snapshot.moves.length, snapshot.turn]);
+  }, [lastMoveKey, snapshot.turn]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -440,21 +452,29 @@ export function ChessBoardCanvas({
     return () => window.cancelAnimationFrame(rafId);
   }, [boardSidePx, isFlipped, legalByFrom, selectedSq, skin, snapshot]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canInteract || pendingPromo) return;
+  const pointerToSquare = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+  ): string | null => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const pad = rect.width * 0.055;
     const boardPx = rect.width - pad * 2;
     const sq = boardPx / 8;
     const vc = Math.floor((e.clientX - rect.left - pad) / sq);
     const vr = Math.floor((e.clientY - rect.top - pad) / sq);
-    if (vc < 0 || vc > 7 || vr < 0 || vr > 7) return;
-
+    if (vc < 0 || vc > 7 || vr < 0 || vr > 7) return null;
     const r = isFlipped ? 7 - vr : vr;
     const c = isFlipped ? 7 - vc : vc;
-    const clicked = sqName(r, c);
+    return sqName(r, c);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!canInteract || pendingPromo) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const clicked = pointerToSquare(e);
+    if (!clicked) return;
 
     if (selectedSq) {
       const candidates = (legalByFrom.get(selectedSq) ?? []).filter(
@@ -463,19 +483,43 @@ export function ChessBoardCanvas({
       if (candidates.length > 0) {
         if (candidates.some((m) => Boolean(m.promotion))) {
           setPendingPromo({ from: selectedSq, to: clicked });
+          dragOriginRef.current = null;
           onPlaySound?.('ui_click');
           return;
         }
         onAction({ type: 'move', payload: { from: selectedSq, to: clicked } });
         setSelectedSq(null);
+        dragOriginRef.current = null;
         return;
       }
     }
 
     if ((legalByFrom.get(clicked)?.length ?? 0) > 0) {
       setSelectedSq(clicked);
+      dragOriginRef.current = clicked;
       onPlaySound?.('ui_click');
     } else {
+      setSelectedSq(null);
+      dragOriginRef.current = null;
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const origin = dragOriginRef.current;
+    dragOriginRef.current = null;
+    if (!canInteract || pendingPromo || !origin) return;
+    const target = pointerToSquare(e);
+    if (!target || target === origin) return;
+    const candidates = (legalByFrom.get(origin) ?? []).filter(
+      (m) => m.to === target,
+    );
+    if (candidates.length > 0) {
+      if (candidates.some((m) => Boolean(m.promotion))) {
+        setPendingPromo({ from: origin, to: target });
+        onPlaySound?.('ui_click');
+        return;
+      }
+      onAction({ type: 'move', payload: { from: origin, to: target } });
       setSelectedSq(null);
     }
   };
@@ -489,6 +533,7 @@ export function ChessBoardCanvas({
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
           aria-label="Bàn Cờ Vua Atelier 2027"
           className="bd-cv-board-canvas"
           style={{ width: boardSidePx, height: boardSidePx }}

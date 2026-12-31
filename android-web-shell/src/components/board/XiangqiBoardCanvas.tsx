@@ -131,6 +131,7 @@ export function XiangqiBoardCanvas({
   const [dims, setDims] = useState<{ w: number; h: number }>({ w: 340, h: 375 });
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
   const [useVietLabels, setUseVietLabels] = useState(false);
+  const dragOriginRef = useRef<{ row: number; col: number } | null>(null);
   const animRef = useRef<{
     key: string;
     fr: number;
@@ -178,14 +179,22 @@ export function XiangqiBoardCanvas({
     return () => ro.disconnect();
   }, []);
 
+  // Primitive move signature prevents 1s clock ticks or SSE heartbeats (which clone
+  // snapshot.lastMove into a new object reference) from clearing the selected piece.
+  const lastMoveKey = snapshot.lastMove
+    ? `${snapshot.moves.length}:${snapshot.lastMove.fromRow},${snapshot.lastMove.fromCol}-${snapshot.lastMove.toRow},${snapshot.lastMove.toCol}`
+    : `${snapshot.moves.length}:none`;
+  const latestLastMoveRef = useRef(snapshot.lastMove);
+  latestLastMoveRef.current = snapshot.lastMove;
+
   useEffect(() => {
     setSelected(null);
-    if (snapshot.lastMove) {
-      const lm = snapshot.lastMove;
-      const key = `${snapshot.moves.length}:${lm.fromRow},${lm.fromCol}-${lm.toRow},${lm.toCol}`;
-      if (animRef.current?.key !== key) {
+    dragOriginRef.current = null;
+    const lm = latestLastMoveRef.current;
+    if (lm) {
+      if (animRef.current?.key !== lastMoveKey) {
         animRef.current = {
-          key,
+          key: lastMoveKey,
           fr: lm.fromRow,
           fc: lm.fromCol,
           tr: lm.toRow,
@@ -194,8 +203,10 @@ export function XiangqiBoardCanvas({
           startMs: performance.now(),
         };
       }
+    } else {
+      animRef.current = null;
     }
-  }, [snapshot.lastMove, snapshot.moves.length, snapshot.turn]);
+  }, [lastMoveKey, snapshot.turn]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -373,6 +384,15 @@ export function XiangqiBoardCanvas({
           if (anim && animT < 1 && anim.tr === r && anim.tc === c) continue;
           const [px, py] = toXY(r, c);
           const isSel = selected?.row === r && selected?.col === c;
+          if (isSel) {
+            ctx.save();
+            ctx.strokeStyle = skin.accentBrass;
+            ctx.lineWidth = Math.max(2.4, discR * 0.14);
+            ctx.beginPath();
+            ctx.arc(px, py - discR * 0.2, discR * 1.12, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           drawXiangqiDisc(ctx, p, px, py, discR, useVietLabels, isDarkSkin, isSel);
         }
       }
@@ -401,21 +421,32 @@ export function XiangqiBoardCanvas({
     return () => window.cancelAnimationFrame(rafId);
   }, [dims, isFlipped, legalByFrom, selected, skin, snapshot, themeSkin, useVietLabels]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canInteract) return;
+  const pointerToCell = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+  ): { row: number; col: number } | null => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const padX = rect.width * 0.085;
     const padY = rect.height * 0.075;
     const cellX = (rect.width - padX * 2) / 8;
     const cellY = (rect.height - padY * 2) / 9;
     const vc = Math.round((e.clientX - rect.left - padX) / cellX);
     const vr = Math.round((e.clientY - rect.top - padY) / cellY);
-    if (vc < 0 || vc > 8 || vr < 0 || vr > 9) return;
+    if (vc < 0 || vc > 8 || vr < 0 || vr > 9) return null;
+    return {
+      row: isFlipped ? 9 - vr : vr,
+      col: isFlipped ? 8 - vc : vc,
+    };
+  };
 
-    const r = isFlipped ? 9 - vr : vr;
-    const c = isFlipped ? 8 - vc : vc;
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!canInteract) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const cell = pointerToCell(e);
+    if (!cell) return;
+    const { row: r, col: c } = cell;
 
     if (selected) {
       const candidates = legalByFrom.get(`${selected.row},${selected.col}`) ?? [];
@@ -431,14 +462,41 @@ export function XiangqiBoardCanvas({
           },
         });
         setSelected(null);
+        dragOriginRef.current = null;
         return;
       }
     }
 
     if ((legalByFrom.get(`${r},${c}`)?.length ?? 0) > 0) {
       setSelected({ row: r, col: c });
+      dragOriginRef.current = { row: r, col: c };
       onPlaySound?.('ui_click');
     } else {
+      setSelected(null);
+      dragOriginRef.current = null;
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const origin = dragOriginRef.current;
+    dragOriginRef.current = null;
+    if (!canInteract || !origin) return;
+    const cell = pointerToCell(e);
+    if (!cell || (cell.row === origin.row && cell.col === origin.col)) return;
+    const candidates = legalByFrom.get(`${origin.row},${origin.col}`) ?? [];
+    const found = candidates.find(
+      (m) => m.toRow === cell.row && m.toCol === cell.col,
+    );
+    if (found) {
+      onAction({
+        type: 'move',
+        payload: {
+          fromRow: origin.row,
+          fromCol: origin.col,
+          toRow: cell.row,
+          toCol: cell.col,
+        },
+      });
       setSelected(null);
     }
   };
@@ -463,6 +521,7 @@ export function XiangqiBoardCanvas({
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
           aria-label="Bàn Cờ Tướng Hoàng Gia 2027"
           className="bd-cv-board-canvas"
           style={{ width: dims.w, height: dims.h }}
