@@ -230,3 +230,21 @@ export function playSkygardenSound(name: SkygardenSfxName, muted: boolean): void
     // Non-fatal audio playback error
   }
 }
+
+const MUTED_KEY = 'cnc_skygarden_muted';
+
+export function readSkygardenMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSkygardenMuted(muted: boolean): void {
+  try {
+    window.localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+  } catch {
+    // The choice then lasts until the game is closed.
+  }
+}

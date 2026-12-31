@@ -26,11 +26,9 @@ import {
   SKYGARDEN_WEATHER_CATALOG,
 } from '../components/skygarden/skygardenCatalog';
 import { SkygardenDrawers, type SkygardenDrawerTab } from '../components/skygarden/SkygardenDrawers';
-import {
-  SkygardenNextStepBar,
-  SkygardenVisualGuide,
-  computeNextStepHint,
-} from '../components/skygarden/SkygardenVisualGuide';
+import { SkygardenHintBar } from '../components/skygarden/SkygardenActionBar';
+import { computeSkygardenHint } from '../components/skygarden/skygardenScene';
+import { SkygardenVisualGuide } from '../components/skygarden/SkygardenVisualGuide';
 import { normalizeServerSkygardenRoomState } from '../components/skygarden/skygardenApi';
 import {
   applyCampaignStageAction,
@@ -585,9 +583,9 @@ describe('useLynxHostBridge Skygarden Overlay & 2.0 Visual Assets / 151 Sprites 
     expect(sentEvents.some((e) => e.name === 'minigameClosed')).toBe(true);
   });
 
-  it('validates all 21 asset files, 13 sprite sheets (256x256 on all 6 new sheets), 151 sprites, and renders all 2.0 sheets', () => {
-    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(21);
-    expect(Object.keys(SKYGARDEN_ASSETS)).toHaveLength(21);
+  it('validates all 23 asset files, 13 sprite sheets (256x256 on all 6 new sheets), 151 sprites, and renders all 2.0 sheets', () => {
+    expect(SKYGARDEN_ALL_ASSET_FILES).toHaveLength(23);
+    expect(Object.keys(SKYGARDEN_ASSETS)).toHaveLength(23);
     expect(Object.keys(SKYGARDEN_SHEET_META)).toHaveLength(13);
     expect(Object.keys(SKYGARDEN_SPRITES)).toHaveLength(151);
     expect(SKYGARDEN_TIERS).toHaveLength(10);
@@ -636,11 +634,11 @@ describe('useLynxHostBridge Skygarden Overlay & 2.0 Visual Assets / 151 Sprites 
       unwateredPlots: 1,
     }));
 
-    const hint = computeNextStepHint(garden, garden.plots[0], null);
+    const hint = computeSkygardenHint(garden, 0);
     act(() => {
       root!.render(
         <div>
-          <SkygardenNextStepBar hint={hint} onExecute={() => {}} />
+          <SkygardenHintBar hint={hint} onFollow={() => {}} />
           <SkygardenVisualGuide open={true} onClose={() => {}} />
         </div>,
       );

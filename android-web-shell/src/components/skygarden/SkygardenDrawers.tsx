@@ -94,6 +94,7 @@ export function SkygardenDrawers({
   const [communitySub, setCommunitySub] = useState<'social' | 'almanac'>('social');
   const [parentA, setParentA] = useState<string>('sunflower');
   const [parentB, setParentB] = useState<string>('sun_rose');
+  const [potToConfirm, setPotToConfirm] = useState<string | null>(null);
   const [activeParentSlot, setActiveParentSlot] = useState<'A' | 'B'>('A');
 
   useEffect(() => {
@@ -103,6 +104,15 @@ export function SkygardenDrawers({
   useEffect(() => {
     setDecorSlot(initialDecorSlot);
   }, [initialDecorSlot]);
+
+  useEffect(() => {
+    setPotToConfirm(null);
+  }, [gardenSub, selectedPlot.plotIndex]);
+
+  // Replacing a pot throws away its upgrades and its gem.
+  const potLosses = selectedPlot.potId
+    ? [selectedPlot.potLevel > 0 ? `cấp +${selectedPlot.potLevel}` : '', selectedPlot.gemId ? 'ngọc' : ''].filter(Boolean)
+    : [];
 
   if (tab === 'garden' || tab === 'shop' || tab === 'plot') {
     const floorPads = garden.floorDecors?.[activeTier] ?? [null, null, null];
@@ -211,7 +221,10 @@ export function SkygardenDrawers({
 
         {gardenSub === 'pots' && (
           <div className="sg-visual-grid">
-            {SKYGARDEN_POTS.map((pot) => (
+            {SKYGARDEN_POTS.map((pot) => {
+              const inUse = selectedPlot.potId === pot.id;
+              const asking = potToConfirm === pot.id;
+              return (
               <div key={pot.id} className="sg-item-card">
                 <div className="sg-item-card-top">
                   <SkygardenSprite coord={pot.sprite} size={44} alt={pot.nameVi} />
@@ -224,12 +237,22 @@ export function SkygardenDrawers({
                 <div className="sg-row-btns">
                   <button
                     type="button"
-                    className="sg-btn sg-btn--sky sg-btn--compact"
-                    onClick={() =>
-                      onAction({ type: 'place_pot', plotIndex: selectedPlot.plotIndex, potId: pot.id })
-                    }
+                    disabled={inUse || Boolean(selectedPlot.plantId)}
+                    className={`sg-btn ${asking ? 'sg-btn--danger' : 'sg-btn--sky'} sg-btn--compact`}
+                    onClick={() => {
+                      if (potLosses.length > 0 && !asking) {
+                        setPotToConfirm(pot.id);
+                        return;
+                      }
+                      setPotToConfirm(null);
+                      onAction({ type: 'place_pot', plotIndex: selectedPlot.plotIndex, potId: pot.id });
+                    }}
                   >
-                    {`Đặt #${selectedPlot.plotIndex + 1}`}
+                    {inUse
+                      ? 'Đang dùng'
+                      : asking
+                        ? `Mất ${potLosses.join(' và ')}. Vẫn thay?`
+                        : `Đặt #${selectedPlot.plotIndex + 1}`}
                   </button>
                   <button
                     type="button"
@@ -243,7 +266,8 @@ export function SkygardenDrawers({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

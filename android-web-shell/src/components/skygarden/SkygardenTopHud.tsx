@@ -8,12 +8,16 @@ import {
   getWeatherSprite,
 } from './skygardenCatalog';
 import { weatherAt } from './skygardenCore';
+import type { HudTargetKey } from './skyEffects';
+import { SkygardenHintBar } from './SkygardenActionBar';
+import type { SkygardenHint } from './skygardenScene';
 import { SkygardenSprite } from './SkygardenSprite';
 import {
   SKYGARDEN_WEATHER_CYCLE_SEC,
   type CampaignRunState,
   type SkygardenActionPayload,
-  type SkygardenHudTargetKey,
+  type SkygardenRoomPlayerState,
+  type SkygardenRoomState,
   type SkygardenState,
 } from './skygardenTypes';
 
@@ -22,13 +26,18 @@ export interface SkygardenTopHudProps {
   displayGarden: SkygardenState;
   activeTier: number;
   visitingName: string | null;
-  isTimedMode: boolean;
+  match: SkygardenRoomState | null;
+  ranking: SkygardenRoomPlayerState[];
+  selfId: string | null;
+  hint: SkygardenHint | null;
   remainingSec: number;
   activeCampaignRun: CampaignRunState | null;
   muted: boolean;
   toast: string;
-  pulsedHud: Partial<Record<SkygardenHudTargetKey, number>>;
-  hudRefs: Record<SkygardenHudTargetKey, RefObject<HTMLDivElement | null>>;
+  pulsedHud: Partial<Record<HudTargetKey, number>>;
+  hudRefs: Record<HudTargetKey, RefObject<HTMLDivElement | null>>;
+  onFollowHint: (hint: SkygardenHint) => void;
+  onFinishEarly?: () => void;
   onExit: () => void;
   onExitCampaign?: () => void;
   onLeaveNeighbor?: () => void;
@@ -45,18 +54,34 @@ export function formatCompactNum(n: number): string {
   return String(v);
 }
 
+function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function nextGoal(run: CampaignRunState): string {
+  const { stage, earnedStars } = run;
+  if (earnedStars >= 2) return `3 sao: ${stage.star3LabelVi}`;
+  return earnedStars === 1 ? `2 sao: ${stage.star2LabelVi}` : `1 sao: ${stage.star1LabelVi}`;
+}
+
 export const SkygardenTopHud = memo(function SkygardenTopHud({
   garden,
   displayGarden,
   activeTier,
   visitingName,
-  isTimedMode,
+  match,
+  ranking,
+  selfId,
+  hint,
   remainingSec,
   activeCampaignRun,
   muted,
   toast,
   pulsedHud,
   hudRefs,
+  onFollowHint,
+  onFinishEarly,
   onExit,
   onExitCampaign,
   onLeaveNeighbor,
@@ -109,8 +134,8 @@ export const SkygardenTopHud = memo(function SkygardenTopHud({
           </button>
 
           <div
-            ref={hudRefs.xp}
-            className={pulsedHud.xp ? 'sg-level-crest sg-hud-pulse' : 'sg-level-crest'}
+            ref={hudRefs.level}
+            className={pulsedHud.level ? 'sg-level-crest sg-hud-pulse' : 'sg-level-crest'}
             title={`Cấp ${garden.level} · ${tierName}`}
           >
             <span className="sg-level-num">{`Lv.${garden.level}`}</span>
@@ -138,8 +163,8 @@ export const SkygardenTopHud = memo(function SkygardenTopHud({
             <span>{formatCompactNum(garden.starDust)}</span>
           </div>
           <div
-            ref={hudRefs.gems}
-            className={pulsedHud.gems ? 'sg-curr-pill sg-hud-pulse' : 'sg-curr-pill'}
+            ref={hudRefs.gem}
+            className={pulsedHud.gem ? 'sg-curr-pill sg-hud-pulse' : 'sg-curr-pill'}
             title={`${garden.gems} Ngọc Mây`}
           >
             <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_sky_gem} size={16} alt="Ngọc Mây" />
@@ -180,42 +205,58 @@ export const SkygardenTopHud = memo(function SkygardenTopHud({
         </div>
       </header>
 
-      {/* Secondary slim strip for Visiting / Timed Match / Active Campaign Stage */}
-      {(visitingName || isTimedMode || activeCampaignRun) && (
+      {visitingName ? (
         <div className="sg-mode-ribbon">
-          {visitingName && (
-            <span className="sg-mode-pill">{`Đang thăm: ${visitingName}`}</span>
-          )}
-          {activeCampaignRun && (
-            <div className="sg-campaign-live-bar">
-              <span className="sg-mode-pill sg-mode-pill--gold">
-                {`Ải ${activeCampaignRun.stage.id}: ${activeCampaignRun.stage.titleVi}`}
-              </span>
-              <span className="sg-campaign-stars-inline">
-                {[1, 2, 3].map((s) => (
-                  <SkygardenSprite
-                    key={s}
-                    coord={
-                      activeCampaignRun.earnedStars >= s
-                        ? CAMPAIGN_PROP_SPRITES.star_lit
-                        : CAMPAIGN_PROP_SPRITES.star_empty
-                    }
-                    size={16}
-                  />
-                ))}
-              </span>
-              <span className="sg-timer-badge">
-                {`${Math.floor(Math.max(0, activeCampaignRun.endsAtSec - nowSec) / 60)}:${String(Math.max(0, activeCampaignRun.endsAtSec - nowSec) % 60).padStart(2, '0')}`}
-              </span>
-            </div>
-          )}
-          {!activeCampaignRun && isTimedMode && (
-            <span className="sg-timer-badge">
-              {`⏱ ${Math.floor(remainingSec / 60)}:${String(remainingSec % 60).padStart(2, '0')} · TV ${garden.prosperityScore.toLocaleString('en-US')}`}
-            </span>
-          )}
+          <span className="sg-mode-pill">{`Đang thăm: ${visitingName}`}</span>
         </div>
-      )}
+      ) : activeCampaignRun ? (
+        <div className="sg-mode-ribbon">
+          <div className="sg-campaign-live-bar">
+            <span className="sg-timer-badge">{clock(remainingSec)}</span>
+            <span className="sg-campaign-stars-inline">
+              {[1, 2, 3].map((s) => (
+                <SkygardenSprite
+                  key={s}
+                  coord={
+                    activeCampaignRun.earnedStars >= s
+                      ? CAMPAIGN_PROP_SPRITES.star_lit
+                      : CAMPAIGN_PROP_SPRITES.star_empty
+                  }
+                  size={16}
+                />
+              ))}
+            </span>
+            <span className="sg-ribbon-goal">{nextGoal(activeCampaignRun)}</span>
+            {onFinishEarly && (
+              <button type="button" className="sg-ribbon-btn" onClick={onFinishEarly}>
+                {activeCampaignRun.earnedStars >= 1 ? 'Xong' : 'Bỏ ải'}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : match ? (
+        <div className="sg-mode-ribbon">
+          <div className="sg-campaign-live-bar">
+            <span className="sg-timer-badge">{clock(remainingSec)}</span>
+            <span className="sg-ribbon-goal">
+              {match.mode === 'coop_beanstalk'
+                ? `Cả đội: ${formatCompactNum(match.coopScore)} / ${formatCompactNum(match.coopGoal)}`
+                : ranking.map((p, i) => (
+                    <span key={p.id} className={p.id === selfId ? 'sg-rank-chip sg-rank-chip--me' : 'sg-rank-chip'}>
+                      {`${i + 1}. ${p.id === selfId ? 'Bạn' : p.displayName} ${formatCompactNum(p.prosperityScore)}`}
+                    </span>
+                  ))}
+            </span>
+            {onFinishEarly && (
+              <button type="button" className="sg-ribbon-btn" onClick={onFinishEarly}>
+                Kết thúc
+              </button>
+            )}
+          </div>
+        </div>
+      ) : hint ? (
+        <SkygardenHintBar hint={hint} onFollow={onFollowHint} />
+      ) : null}
 
       {/* Ephemeral Sky-Ribbon Toast directly below top HUD (NEVER covers pots!) */}
       {toast && (

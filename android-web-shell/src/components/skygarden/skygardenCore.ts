@@ -214,6 +214,17 @@ export function plotModifiers(plot: SkygardenPlotState) {
   return { speedBps, mutBps, pestDefBps, stealDefBps, goldBonusBps, xpBonusBps };
 }
 
+/**
+ * Whether everything a product needs can be planted from shop seeds on the unlocked tiers.
+ * Hybrids need the breeding bench first, so an airship never asks for goods made of them.
+ */
+function canGrowIngredients(ingredients: Record<string, number>, maxTier: number): boolean {
+  return Object.keys(ingredients).every((id) => {
+    const p = PLANT_BY_ID[id];
+    return Boolean(p) && !p.isHybrid && p.tier <= maxTier;
+  });
+}
+
 export function generateAirshipOrder(
   seed: number,
   orderSeq: number,
@@ -228,7 +239,7 @@ export function generateAirshipOrder(
     }
   }
   for (const pr of SKYGARDEN_PRODUCTS) {
-    if (machines[pr.machineId]?.owned) {
+    if (machines[pr.machineId]?.owned && canGrowIngredients(pr.ingredients, maxTier)) {
       pool.push({ id: pr.id, kind: 'product', baseSell: pr.baseSell });
     }
   }

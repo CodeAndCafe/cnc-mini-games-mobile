@@ -1,0 +1,372 @@
+/* Sky Garden play controls: action bar, plot tray, hint and live standings. */
+
+/* One readable row: tier menu, then everything that can be done in one press */
+.sg-bottom-stack {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(8px, var(--sg-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.sg-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 540px);
+}
+
+.sg-action-bar > *,
+.sg-bottom-dock {
+  pointer-events: auto;
+}
+
+.sg-tier-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sg-tier-btn {
+  position: relative;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 14px;
+  border: 1.5px solid var(--sg-hud-pill-rim);
+  background: var(--sg-hud-pill-bg);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.sg-tier-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: #22c55e;
+}
+
+.sg-tier-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 7px);
+  z-index: 40;
+  width: min(300px, calc(100vw - 32px));
+  max-height: min(46dvh, 380px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 18px;
+  border: 2px solid var(--sg-sheet-border);
+  background: var(--sg-sheet-bg);
+  color: var(--sg-sheet-ink);
+  box-shadow: 0 16px 38px rgba(4, 12, 28, 0.42);
+}
+
+.sg-tier-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.sg-tier-item--active {
+  background: var(--sg-sheet-card);
+}
+
+.sg-tier-item:disabled {
+  opacity: 0.6;
+}
+
+.sg-tier-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--sg-cta-bot);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.sg-tier-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sg-tier-tag {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.sg-tier-tag--pest {
+  background: #be123c;
+}
+
+.sg-quick-row {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+.sg-quick-row::-webkit-scrollbar,
+.sg-tray-row::-webkit-scrollbar {
+  display: none;
+}
+
+.sg-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 9px;
+}
+
+.sg-quick-btn:first-child {
+  margin-left: auto;
+}
+
+.sg-quick-count {
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.32);
+  text-align: center;
+}
+
+/* Everything that can be done with one plot */
+.sg-tray {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sg-tools-h, 126px) + 3px);
+  z-index: 28;
+  width: min(calc(100% - 12px), 560px);
+  transform: translateX(-50%);
+  border-radius: 19px;
+  border: 2px solid var(--sg-sheet-border);
+  background: var(--sg-sheet-bg);
+  color: var(--sg-sheet-ink);
+  box-shadow: 0 14px 32px rgba(4, 12, 28, 0.42);
+  animation: sgTrayUp 180ms ease-out;
+}
+
+@keyframes sgTrayUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+}
+
+.sg-tray-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 2px 11px;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.sg-tray-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sg-tray-close {
+  width: 44px;
+  height: 40px;
+  border: none;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.sg-tray-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 2px 9px 9px;
+  scrollbar-width: none;
+}
+
+.sg-tray-card {
+  display: flex;
+  flex: 0 0 84px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  border: 1.5px solid var(--sg-sheet-border);
+  background: var(--sg-sheet-card);
+  color: inherit;
+}
+
+.sg-tray-card:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.sg-tray-card:disabled {
+  opacity: 0.45;
+}
+
+.sg-tray-icon {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  font-size: 20px;
+}
+
+.sg-tray-name {
+  display: -webkit-box;
+  min-height: 2.2em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.sg-tray-sub {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--sg-sheet-muted);
+  white-space: nowrap;
+}
+
+.sg-tray-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 12px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.sg-tray-details p {
+  margin: 0;
+}
+
+/* What to do next, and live match standings */
+.sg-hint-bar {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(100%, 460px);
+  padding: 3px 4px 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--sg-hud-pill-rim);
+  background: var(--sg-hud-pill-bg);
+  color: #ffffff;
+  pointer-events: auto;
+}
+
+.sg-hint-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.sg-hint-bar .sg-btn {
+  min-height: 36px;
+  border-radius: 999px;
+}
+
+.sg-ribbon-goal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.sg-rank-chip {
+  white-space: nowrap;
+}
+
+.sg-rank-chip--me {
+  color: #fef08a;
+}
+
+.sg-ribbon-btn {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  background: #15803d;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  pointer-events: auto;
+}
+
+/* Hidden from sight, there for TalkBack and keyboards */
+.sg-plot-keys {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 440px) {
+  .sg-quick-btn {
+    gap: 2px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .sg-quick-btn .sg-sprite {
+    margin: 0 -2px;
+  }
+
+  .sg-tier-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}

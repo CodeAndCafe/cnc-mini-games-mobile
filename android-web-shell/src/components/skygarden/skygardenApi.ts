@@ -15,6 +15,7 @@ import {
   type SkygardenNeighborInteractResult,
   type SkygardenNeighborSummary,
   type SkygardenOverlayConfig,
+  type SkygardenRoomLobby,
   type SkygardenRoomPlayerState,
   type SkygardenRoomSnapshot,
   type SkygardenRoomStanding,
@@ -148,6 +149,43 @@ export function normalizeServerSkygardenRoomState(raw: unknown): SkygardenRoomSt
   };
 }
 
+/** The lobby of a room that has not started yet. */
+function readLobby(room: AnyRec, myActorId: string | null): SkygardenRoomLobby | null {
+  if (asStr(room.status) !== 'waiting') return null;
+  const players = Array.isArray(room.players) ? room.players.map((p) => asRec(p) ?? {}) : [];
+  const me = stripActorPrefix(myActorId);
+  return {
+    names: players.map((p, i) => asStr(p.displayName, `Người chơi ${i + 1}`)),
+    maxPlayers: Math.max(2, Math.floor(asNum(room.maxPlayers, 4))),
+    iAmHost: players.some((p) => asBool(p.isHost) && stripActorPrefix(asStr(p.id)) === me && me !== ''),
+  };
+}
+
+function readSnapshot(
+  data: AnyRec,
+  cfg: SkygardenOverlayConfig,
+  fallbackActorId: string | null,
+): SkygardenRoomSnapshot {
+  const room = asRec(data.room) ?? data;
+  const status = asStr(room.status ?? data.status, 'playing');
+  const myActorId = asStr(room.myActorId ?? data.myActorId) || fallbackActorId;
+  const waiting = status === 'waiting';
+  return {
+    roomId: asStr(room.id, cfg.roomId ?? ''),
+    roomCode: asStr(room.roomCode ?? room.code, cfg.roomCode ?? ''),
+    status: waiting ? 'waiting' : status === 'finished' ? 'finished' : 'playing',
+    version: Math.max(0, Math.floor(asNum(room.version, 0))),
+    myActorId,
+    roomState: waiting ? null : normalizeServerSkygardenRoomState(data),
+    lobby: waiting ? readLobby(room, myActorId) : null,
+    verifiedResult: data.verifiedResult ?? room.verifiedResult,
+  };
+}
+
+export function stripActorPrefix(id: string | null | undefined): string {
+  return (id ?? '').replace(/^(user|guest):/i, '').trim();
+}
+
 export async function fetchPersistentGarden(cfg: SkygardenOverlayConfig): Promise<SkygardenState | null> {
   try {
     const res = await fetch(`${baseUrl(cfg)}/api/minigames/skygarden/garden`, {
@@ -163,35 +201,62 @@ export async function fetchPersistentGarden(cfg: SkygardenOverlayConfig): Promis
   }
 }
 
-export async function sendPersistentGardenAction(
+export type SkygardenReply<G> =
+  | { status: 'ok'; garden: G; result: SkygardenActionResult | null; body: AnyRec }
+  | { status: 'rejected'; error: string }
+  | { status: 'offline' };
+
+/** Failures worth trying again are 'offline'; anything else is a real refusal. */
+async function postAction<G>(
   cfg: SkygardenOverlayConfig,
+  path: string,
   payload: SkygardenActionPayload,
-): Promise<{
-  garden: SkygardenState | null;
-  result?: SkygardenActionResult;
-  hotDealItems?: string[];
-  serverNowSec?: number;
-} | null> {
+  read: (body: AnyRec) => G | null,
+): Promise<SkygardenReply<G>> {
   try {
-    const res = await fetch(`${baseUrl(cfg)}/api/minigames/skygarden/garden/action`, {
+    const res = await fetch(`${baseUrl(cfg)}/api/minigames/skygarden/${path}`, {
       method: 'POST',
       headers: buildHeaders(cfg, true),
       credentials: 'include',
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return null;
-    const data = asRec(await res.json());
+    if (res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500) {
+      return { status: 'offline' };
+    }
+    const body = asRec(await res.json().catch(() => null)) ?? {};
+    if (!res.ok) {
+      return {
+        status: 'rejected',
+        error: asStr(body.message) || asStr(body.error) || 'Máy chủ không nhận thao tác này',
+      };
+    }
+    const garden = read(body);
+    if (!garden) return { status: 'offline' };
     return {
-      garden: data?.garden ? hydrateGardenState(data.garden) : null,
-      result: (asRec(data?.result) as unknown as SkygardenActionResult | undefined) ?? undefined,
-      hotDealItems: Array.isArray(data?.hotDealItems)
-        ? data.hotDealItems.filter((x): x is string => typeof x === 'string')
-        : undefined,
-      serverNowSec: typeof data?.serverNowSec === 'number' ? data.serverNowSec : undefined,
+      status: 'ok',
+      garden,
+      result: asRec(body.result) as unknown as SkygardenActionResult | null,
+      body,
     };
   } catch {
-    return null;
+    return { status: 'offline' };
   }
+}
+
+export function sendPersistentGardenAction(
+  cfg: SkygardenOverlayConfig,
+  payload: SkygardenActionPayload,
+): Promise<SkygardenReply<SkygardenState>> {
+  return postAction(cfg, 'garden/action', payload, (body) => hydrateGardenState(body.garden));
+}
+
+export function sendSkygardenRoomAction(
+  cfg: SkygardenOverlayConfig,
+  payload: SkygardenActionPayload,
+): Promise<SkygardenReply<SkygardenRoomState>> {
+  return postAction(cfg, `rooms/${encodeURIComponent(cfg.roomId ?? '')}/action`, payload, (body) =>
+    normalizeServerSkygardenRoomState(asRec(body.room) ?? body),
+  );
 }
 
 export async function fetchNeighborsList(cfg: SkygardenOverlayConfig): Promise<SkygardenNeighborSummary[] | null> {
@@ -264,6 +329,7 @@ export async function submitSoloSkygardenSession(
   cfg: SkygardenOverlayConfig,
   garden: SkygardenState,
   durationSec: number,
+  match: { matchId: string; won: boolean },
 ): Promise<{ verifiedResult?: unknown; eloDelta?: number } | null> {
   try {
     let peakPotLevel = 0;
@@ -275,6 +341,7 @@ export async function submitSoloSkygardenSession(
       headers: buildHeaders(cfg, true),
       credentials: 'include',
       body: JSON.stringify({
+        matchId: match.matchId,
         mode: garden.mode,
         durationSec: Math.max(1, Math.floor(durationSec)),
         prosperityScore: garden.prosperityScore,
@@ -286,7 +353,7 @@ export async function submitSoloSkygardenSession(
         productsCrafted: garden.stats.productsCrafted,
         airshipsLaunched: garden.stats.airshipsLaunched,
         peakPotLevel: Math.max(peakPotLevel, garden.stats.peakPotLevel),
-        won: true,
+        won: match.won,
       }),
     });
     if (!res.ok) return null;
@@ -300,88 +367,47 @@ export async function submitSoloSkygardenSession(
   }
 }
 
-export async function fetchSkygardenRoom(cfg: SkygardenOverlayConfig): Promise<SkygardenRoomSnapshot | null> {
-  if (!cfg.roomId) return null;
-  const res = await fetch(
-    `${baseUrl(cfg)}/api/minigames/skygarden/rooms/${encodeURIComponent(cfg.roomId)}`,
-    { method: 'GET', headers: buildHeaders(cfg), credentials: 'include' },
-  );
-  if (!res.ok) return null;
-  const data = asRec(await res.json());
-  const room = asRec(data?.room) ?? data;
-  if (!room) return null;
-  const rawStatus = asStr(room.status, 'playing');
-  return {
-    roomId: asStr(room.id, cfg.roomId),
-    roomCode: asStr(room.roomCode ?? room.code, cfg.roomCode ?? ''),
-    status: rawStatus === 'waiting' || rawStatus === 'finished' ? rawStatus : 'playing',
-    version: Math.max(0, Math.floor(asNum(room.version, 0))),
-    myActorId: asStr(room.myActorId ?? data?.myActorId) || null,
-    roomState: normalizeServerSkygardenRoomState(room),
-    verifiedResult: data?.verifiedResult ?? room.verifiedResult,
-  };
-}
-
-export async function sendSkygardenRoomAction(
+async function roomCall(
   cfg: SkygardenOverlayConfig,
-  payload: SkygardenActionPayload,
-): Promise<SkygardenRoomSnapshot | null> {
+  path: string,
+  method: 'GET' | 'POST',
+): Promise<AnyRec | null> {
   if (!cfg.roomId) return null;
-  const res = await fetch(
-    `${baseUrl(cfg)}/api/minigames/skygarden/rooms/${encodeURIComponent(cfg.roomId)}/action`,
-    {
-      method: 'POST',
-      headers: buildHeaders(cfg, true),
-      credentials: 'include',
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!res.ok) return null;
-  const data = asRec(await res.json());
-  const room = asRec(data?.room) ?? data;
-  if (!room) return null;
-  const rawStatus = asStr(room.status, 'playing');
-  return {
-    roomId: asStr(room.id, cfg.roomId),
-    roomCode: asStr(room.roomCode ?? room.code, cfg.roomCode ?? ''),
-    status: rawStatus === 'waiting' || rawStatus === 'finished' ? rawStatus : 'playing',
-    version: Math.max(0, Math.floor(asNum(room.version, 0))),
-    myActorId: asStr(room.myActorId ?? data?.myActorId) || null,
-    roomState: normalizeServerSkygardenRoomState(room),
-    verifiedResult: data?.verifiedResult ?? room.verifiedResult,
-  };
+  try {
+    const res = await fetch(
+      `${baseUrl(cfg)}/api/minigames/skygarden/rooms/${encodeURIComponent(cfg.roomId)}${path}`,
+      {
+        method,
+        headers: buildHeaders(cfg, method === 'POST'),
+        credentials: 'include',
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      },
+    );
+    return res.ok ? asRec(await res.json()) : null;
+  } catch {
+    return null;
+  }
 }
 
-export async function requestSkygardenRematch(cfg: SkygardenOverlayConfig): Promise<SkygardenRoomSnapshot | null> {
-  if (!cfg.roomId) return null;
-  const res = await fetch(
-    `${baseUrl(cfg)}/api/minigames/skygarden/rooms/${encodeURIComponent(cfg.roomId)}/rematch`,
-    { method: 'POST', headers: buildHeaders(cfg, true), credentials: 'include', body: '{}' },
-  );
-  if (!res.ok) return null;
-  const data = asRec(await res.json());
-  const room = asRec(data?.room) ?? data;
-  if (!room) return null;
-  return {
-    roomId: asStr(room.id, cfg.roomId),
-    roomCode: asStr(room.roomCode ?? room.code, cfg.roomCode ?? ''),
-    status: 'playing',
-    version: Math.max(0, Math.floor(asNum(room.version, 0))),
-    myActorId: asStr(room.myActorId ?? data?.myActorId) || null,
-    roomState: normalizeServerSkygardenRoomState(room),
-  };
+export async function fetchSkygardenRoom(cfg: SkygardenOverlayConfig): Promise<SkygardenRoomSnapshot | null> {
+  const data = await roomCall(cfg, '', 'GET');
+  return data ? readSnapshot(data, cfg, cfg.myPlayerId ?? null) : null;
+}
+
+export async function startSkygardenRoom(cfg: SkygardenOverlayConfig): Promise<SkygardenRoomSnapshot | null> {
+  const data = await roomCall(cfg, '/start', 'POST');
+  return data ? readSnapshot(data, cfg, cfg.myPlayerId ?? null) : null;
+}
+
+/** A rematch is a new room. Returns its id, or null when the server did not make one. */
+export async function requestSkygardenRematch(cfg: SkygardenOverlayConfig): Promise<string | null> {
+  const data = await roomCall(cfg, '/rematch', 'POST');
+  if (!data) return null;
+  return asStr(data.rematchRoomId) || asStr(asRec(data.room)?.id) || null;
 }
 
 export async function leaveSkygardenRoom(cfg: SkygardenOverlayConfig): Promise<void> {
-  if (!cfg.roomId) return;
-  try {
-    await fetch(
-      `${baseUrl(cfg)}/api/minigames/skygarden/rooms/${encodeURIComponent(cfg.roomId)}/leave`,
-      { method: 'POST', headers: buildHeaders(cfg, true), credentials: 'include', body: '{}' },
-    );
-  } catch {
-    // Non-fatal teardown
-  }
+  await roomCall(cfg, '/leave', 'POST');
 }
 
 export function subscribeSkygardenRoomStream(
@@ -390,6 +416,7 @@ export function subscribeSkygardenRoomStream(
     onSnapshot: (snap: SkygardenRoomSnapshot) => void;
     onError?: () => void;
     onRoomClosed?: (reason: string) => void;
+    onRematch?: (roomId: string) => void;
   },
 ): () => void {
   if (!cfg.roomId || typeof EventSource === 'undefined') return () => {};
@@ -432,20 +459,12 @@ export function subscribeSkygardenRoomStream(
       const data = asRec(JSON.parse(rawStr));
       if (!data) return;
       const room = asRec(data.room) ?? data;
-      const rawStatus = asStr(room.status ?? data.status, 'playing');
-      currentStatus =
-        rawStatus === 'waiting' || rawStatus === 'finished' ? rawStatus : 'playing';
-      const actor = asStr(room.myActorId ?? data.myActorId);
-      if (actor) dynamicActorId = actor;
-      callbacks.onSnapshot({
-        roomId: asStr(room.id, cfg.roomId ?? ''),
-        roomCode: asStr(room.roomCode ?? room.code, cfg.roomCode ?? ''),
-        status: currentStatus,
-        version: Math.max(0, Math.floor(asNum(room.version, 0))),
-        myActorId: dynamicActorId,
-        roomState: normalizeServerSkygardenRoomState(data),
-        verifiedResult: data.verifiedResult ?? room.verifiedResult,
-      });
+      const nextRoom = asStr(data.rematchRoomId ?? room.rematchRoomId);
+      if (nextRoom && nextRoom !== cfg.roomId) callbacks.onRematch?.(nextRoom);
+      const snap = readSnapshot(data, cfg, dynamicActorId);
+      currentStatus = snap.status;
+      dynamicActorId = snap.myActorId ?? dynamicActorId;
+      callbacks.onSnapshot(snap);
     } catch {
       // Ignore malformed SSE payload
     }

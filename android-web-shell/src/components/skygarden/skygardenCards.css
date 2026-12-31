@@ -41,6 +41,11 @@
   box-shadow: 0 3px 0 #14532d;
 }
 
+.sg-btn--gold {
+  background: linear-gradient(180deg, #eab308, #a16207);
+  box-shadow: 0 3px 0 #713f12;
+}
+
 .sg-btn--sky {
   background: linear-gradient(180deg, #0ea5e9, #0369a1);
   box-shadow: 0 3px 0 #0c4a6e;

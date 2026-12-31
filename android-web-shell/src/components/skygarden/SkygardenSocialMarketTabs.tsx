@@ -392,7 +392,7 @@ export const SkygardenSocialTab = memo(function SkygardenSocialTab({
             </button>
           </div>
         </div>
-      ) : (
+      ) : neighbors.length > 0 ? (
         <div className="sg-sub-section">
           <div className="sg-sub-title">Hàng Xóm Tầng Mây</div>
           <div className="sg-list">
@@ -419,7 +419,7 @@ export const SkygardenSocialTab = memo(function SkygardenSocialTab({
             })}
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className="sg-sub-section">
         <div className="sg-sub-title">8 Linh Thú Canh Vườn Sống Động</div>

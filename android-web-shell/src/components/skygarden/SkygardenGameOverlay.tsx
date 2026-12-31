@@ -1,46 +1,49 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
-  SKYGARDEN_PLANTS,
-  SKYGARDEN_TIERS,
-  getTierSkyTheme,
-} from './skygardenCatalog';
-import { sendPersistentGardenAction, sendSkygardenRoomAction } from './skygardenApi';
-import { playSkygardenHarvestCombo, playSkygardenSound } from './skygardenAudio';
-import { SkygardenBeanstalkRail } from './SkygardenBeanstalkRail';
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MutableRefObject,
+  type RefObject,
+} from 'react';
+import { SkygardenActionBar } from './SkygardenActionBar';
+import {
+  playSkygardenHarvestCombo,
+  playSkygardenSound,
+  readSkygardenMuted,
+  saveSkygardenMuted,
+  type SkygardenSfxName,
+} from './skygardenAudio';
 import { SkygardenBottomDock, type SkygardenDockId } from './SkygardenBottomDock';
-import { applyCampaignStageAction, createCampaignStageRun } from './skygardenCampaign';
-import { SkygardenCanvas } from './SkygardenCanvas';
+import { SkygardenCanvas, type SkygardenBurst } from './SkygardenCanvas';
+import { PLANT_BY_ID } from './skygardenCatalog';
 import { SkygardenDrawers, type SkygardenGardenSubTab } from './SkygardenDrawers';
-import {
-  applyGardenAction,
-  cloneGardenState,
-  saveLocalGarden,
-  totalCampaignStars,
-} from './skygardenEngine';
+import { activeVisitorAt } from './skygardenEngine';
+import { SkygardenOfflineModal } from './SkygardenOfflineModal';
+import { SkygardenPlotTray } from './SkygardenPlotTray';
 import {
   SkygardenCampaignResultModal,
-  SkygardenOfflineModal,
-} from './SkygardenOfflineModal';
-import { SkygardenRadialWheel } from './SkygardenRadialWheel';
+  SkygardenMatchResultModal,
+  SkygardenRoomWaiting,
+} from './SkygardenResultModals';
+import { cell, computeSkygardenHint, countReadyCrates, resolveSkyTheme, type SkygardenHint } from './skygardenScene';
 import { SkygardenTopHud } from './SkygardenTopHud';
-import type { HudTargetPoints, SkygardenVfxEvent } from './SkygardenVfxPool';
 import { SkygardenVisualGuide } from './SkygardenVisualGuide';
-import {
-  findSelfRoomPlayer,
-  makeActionId,
-  nowUnixSec,
-  useSkygardenOverlaySession,
-} from './useSkygardenOverlaySession';
+import type { BurstKind, HudTargetKey, HudTargetRectMap } from './skyEffects';
+import { makeActionId, useSkygardenOverlaySession } from './useSkygardenOverlaySession';
 import {
   SKYGARDEN_PLOTS_PER_TIER,
   SKYGARDEN_PROGRESS_MAX,
-  type CampaignRunState,
   type SkygardenActionPayload,
-  type SkygardenHudTargetKey,
+  type SkygardenActionResult,
   type SkygardenOverlayConfig,
   type SkygardenOverlayScoreReport,
+  type SkygardenState,
 } from './skygardenTypes';
 import './skygarden.css';
+import './skygardenTools.css';
 import './skygardenCards.css';
 import './skygardenModals.css';
 import './skygardenResponsive.css';
@@ -57,13 +60,61 @@ export interface SkygardenGameOverlayProps {
 
 const DOCK_TITLES: Record<SkygardenDockId, string> = {
   garden: 'Khu Vườn & Cửa Hàng',
-  journey: 'Hành Trình Mây 2.0',
-  workshop: 'Xưởng Chế Biến & Lai Tạo',
-  airship: 'Khinh Khí Cầu & Chợ Mây',
-  community: 'Cộng Đồng & Thành Tựu',
+  journey: 'Hành Trình Mây',
+  workshop: 'Xưởng & Lai Tạo',
+  airship: 'Khinh Khí Cầu & Chợ',
+  community: 'Hàng Xóm & Thành Tựu',
 };
 
-export default function SkygardenGameOverlay({
+const HUD_KEYS: readonly HudTargetKey[] = ['gold', 'dust', 'gem', 'level'];
+const COMBO_MS = 2400;
+const TOAST_MS = 2300;
+
+/** Sound and burst for each kind of action. Harvest and pot upgrades are handled on their own. */
+const FEEDBACK: Record<string, { sound: SkygardenSfxName; burst?: BurstKind; label?: string }> = {
+  plant: { sound: 'plant', burst: 'plant', label: 'Gieo hạt!' },
+  batch_plant: { sound: 'plant', burst: 'plant', label: 'Gieo hạt!' },
+  water: { sound: 'water', burst: 'water', label: '+20% Tốc!' },
+  batch_water: { sound: 'water', burst: 'water', label: '+20% Tốc!' },
+  clear_pest: { sound: 'pest', burst: 'pest', label: 'Hết sâu!' },
+  fulfill_airship: { sound: 'airship', burst: 'airship', label: 'Giao hàng!' },
+  place_decor: { sound: 'decor_chime', burst: 'decor', label: 'Đặt trang trí!' },
+  use_booster: { sound: 'booster_magic', burst: 'booster', label: 'Kích hoạt!' },
+  trade_visitor: { sound: 'visitor_bell' },
+  collect_craft: { sound: 'craft' },
+  collect_hybrid: { sound: 'craft' },
+  claim_quest: { sound: 'chest_open' },
+  claim_streak: { sound: 'chest_open' },
+  claim_garden_pass: { sound: 'chest_open' },
+  claim_chapter_chest: { sound: 'chest_open' },
+  claim_daily_chest: { sound: 'chest_open' },
+  claim_achievement: { sound: 'chest_open' },
+  unlock_tier: { sound: 'level_up' },
+};
+
+/** A new room or a new local round starts from a clean slate. */
+export default function SkygardenGameOverlay(props: SkygardenGameOverlayProps) {
+  const [follow, setFollow] = useState<{ roomId: string } | null>(null);
+  const [round, setRound] = useState(0);
+  const config = useMemo<SkygardenOverlayConfig>(
+    () =>
+      follow
+        ? { ...props.config, roomId: follow.roomId, roomCode: undefined, initialState: null }
+        : props.config,
+    [follow, props.config],
+  );
+  return (
+    <SkygardenGame
+      key={`${config.roomId ?? 'local'}:${round}`}
+      {...props}
+      config={config}
+      onFollowRoom={useCallback((roomId: string) => setFollow({ roomId }), [])}
+      onNewRound={useCallback(() => setRound((r) => r + 1), [])}
+    />
+  );
+}
+
+function SkygardenGame({
   config,
   containerMode,
   safeAreaTop = 0,
@@ -71,521 +122,441 @@ export default function SkygardenGameOverlay({
   backHandlerRef,
   onScoreUpdated,
   onClose,
-}: SkygardenGameOverlayProps) {
-  const [activeTier, setActiveTier] = useState<number>(0);
-  const [selectedPlotIndex, setSelectedPlotIndex] = useState<number>(0);
+  onFollowRoom,
+  onNewRound,
+}: SkygardenGameOverlayProps & { onFollowRoom: (roomId: string) => void; onNewRound: () => void }) {
+  const [activeTier, setActiveTier] = useState(0);
+  const [selectedPlotIndex, setSelectedPlotIndex] = useState(0);
+  const [selectedSeedId, setSelectedSeedId] = useState('sunflower');
+  const [trayPlot, setTrayPlot] = useState<number | null>(null);
   const [activeDock, setActiveDock] = useState<SkygardenDockId | null>(null);
-  const [sheetExpanded, setSheetExpanded] = useState<boolean>(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [gardenSub, setGardenSub] = useState<SkygardenGardenSubTab>('seeds');
   const [airshipSub, setAirshipSub] = useState<'cargo' | 'market' | 'visitor'>('cargo');
-  const [decorSlot, setDecorSlot] = useState<number>(0);
-  const [radialAnchor, setRadialAnchor] = useState<{ plotIndex: number; x: number; y: number } | null>(null);
-  const [muted, setMuted] = useState<boolean>(false);
-  const [guideOpen, setGuideOpen] = useState<boolean>(false);
-  const [toast, setToast] = useState<string>('');
-  const [vfxEvents, setVfxEvents] = useState<SkygardenVfxEvent[]>([]);
-  const [airshipLaunchSeq, setAirshipLaunchSeq] = useState<number>(0);
-  const [pulsedHud, setPulsedHud] = useState<Partial<Record<SkygardenHudTargetKey, number>>>({});
-  const [hudTargets, setHudTargets] = useState<HudTargetPoints>({});
+  const [decorSlot, setDecorSlot] = useState(0);
+  const [muted, setMuted] = useState(readSkygardenMuted);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [toast, setToast] = useState('');
+  const [burst, setBurst] = useState<SkygardenBurst | null>(null);
+  const [pulsedHud, setPulsedHud] = useState<Partial<Record<HudTargetKey, number>>>({});
+  const [insets, setInsets] = useState({ top: 96, bottom: 126 });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const goldHudRef = useRef<HTMLDivElement | null>(null);
-  const dustHudRef = useRef<HTMLDivElement | null>(null);
-  const gemsHudRef = useRef<HTMLDivElement | null>(null);
-  const xpHudRef = useRef<HTMLDivElement | null>(null);
-  const hudRefs = useMemo(
-    () => ({ gold: goldHudRef, dust: dustHudRef, gems: gemsHudRef, xp: xpHudRef }),
+  const goldRef = useRef<HTMLDivElement | null>(null);
+  const dustRef = useRef<HTMLDivElement | null>(null);
+  const gemRef = useRef<HTMLDivElement | null>(null);
+  const levelRef = useRef<HTMLDivElement | null>(null);
+  const hudRefs = useMemo<Record<HudTargetKey, RefObject<HTMLDivElement | null>>>(
+    () => ({ gold: goldRef, dust: dustRef, gem: gemRef, level: levelRef }),
     [],
   );
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const timersRef = useRef(new Set<number>());
+  const toastTimerRef = useRef(0);
+  const burstSeqRef = useRef(0);
+  const comboRef = useRef({ count: 0, at: 0 });
 
-  const vfxSeqRef = useRef<number>(1);
-  const toastTimerRef = useRef<number | null>(null);
-  const comboStepRef = useRef<number>(0);
-  const comboResetRef = useRef<number>(0);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(''), 2300);
+  const later = useCallback((ms: number, run: () => void): number => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      run();
+    }, ms);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
   }, []);
 
-  const resetSelection = useCallback(() => {
-    setActiveTier(0);
-    setSelectedPlotIndex(0);
-    setRadialAnchor(null);
-  }, []);
+  const play = useCallback((name: SkygardenSfxName) => playSkygardenSound(name, mutedRef.current), []);
+  const showToast = useCallback(
+    (msg: string) => {
+      setToast(msg);
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = later(TOAST_MS, () => setToast(''));
+    },
+    [later],
+  );
 
   const session = useSkygardenOverlaySession({
     config,
-    muted,
     showToast,
+    playCue: play,
     onScoreUpdated,
     onClose,
-    onResetSelection: resetSelection,
+    onFollowRoom,
+    onNewRound,
   });
+  const { act, campaignRun, garden, isZen, match, nowSec, visitingNeighbor, setVisitingNeighbor } = session;
 
-  const {
-    isOnlineRoom,
-    isTimedMode,
-    roomState,
-    setRoomState,
-    garden,
-    setGarden,
-    gardenRef,
-    offlineSummary,
-    setOfflineSummary,
-    campaignRun,
-    setCampaignRun,
-    campaignRunRef,
-    neighbors,
-    visitingNeighbor,
-    setVisitingNeighbor,
-    remainingSec,
-    setRemainingSec,
-    sessionFinished,
-    submittingScore,
-    serverActorIdRef,
-    handleSubmitSession,
-    handleVisitNeighbor,
-    handleNeighborInteract,
-    handleRematch,
-    handleExit,
-  } = session;
-
-  const pushVfx = useCallback((ev: Omit<SkygardenVfxEvent, 'id'>) => {
-    const id = vfxSeqRef.current++;
-    setVfxEvents((prev) => [...prev.slice(-14), { ...ev, id }]);
-  }, []);
-
-  const handleHudPulse = useCallback((key: SkygardenHudTargetKey) => {
-    setPulsedHud((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
-    window.setTimeout(() => {
-      setPulsedHud((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    }, 240);
-  }, []);
-
+  // The scene keeps clear of whatever the interface really covers on this screen.
+  const ready = garden !== null;
   useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !ready) return;
     const measure = () => {
-      const stageRect = stageRef.current?.getBoundingClientRect();
-      if (!stageRect) return;
-      const out: HudTargetPoints = {};
-      (['gold', 'dust', 'gems', 'xp'] as const).forEach((k) => {
-        const el = hudRefs[k].current;
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        out[k] = {
-          x: r.left - stageRect.left + r.width * 0.5,
-          y: r.top - stageRect.top + r.height * 0.5,
-        };
-      });
-      setHudTargets(out);
+      const area = stage.getBoundingClientRect();
+      const bottomOf = (sel: string) => {
+        const el = stage.querySelector(sel);
+        return el ? el.getBoundingClientRect().bottom - area.top : 0;
+      };
+      const tools = stage.querySelector('.sg-bottom-stack');
+      const top = Math.round(
+        Math.max(48, bottomOf('.sg-floating-hud'), bottomOf('.sg-mode-ribbon'), bottomOf('.sg-hint-bar')) + 4,
+      );
+      const bottom = Math.round((tools ? area.bottom - tools.getBoundingClientRect().top : 120) + 4);
+      setInsets((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
     };
     measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(stage);
+    stage.querySelectorAll('.sg-hud-top-wrap, .sg-bottom-stack').forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [ready]);
+
+  const getHudTargets = useCallback((): HudTargetRectMap => {
+    const area = stageRef.current?.getBoundingClientRect();
+    if (!area) return {};
+    const out: HudTargetRectMap = {};
+    for (const key of HUD_KEYS) {
+      const r = hudRefs[key].current?.getBoundingClientRect();
+      if (r) out[key] = { x: r.left - area.left + r.width / 2, y: r.top - area.top + r.height / 2 };
+    }
+    return out;
   }, [hudRefs]);
 
+  const pulseHud = useCallback(
+    (key: HudTargetKey) => {
+      setPulsedHud((prev) => ({ ...prev, [key]: 1 }));
+      later(240, () => setPulsedHud((prev) => ({ ...prev, [key]: undefined })));
+    },
+    [later],
+  );
+
+  const celebrate = useCallback(
+    (action: SkygardenActionPayload, result: SkygardenActionResult, before: SkygardenState) => {
+      const plots =
+        result.affectedPlots ??
+        action.plotIndices ??
+        (action.plotIndex !== undefined ? [action.plotIndex] : undefined);
+      const show = (kind: BurstKind, label: string, extra: Partial<SkygardenBurst> = {}) => {
+        burstSeqRef.current += 1;
+        setBurst({ seq: burstSeqRef.current, kind, label, plots, ...extra });
+      };
+      if (action.type === 'harvest' || action.type === 'batch_harvest') {
+        const now = performance.now();
+        const combo = comboRef.current;
+        const count = plots?.length ?? 1;
+        combo.count = now - combo.at < COMBO_MS ? combo.count + count : count;
+        combo.at = now;
+        const prism = /prism|Lăng Kính/.test(result.messageVi);
+        const rare = prism || result.messageVi.includes('đột biến');
+        if (rare) play('rare');
+        else playSkygardenHarvestCombo(Math.min(8, combo.count - 1), mutedRef.current);
+        const crop = PLANT_BY_ID[before.plots[plots?.[0] ?? 0]?.plantId ?? '']?.sprite;
+        show(
+          prism ? 'prism' : rare ? 'rare' : 'harvest',
+          prism ? 'Đột biến Lăng Kính!' : combo.count >= 2 ? `Combo x${combo.count}!` : 'Thu hoạch!',
+          { crop: cell(crop) ?? undefined },
+        );
+        return;
+      }
+      if (action.type === 'enhance_pot') {
+        play(result.success ? 'enhance_ok' : 'enhance_fail');
+        show(result.success ? 'enhance' : 'enhance_fail', result.success ? 'Thành công!' : 'Lần tới dễ hơn!');
+        return;
+      }
+      const fb = FEEDBACK[action.type];
+      play(fb?.sound ?? 'ui_click');
+      if (fb?.burst) {
+        show(fb.burst, fb.label ?? '', action.type === 'place_decor' ? { plots: undefined, decorSlot: action.decorSlot } : {});
+      }
+    },
+    [play],
+  );
+
+  const gardenRef = useRef(garden);
+  gardenRef.current = garden;
+  const handleAction = useCallback(
+    (payload: SkygardenActionPayload): boolean => {
+      const action = { ...payload, actionId: payload.actionId ?? makeActionId(payload.type) };
+      const before = gardenRef.current;
+      const out = act(action);
+      if (!out.ok) {
+        showToast(out.error);
+        return false;
+      }
+      if (before) celebrate(action, out.result, before);
+      showToast(out.result.messageVi);
+      return true;
+    },
+    [act, celebrate, showToast],
+  );
+
+  const level = garden?.level ?? 0;
+  const levelRefValue = useRef({ level, run: campaignRun?.stageId });
+  useEffect(() => {
+    const prev = levelRefValue.current;
+    levelRefValue.current = { level, run: campaignRun?.stageId };
+    if (prev.level > 0 && level > prev.level && prev.run === campaignRun?.stageId) {
+      play('level_up');
+      showToast(`Lên cấp ${level}!`);
+    }
+  }, [campaignRun?.stageId, level, play, showToast]);
+
+  const selectTier = useCallback((tier: number) => {
+    setTrayPlot(null);
+    setActiveTier(tier);
+    setSelectedPlotIndex(tier * SKYGARDEN_PLOTS_PER_TIER);
+  }, []);
+
+  const leaveNeighbor = useCallback(() => {
+    setVisitingNeighbor(null);
+    setActiveDock(null);
+    selectTier(0);
+  }, [selectTier, setVisitingNeighbor]);
+
+  const leaveCampaign = useCallback(() => {
+    session.setCampaignRun(null);
+    selectTier(0);
+  }, [selectTier, session]);
+
+  // Back closes whatever is on top first, in the order things are drawn.
+  const goBack = (): boolean => {
+    if (guideOpen) setGuideOpen(false);
+    else if (session.offlineSummary && !campaignRun) session.setOfflineSummary(null);
+    else if (match?.phase === 'finished' || !garden) session.exit();
+    else if (campaignRun?.phase === 'finished') leaveCampaign();
+    else if (activeDock) setActiveDock(null);
+    else if (trayPlot !== null) setTrayPlot(null);
+    else if (visitingNeighbor) leaveNeighbor();
+    else if (campaignRun) leaveCampaign();
+    else return false;
+    return true;
+  };
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
   useEffect(() => {
     if (!backHandlerRef) return;
-    backHandlerRef.current = () => {
-      if (radialAnchor) {
-        setRadialAnchor(null);
-        return true;
-      }
-      if (activeDock) {
-        setActiveDock(null);
-        return true;
-      }
-      if (guideOpen) {
-        setGuideOpen(false);
-        return true;
-      }
-      if (offlineSummary) {
-        setOfflineSummary(null);
-        return true;
-      }
-      if (campaignRun) {
-        setCampaignRun(null);
-        return true;
-      }
-      if (visitingNeighbor) {
-        setVisitingNeighbor(null);
-        return true;
-      }
-      if (sessionFinished) {
-        onClose();
-        return true;
-      }
-      return false;
-    };
+    backHandlerRef.current = () => goBackRef.current();
     return () => {
-      if (backHandlerRef) backHandlerRef.current = null;
+      backHandlerRef.current = null;
     };
-  }, [
-    activeDock,
-    backHandlerRef,
-    campaignRun,
-    guideOpen,
-    offlineSummary,
-    onClose,
-    radialAnchor,
-    sessionFinished,
-    setCampaignRun,
-    setOfflineSummary,
-    setVisitingNeighbor,
-    visitingNeighbor,
-  ]);
+  }, [backHandlerRef]);
 
-  const handleAction = useCallback(
-    (payload: SkygardenActionPayload) => {
-      const actPayload: SkygardenActionPayload = {
-        ...payload,
-        actionId: payload.actionId ?? makeActionId(payload.type),
-      };
-      const ts = nowUnixSec();
+  const shell = {
+    ref: stageRef,
+    className: [
+      'sg-overlay',
+      'skygarden-overlay',
+      containerMode === 'contained' ? 'sg-overlay--contained' : '',
+      config.theme === 'light' ? 'sg-overlay--light' : 'sg-overlay--dark',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    style: {
+      '--sg-safe-top': `${safeAreaTop}px`,
+      '--sg-safe-bottom': `${safeAreaBottom}px`,
+      '--sg-tools-h': `${insets.bottom}px`,
+    } as CSSProperties,
+  };
 
-      if (campaignRunRef.current && campaignRunRef.current.phase === 'playing') {
-        const runCopy: CampaignRunState = {
-          ...campaignRunRef.current,
-          garden: cloneGardenState(campaignRunRef.current.garden),
-          metrics: { ...campaignRunRef.current.metrics },
-        };
-        const out = applyCampaignStageAction(runCopy, actPayload, ts);
-        if (!out.ok) {
-          showToast(out.error);
-          return;
-        }
-        setCampaignRun(runCopy);
-        showToast(out.result.messageVi);
-        const pIdx = actPayload.plotIndex ?? selectedPlotIndex;
-        if (actPayload.type === 'harvest' || actPayload.type === 'batch_harvest') {
-          playSkygardenHarvestCombo(comboStepRef.current++ % 9, muted);
-          pushVfx({ kind: 'harvest', plotIndex: pIdx, label: `+${out.result.xpDelta ?? 12} XP`, color: '#fde047' });
-        } else if (actPayload.type === 'water' || actPayload.type === 'batch_water') {
-          playSkygardenSound('water', muted);
-          pushVfx({ kind: 'water', plotIndex: pIdx, label: '+20% Tốc!', color: '#38bdf8' });
-        } else if (actPayload.type === 'plant' || actPayload.type === 'batch_plant') {
-          playSkygardenSound('plant', muted);
-          pushVfx({ kind: 'sow', plotIndex: pIdx, label: 'Gieo hạt!', color: '#86efac' });
-        } else if (actPayload.type === 'clear_pest') {
-          playSkygardenSound('pest', muted);
-          pushVfx({ kind: 'pest', plotIndex: pIdx, label: `+${out.result.goldDelta ?? 25}V`, color: '#4ade80' });
-        }
-        return;
-      }
-
-      const prevLevel = gardenRef.current.level;
-      const prevAirships = gardenRef.current.stats.airshipsLaunched;
-      const working = cloneGardenState(gardenRef.current);
-      const outcome = applyGardenAction(working, actPayload, ts);
-      if (!outcome.ok) {
-        showToast(outcome.error);
-        return;
-      }
-      setGarden(working);
-      if (config.mode === 'zen_garden' && !isOnlineRoom) {
-        saveLocalGarden(config.playerId, working);
-      }
-      showToast(outcome.result.messageVi);
-
-      const pIdx = actPayload.plotIndex ?? outcome.result.affectedPlots?.[0] ?? selectedPlotIndex;
-      if (actPayload.type === 'plant' || actPayload.type === 'batch_plant') {
-        playSkygardenSound('plant', muted);
-        pushVfx({ kind: 'sow', plotIndex: pIdx, label: 'Gieo hạt!', color: '#86efac' });
-      } else if (actPayload.type === 'water' || actPayload.type === 'batch_water') {
-        playSkygardenSound('water', muted);
-        pushVfx({ kind: 'water', plotIndex: pIdx, label: '+20% Tốc!', color: '#38bdf8' });
-      } else if (actPayload.type === 'harvest' || actPayload.type === 'batch_harvest') {
-        const nowMs = performance.now();
-        if (nowMs - comboResetRef.current > 2400) comboStepRef.current = 0;
-        comboResetRef.current = nowMs;
-        const step = comboStepRef.current;
-        comboStepRef.current = Math.min(8, step + 1);
-        const isRare = outcome.result.messageVi.includes('đột biến');
-        if (isRare) playSkygardenSound('rare', muted);
-        else playSkygardenHarvestCombo(step, muted);
-        const count = outcome.result.affectedPlots?.length ?? 1;
-        pushVfx({
-          kind: isRare ? 'rare_harvest' : 'harvest',
-          plotIndex: pIdx,
-          label: count >= 2 ? `COMBO x${count}! +${outcome.result.xpDelta ?? 10} XP` : `+${outcome.result.xpDelta ?? 10} XP`,
-          color: isRare ? '#e879f9' : '#fde047',
-        });
-      } else if (actPayload.type === 'clear_pest') {
-        playSkygardenSound('pest', muted);
-        pushVfx({ kind: 'pest', plotIndex: pIdx, label: `+${outcome.result.goldDelta ?? 25}V`, color: '#4ade80' });
-      } else if (actPayload.type === 'enhance_pot') {
-        playSkygardenSound(outcome.result.success ? 'enhance_ok' : 'enhance_fail', muted);
-        pushVfx({
-          kind: outcome.result.success ? 'enhance_ok' : 'enhance_fail',
-          plotIndex: pIdx,
-          label: outcome.result.success ? 'THÀNH CÔNG +1!' : 'Bảo hiểm +20%',
-          color: outcome.result.success ? '#fde047' : '#93c5fd',
-        });
-      } else if (actPayload.type === 'place_decor') {
-        playSkygardenSound('decor_chime', muted);
-        pushVfx({ kind: 'decor', xNorm: 0.5, yNorm: 0.44, label: 'Đặt Trang Trí!', color: '#34d399' });
-      } else if (actPayload.type === 'use_booster') {
-        playSkygardenSound('booster_magic', muted);
-        pushVfx({ kind: 'booster', plotIndex: pIdx, label: 'Kích hoạt Bùa!', color: '#c084fc' });
-      } else if (actPayload.type === 'fulfill_airship') {
-        playSkygardenSound('airship', muted);
-        if (working.stats.airshipsLaunched > prevAirships) {
-          setAirshipLaunchSeq((s) => s + 1);
-          pushVfx({ kind: 'airship', label: `RƯƠNG LỚN! +${outcome.result.goldDelta ?? 300}V`, color: '#fde047' });
-        }
-      } else if (actPayload.type === 'collect_craft' || actPayload.type === 'collect_hybrid') {
-        playSkygardenSound('craft', muted);
-      } else if (
-        actPayload.type === 'claim_streak' ||
-        actPayload.type === 'claim_garden_pass' ||
-        actPayload.type === 'claim_chapter_chest' ||
-        actPayload.type === 'claim_daily_chest' ||
-        actPayload.type === 'claim_achievement'
-      ) {
-        playSkygardenSound('chest_open', muted);
-      } else if (actPayload.type === 'trade_visitor') {
-        playSkygardenSound('visitor_bell', muted);
-      }
-
-      if (working.level > prevLevel) {
-        playSkygardenSound('level_up', muted);
-        pushVfx({ kind: 'level_up', xNorm: 0.5, yNorm: 0.34, label: `LÊN CẤP ${working.level}!`, color: '#fde047' });
-      }
-
-      if (isOnlineRoom) {
-        void sendSkygardenRoomAction(config, actPayload).then((snap) => {
-          if (snap?.myActorId) serverActorIdRef.current = snap.myActorId;
-          if (snap?.roomState) {
-            setRoomState(snap.roomState);
-            setRemainingSec(snap.roomState.remainingSec);
-            const mine = findSelfRoomPlayer(snap.roomState, serverActorIdRef.current, config);
-            if (mine?.garden) setGarden(mine.garden);
-          }
-        });
-      } else if (config.mode === 'zen_garden') {
-        void sendPersistentGardenAction(config, actPayload).then((srv) => {
-          if (srv?.garden) {
-            setGarden(srv.garden);
-            saveLocalGarden(config.playerId, srv.garden);
-          }
-        });
-      }
-    },
-    [
-      campaignRunRef,
-      config,
-      gardenRef,
-      isOnlineRoom,
-      muted,
-      pushVfx,
-      selectedPlotIndex,
-      serverActorIdRef,
-      setCampaignRun,
-      setGarden,
-      setRemainingSec,
-      setRoomState,
-      showToast,
-    ],
+  const seenGarden = visitingNeighbor ?? garden;
+  const visitorName =
+    garden && !visitingNeighbor ? activeVisitorAt(garden.gardenSeed, nowSec).visitor.nameVi : null;
+  const hint = useMemo(
+    () => (garden && isZen && !campaignRun && !visitingNeighbor ? computeSkygardenHint(garden, activeTier) : null),
+    [activeTier, campaignRun, garden, isZen, visitingNeighbor],
   );
-
-  const handleTapPlot = useCallback(
-    (plotIndex: number, screenX: number, screenY: number) => {
-      setSelectedPlotIndex(plotIndex);
-      if (visitingNeighbor) {
-        setActiveDock('community');
-        return;
-      }
-      const curGarden = campaignRunRef.current?.garden ?? gardenRef.current;
-      const pl = curGarden.plots[plotIndex];
-      if (!pl) return;
-      if (pl.pest !== 'none') {
-        setRadialAnchor(null);
-        handleAction({ type: 'clear_pest', plotIndex });
-      } else if (pl.plantId && pl.progress >= SKYGARDEN_PROGRESS_MAX) {
-        setRadialAnchor(null);
-        handleAction({ type: 'harvest', plotIndex });
-      } else {
-        playSkygardenSound('radial_pop', muted);
-        setRadialAnchor({ plotIndex, x: screenX, y: screenY });
-      }
-    },
-    [campaignRunRef, gardenRef, handleAction, muted, visitingNeighbor],
-  );
-
-  const handleSwipePlots = useCallback(
-    (mode: 'harvest' | 'water' | 'plant', plotIndices: number[]) => {
-      setRadialAnchor(null);
-      if (mode === 'harvest') {
-        handleAction({ type: 'batch_harvest', plotIndices });
-      } else if (mode === 'water') {
-        handleAction({ type: 'batch_water', plotIndices });
-      } else {
-        const curG = campaignRunRef.current?.garden ?? gardenRef.current;
-        const bestSeed = SKYGARDEN_PLANTS.find((p) => (curG.seeds[p.id] ?? 0) > 0)?.id ?? 'sunflower';
-        handleAction({ type: 'batch_plant', plotIndices, plantId: bestSeed });
-      }
-    },
-    [campaignRunRef, gardenRef, handleAction],
-  );
-
-  const handleStartCampaignStage = useCallback(
-    (stageId: string) => {
-      const run = createCampaignStageRun(stageId, gardenRef.current, nowUnixSec());
-      if (!run) return;
-      setCampaignRun(run);
-      resetSelection();
-      setActiveDock(null);
-      showToast(`Bắt đầu Ải ${run.stage.id}: ${run.stage.titleVi}!`);
-    },
-    [gardenRef, resetSelection, setCampaignRun, showToast],
-  );
-
-  const displayGarden = visitingNeighbor ?? campaignRun?.garden ?? garden;
-  const selectedPlot = displayGarden.plots[selectedPlotIndex] ?? displayGarden.plots[0];
-  const activeSkyTheme = getTierSkyTheme(activeTier);
-  const nextTier =
-    !visitingNeighbor && !campaignRun && garden.unlockedTiers < SKYGARDEN_TIERS.length
-      ? SKYGARDEN_TIERS[garden.unlockedTiers]
-      : null;
-  const canUnlockNextTier = Boolean(
-    nextTier &&
-      (garden.level >= nextTier.unlockLevel ||
-        garden.gold >= nextTier.unlockGold ||
-        (nextTier.unlockStars > 0 && totalCampaignStars(garden) >= nextTier.unlockStars)),
-  );
-
-  const dockBadges = useMemo<Partial<Record<SkygardenDockId, number>>>(() => {
-    const readyWorkshop =
-      Object.values(displayGarden.machines).filter((m) => m.owned && m.readyOutputId).length +
-      (displayGarden.hybridBench.readyHybridId ? 1 : 0);
-    const readyAirship = displayGarden.airship.crates.filter((c) => {
-      if (c.fulfilled) return false;
-      const have = c.itemKind === 'product' ? displayGarden.products[c.itemId] ?? 0 : displayGarden.crops[c.itemId] ?? 0;
-      return have >= c.quantity;
-    }).length;
-    const readyQuests = displayGarden.dailyQuests.filter((q) => !q.claimed && q.progress >= q.target).length;
+  const badges = useMemo<Partial<Record<SkygardenDockId, number>>>(() => {
+    if (!garden) return {};
     return {
-      ...(readyWorkshop > 0 ? { workshop: readyWorkshop } : {}),
-      ...(readyAirship > 0 ? { airship: readyAirship } : {}),
-      ...(readyQuests > 0 ? { journey: readyQuests } : {}),
+      workshop:
+        Object.values(garden.machines).filter((m) => m.owned && m.readyOutputId).length +
+        (garden.hybridBench.readyHybridId ? 1 : 0),
+      airship: countReadyCrates(garden),
+      journey: garden.dailyQuests.filter((q) => !q.claimed && q.progress >= q.target).length,
     };
-  }, [displayGarden]);
+  }, [garden]);
 
-  const stageRect = stageRef.current?.getBoundingClientRect();
+  if (!garden || !seenGarden) {
+    return (
+      <div {...shell} data-sky-theme="daylight">
+        <SkygardenRoomWaiting
+          lobby={session.lobby}
+          busy={session.busy}
+          onStart={() => void session.startRoom()}
+          onExit={session.exit}
+        />
+      </div>
+    );
+  }
+
+  const openDock = (dock: SkygardenDockId) => {
+    setTrayPlot(null);
+    setActiveDock(dock);
+  };
+
+  const holdPlot = (plotIndex: number) => {
+    setSelectedPlotIndex(plotIndex);
+    if (visitingNeighbor) {
+      openDock('community');
+      return;
+    }
+    play('radial_pop');
+    setActiveDock(null);
+    setTrayPlot(plotIndex);
+  };
+
+  const tapPlot = (plotIndex: number) => {
+    const p = garden.plots[plotIndex];
+    if (visitingNeighbor || !p?.plantId) {
+      holdPlot(plotIndex);
+      return;
+    }
+    const type =
+      p.pest !== 'none'
+        ? 'clear_pest'
+        : p.progress >= SKYGARDEN_PROGRESS_MAX
+          ? 'harvest'
+          : p.watered
+            ? null
+            : 'water';
+    if (!type) {
+      holdPlot(plotIndex);
+      return;
+    }
+    setSelectedPlotIndex(plotIndex);
+    setTrayPlot(null);
+    handleAction({ type, plotIndex });
+  };
+
+  const startStage = (stageId: string) => {
+    const run = session.startCampaignStage(stageId);
+    if (!run) return;
+    play('stage_star');
+    setVisitingNeighbor(null);
+    setActiveDock(null);
+    selectTier(0);
+    showToast(`Bắt đầu ải ${run.stage.id}: ${run.stage.titleVi}!`);
+  };
+
+  const followHint = (next: SkygardenHint) => {
+    if (next.action && !handleAction(next.action)) return;
+    if (next.targetTier !== undefined) selectTier(next.targetTier);
+    if (next.targetTab) openDock(next.targetTab);
+  };
+
+  const openShop = (sub: SkygardenGardenSubTab) => {
+    setGardenSub(sub);
+    openDock('garden');
+  };
+
+  const finishEarly = campaignRun
+    ? session.finishCampaignEarly
+    : match?.phase === 'playing' && !session.isOnlineRoom
+      ? session.finishMatchEarly
+      : undefined;
 
   return (
-    <div
-      ref={stageRef}
-      className={[
-        'sg-overlay',
-        'skygarden-overlay',
-        containerMode === 'contained' ? 'sg-overlay--contained' : '',
-        config.theme === 'light' ? 'sg-overlay--light' : 'sg-overlay--dark',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      data-sky-theme={activeSkyTheme}
-      style={{
-        ['--sg-safe-top' as string]: `${safeAreaTop}px`,
-        ['--sg-safe-bottom' as string]: `${safeAreaBottom}px`,
-      }}
-    >
+    <div {...shell} data-sky-theme={resolveSkyTheme(seenGarden, activeTier)} data-tray={trayPlot !== null}>
       <div className="sg-world-viewport">
         <SkygardenCanvas
-          garden={displayGarden}
+          garden={seenGarden}
           activeTier={activeTier}
           selectedPlotIndex={selectedPlotIndex}
-          isVisitingNeighbor={Boolean(visitingNeighbor)}
-          sheetOpen={Boolean(activeDock)}
-          canUnlockNextTier={canUnlockNextTier}
-          airshipLaunchSeq={airshipLaunchSeq}
-          vfxEvents={vfxEvents}
-          hudTargets={hudTargets}
-          onHudPulse={handleHudPulse}
-          onTapPlot={handleTapPlot}
-          onSwipePlots={handleSwipePlots}
-          onTapAirship={() => {
-            setRadialAnchor(null);
-            setAirshipSub('cargo');
-            setActiveDock('airship');
+          visitorName={visitorName}
+          canSwipe={!visitingNeighbor}
+          sheetOpen={
+            activeDock !== null ||
+            (trayPlot !== null && trayPlot % SKYGARDEN_PLOTS_PER_TIER >= SKYGARDEN_PLOTS_PER_TIER / 2)
+          }
+          insets={insets}
+          burst={burst}
+          getHudTargets={getHudTargets}
+          onHudArrive={pulseHud}
+          onPlotTap={tapPlot}
+          onPlotHold={holdPlot}
+          onSwipe={(mode, plotIndices) => {
+            setTrayPlot(null);
+            handleAction({
+              type: `batch_${mode}`,
+              plotIndices,
+              ...(mode === 'plant' ? { plantId: selectedSeedId } : {}),
+            });
           }}
-          onTapVisitor={() => {
-            setRadialAnchor(null);
-            setAirshipSub('visitor');
-            setActiveDock('airship');
+          onSwipeStep={(mode, count) => {
+            if (mode === 'harvest') playSkygardenHarvestCombo(Math.min(8, count - 1), mutedRef.current);
+            else play('swipe_tick');
           }}
-          onTapUnlockNext={() => {
-            if (nextTier) handleAction({ type: 'unlock_tier', tierIndex: nextTier.index });
+          onTierSwipe={(dir) => {
+            const next = activeTier + dir;
+            if (next >= 0 && next < seenGarden.unlockedTiers) selectTier(next);
           }}
-          onTapDecorPad={(slot) => {
-            setRadialAnchor(null);
+          onDecorTap={(slot) => {
+            if (visitingNeighbor) return;
             setDecorSlot(slot);
-            setGardenSub('decors');
-            setActiveDock('garden');
+            openShop('decors');
           }}
-          onTapPet={() => {
-            playSkygardenSound('pet_chirp', muted);
-            pushVfx({ kind: 'pet_heart', label: '♥ Vui vẻ!', color: '#fb7185' });
+          onAirshipTap={() => {
+            setAirshipSub('cargo');
+            openDock('airship');
           }}
-          onTapEmptySky={() => {
-            if (radialAnchor) setRadialAnchor(null);
-            else if (activeDock) setActiveDock(null);
+          onVisitorTap={() => {
+            play('visitor_bell');
+            setAirshipSub('visitor');
+            openDock('airship');
+          }}
+          onPetTap={() => play('pet_chirp')}
+          onSkyTap={() => {
+            if (trayPlot !== null) setTrayPlot(null);
+            else setActiveDock(null);
           }}
         />
       </div>
 
       <SkygardenTopHud
-        garden={campaignRun?.garden ?? garden}
-        displayGarden={displayGarden}
+        garden={garden}
+        displayGarden={seenGarden}
         activeTier={activeTier}
         visitingName={visitingNeighbor?.ownerName ?? null}
-        isTimedMode={isTimedMode}
-        remainingSec={remainingSec}
+        match={match}
+        ranking={session.ranking}
+        selfId={session.selfId}
+        hint={hint}
+        remainingSec={session.remainingSec}
         activeCampaignRun={campaignRun}
         muted={muted}
         toast={toast}
         pulsedHud={pulsedHud}
         hudRefs={hudRefs}
-        onExit={handleExit}
-        onExitCampaign={() => setCampaignRun(null)}
-        onLeaveNeighbor={() => setVisitingNeighbor(null)}
-        onToggleMute={() => setMuted((m) => !m)}
+        onFollowHint={followHint}
+        onFinishEarly={finishEarly}
+        onExit={session.exit}
+        onExitCampaign={leaveCampaign}
+        onLeaveNeighbor={leaveNeighbor}
+        onToggleMute={() => {
+          saveSkygardenMuted(!muted);
+          setMuted(!muted);
+        }}
         onOpenGuide={() => setGuideOpen(true)}
         onAction={handleAction}
       />
 
-      <SkygardenBeanstalkRail
-        garden={displayGarden}
-        activeTier={activeTier}
-        isVisitingNeighbor={Boolean(visitingNeighbor)}
-        sheetState={!activeDock ? 'closed' : sheetExpanded ? 'expanded' : 'open'}
-        onSelectTier={(tier) => {
-          setActiveTier(tier);
-          setSelectedPlotIndex(tier * SKYGARDEN_PLOTS_PER_TIER);
-          setRadialAnchor(null);
-        }}
-        onUnlockNextTier={(tier) => handleAction({ type: 'unlock_tier', tierIndex: tier })}
-      />
-
-      {radialAnchor && !visitingNeighbor && (
-        <SkygardenRadialWheel
-          garden={displayGarden}
-          plot={displayGarden.plots[radialAnchor.plotIndex] ?? selectedPlot}
-          anchorX={radialAnchor.x}
-          anchorY={radialAnchor.y}
-          stageWidth={stageRect?.width ?? 390}
-          stageHeight={stageRect?.height ?? 740}
+      {trayPlot !== null && !visitingNeighbor && activeDock === null && (
+        <SkygardenPlotTray
+          key={trayPlot}
+          plotIndex={trayPlot}
+          garden={garden}
+          selectedSeedId={selectedSeedId}
+          busy={false}
+          onSelectSeed={setSelectedSeedId}
           onAction={handleAction}
-          onOpenShopSub={(sub) => {
-            setGardenSub(sub);
-            setActiveDock('garden');
-          }}
-          onClose={() => setRadialAnchor(null)}
+          onOpenShopSubTab={openShop}
+          onClose={() => setTrayPlot(null)}
         />
       )}
 
@@ -613,81 +584,96 @@ export default function SkygardenGameOverlay({
               </button>
             </div>
           </div>
-
           <SkygardenDrawers
             tab={activeDock}
-            garden={campaignRun?.garden ?? garden}
-            selectedPlot={selectedPlot}
+            garden={garden}
+            selectedPlot={seenGarden.plots[selectedPlotIndex] ?? seenGarden.plots[0]}
             activeTier={activeTier}
             initialGardenSub={gardenSub}
             initialAirshipSub={airshipSub}
             initialDecorSlot={decorSlot}
-            neighbors={neighbors}
+            neighbors={isZen && !campaignRun ? session.neighbors : []}
             visitingNeighbor={visitingNeighbor}
-            submittingScore={submittingScore}
-            onAction={handleAction}
-            onVisitNeighbor={(id) => void handleVisitNeighbor(id)}
-            onLeaveNeighbor={() => setVisitingNeighbor(null)}
-            onNeighborInteract={(act, idx) => void handleNeighborInteract(act, idx)}
-            onStartCampaignStage={handleStartCampaignStage}
-            onSaveLeaderboard={!isTimedMode ? () => void handleSubmitSession() : undefined}
+            submittingScore={session.busy}
+            onAction={(action) => {
+              // The seed chosen in the shop is also the one the "Gieo" button and swipes use.
+              if (action.plantId && (action.type === 'plant' || action.type === 'batch_plant')) {
+                setSelectedSeedId(action.plantId);
+              }
+              handleAction(action);
+            }}
+            onVisitNeighbor={(id) => {
+              void session.visitNeighbor(id).then((ok) => {
+                if (!ok) return;
+                selectTier(0);
+                setActiveDock('community');
+              });
+            }}
+            onLeaveNeighbor={leaveNeighbor}
+            onNeighborInteract={(kind, plotIndex) => void session.interactNeighbor(kind, plotIndex)}
+            onStartCampaignStage={isZen && !campaignRun ? startStage : undefined}
+            onSaveLeaderboard={isZen && !campaignRun ? () => void session.saveZenScore() : undefined}
           />
         </aside>
       )}
 
-      <SkygardenBottomDock
-        activeDock={activeDock}
-        badges={dockBadges}
-        onToggleDock={(dock) => {
-          playSkygardenSound('ui_click', muted);
-          setRadialAnchor(null);
-          setActiveDock((prev) => (prev === dock ? null : dock));
-        }}
-      />
+      <div className="sg-bottom-stack">
+        <SkygardenActionBar
+          garden={seenGarden}
+          activeTier={activeTier}
+          isVisiting={visitingNeighbor !== null}
+          selectedSeedId={selectedSeedId}
+          onSelectTier={selectTier}
+          onUnlockTier={(tierIndex) => {
+            if (handleAction({ type: 'unlock_tier', tierIndex })) selectTier(tierIndex);
+          }}
+          onAction={handleAction}
+          onPickSeed={() => {
+            const empty = garden.plots.findIndex(
+              (p, i) => Math.floor(i / SKYGARDEN_PLOTS_PER_TIER) === activeTier && p.potId && !p.plantId,
+            );
+            if (empty >= 0) holdPlot(empty);
+          }}
+        />
+        <SkygardenBottomDock
+          activeDock={activeDock}
+          badges={badges}
+          onToggleDock={(dock) => {
+            play('ui_click');
+            setTrayPlot(null);
+            setActiveDock((prev) => (prev === dock ? null : dock));
+          }}
+        />
+      </div>
 
       <SkygardenOfflineModal
-        summary={offlineSummary}
+        summary={campaignRun ? null : session.offlineSummary}
         onCollectAndClose={() => {
-          if (offlineSummary && offlineSummary.ripePlotIndices.length > 0) {
-            handleAction({ type: 'batch_harvest', plotIndices: offlineSummary.ripePlotIndices });
-          }
-          setOfflineSummary(null);
+          const plotIndices = garden.plots
+            .filter((p) => p.plantId && p.progress >= SKYGARDEN_PROGRESS_MAX)
+            .map((p) => p.plotIndex);
+          session.setOfflineSummary(null);
+          if (plotIndices.length > 0) handleAction({ type: 'batch_harvest', plotIndices });
         }}
-        onCloseOnly={() => setOfflineSummary(null)}
+        onCloseOnly={() => session.setOfflineSummary(null)}
       />
-
       <SkygardenCampaignResultModal
         run={campaignRun}
-        onReplay={() => {
-          if (campaignRun) handleStartCampaignStage(campaignRun.stageId);
-        }}
-        onReturnGarden={() => setCampaignRun(null)}
+        previousStars={session.campaignPrevStars}
+        onStart={startStage}
+        onReturnGarden={leaveCampaign}
       />
-
+      <SkygardenMatchResultModal
+        match={match}
+        ranking={session.ranking}
+        selfId={session.selfId}
+        envelope={session.envelope}
+        rematchOffered={session.rematchOffered}
+        busy={session.busy}
+        onRematch={() => void session.rematch()}
+        onExit={session.exit}
+      />
       <SkygardenVisualGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
-
-      {sessionFinished && (
-        <div className="sg-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="sg-modal-card sg-cozy-modal">
-            <h3 className="sg-modal-title">
-              {roomState?.mode === 'harvest_festival' && !roomState.winnerId
-                ? 'HÒA TRẬN!'
-                : 'TỔNG KẾT VƯỜN MÂY'}
-            </h3>
-            <p className="sg-modal-sub">
-              {`Điểm Thịnh Vượng: ${garden.prosperityScore.toLocaleString('en-US')} · Thu hoạch: ${garden.stats.totalHarvests} · Khinh Khí Cầu: ${garden.stats.airshipsLaunched}`}
-            </p>
-            <div className="sg-modal-actions">
-              <button type="button" className="sg-btn sg-btn--primary" onClick={() => void handleRematch()}>
-                Chơi lại
-              </button>
-              <button type="button" className="sg-btn sg-btn--muted" onClick={handleExit}>
-                Thoát về Sảnh
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

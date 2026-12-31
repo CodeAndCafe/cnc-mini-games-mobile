@@ -254,4 +254,3 @@ export interface CampaignRunState {
   committed: boolean;
 }
 
-export type SkygardenHudTargetKey = 'gold' | 'dust' | 'gems' | 'xp';

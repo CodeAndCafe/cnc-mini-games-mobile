@@ -1,7 +1,7 @@
 import { memo } from 'react';
-import { CAMPAIGN_PROP_SPRITES, SKYGARDEN_UI_ICON_SPRITES } from './skygardenCatalog';
+import { CAMPAIGN_PROP_SPRITES } from './skygardenCatalog';
 import { SkygardenSprite } from './SkygardenSprite';
-import type { CampaignRunState, OfflineCatchupSummary } from './skygardenTypes';
+import type { OfflineCatchupSummary } from './skygardenTypes';
 
 export interface SkygardenOfflineModalProps {
   summary: OfflineCatchupSummary | null;
@@ -75,79 +75,6 @@ export const SkygardenOfflineModal = memo(function SkygardenOfflineModal({
               Để sau
             </button>
           )}
-        </div>
-      </div>
-    </div>
-  );
-});
-
-export interface SkygardenCampaignResultModalProps {
-  run: CampaignRunState | null;
-  onReplay: () => void;
-  onReturnGarden: () => void;
-}
-
-export const SkygardenCampaignResultModal = memo(function SkygardenCampaignResultModal({
-  run,
-  onReplay,
-  onReturnGarden,
-}: SkygardenCampaignResultModalProps) {
-  if (!run || run.phase !== 'finished') return null;
-  const won = run.earnedStars >= 1;
-
-  return (
-    <div className="sg-modal-backdrop" role="dialog" aria-modal="true" aria-label="Kết quả ải Hành Trình">
-      <div className="sg-modal-card sg-cozy-modal">
-        <div className="sg-campaign-stars-big">
-          {[1, 2, 3].map((k) => (
-            <SkygardenSprite
-              key={k}
-              coord={
-                run.earnedStars >= k
-                  ? CAMPAIGN_PROP_SPRITES.star_lit
-                  : CAMPAIGN_PROP_SPRITES.star_empty
-              }
-              size={46}
-            />
-          ))}
-        </div>
-
-        <h3 className="sg-modal-title" style={{ textAlign: 'center' }}>
-          {won
-            ? `HOÀN THÀNH ẢI ${run.stage.id}: ${run.stage.titleVi.toUpperCase()}!`
-            : `CHƯA ĐẠT SAO - ẢI ${run.stage.id}`}
-        </h3>
-
-        <p className="sg-modal-sub" style={{ textAlign: 'center' }}>
-          {`Thịnh Vượng: ${run.metrics.prosperityScore.toLocaleString('en-US')} · Thu hoạch: ${run.metrics.harvests} · Khí Cầu: ${run.metrics.airshipsLaunched}`}
-        </p>
-
-        {won && (
-          <div className="sg-reward-strip" style={{ justifyContent: 'center' }}>
-            <span className="sg-reward-chip">
-              <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_gold} size={16} />
-              <span>{`+${run.stage.firstClearGold}V`}</span>
-            </span>
-            <span className="sg-reward-chip">
-              <SkygardenSprite coord={SKYGARDEN_UI_ICON_SPRITES.icon_stardust} size={16} />
-              <span>{`+${run.stage.firstClearDust} Bụi`}</span>
-            </span>
-            {run.earnedStars === 3 && (
-              <span className="sg-reward-chip">
-                <SkygardenSprite coord={CAMPAIGN_PROP_SPRITES.sky_treasure_chest} size={16} />
-                <span>{`3★ ${run.stage.masteryRewardLabelVi}`}</span>
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="sg-modal-actions">
-          <button type="button" className="sg-btn sg-btn--primary" onClick={onReplay}>
-            Chơi lại ải
-          </button>
-          <button type="button" className="sg-btn sg-btn--success" onClick={onReturnGarden}>
-            Về Vườn Chính
-          </button>
         </div>
       </div>
     </div>

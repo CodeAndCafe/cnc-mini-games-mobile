@@ -159,7 +159,7 @@ export const SkygardenCampaignSheet = memo(function SkygardenCampaignSheet({
                     </div>
                     <button
                       type="button"
-                      disabled={!unlocked}
+                      disabled={!unlocked || !onStartStage}
                       className="sg-btn sg-btn--primary sg-btn--compact"
                       onClick={() => onStartStage?.(st.id)}
                     >

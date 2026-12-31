@@ -19,7 +19,6 @@ import type {
   PlantRarity,
   SkygardenBoosterSpec,
   SkygardenDecorSpec,
-  SkygardenHudTargetKey,
   SkyThemeId,
   StreakRewardSpec,
   VisitorOfferSpec,
@@ -45,7 +44,6 @@ export type {
   PlantRarity,
   SkygardenBoosterSpec,
   SkygardenDecorSpec,
-  SkygardenHudTargetKey,
   SkyThemeId,
   StreakRewardSpec,
   VisitorOfferSpec,
@@ -105,6 +103,8 @@ export const SKYGARDEN_ALL_ASSET_FILES = [
   'boosters-weather-sheet.webp',
   'workshop-exp-sheet.webp',
   'campaign-props-sheet.webp',
+  'scene-props.webp',
+  'shelf.webp',
 ] as const;
 
 export type SkygardenMode = 'zen_garden' | 'harvest_festival' | 'coop_beanstalk';
@@ -454,6 +454,8 @@ export type SkygardenActionType =
 
 export interface SkygardenActionPayload {
   actionId?: string;
+  /** When it was done on the device, for actions sent later. */
+  atSec?: number;
   type: SkygardenActionType;
   plotIndex?: number;
   plotIndices?: number[];
@@ -615,7 +617,15 @@ export interface SkygardenOverlayScoreReport {
   verifiedResult?: GameResultEnvelope;
 }
 
+export interface SkygardenRoomLobby {
+  names: string[];
+  maxPlayers: number;
+  iAmHost: boolean;
+}
+
 export interface SkygardenRoomSnapshot {
+  /** Set only while the room waits to start. */
+  lobby?: SkygardenRoomLobby | null;
   roomId: string;
   roomCode: string;
   status: 'waiting' | 'playing' | 'finished';
