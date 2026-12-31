@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LynxViewElement } from '@lynx-js/web-core/client';
 import { MinigameOverlayHost } from './components/MinigameOverlayHost';
+import { NewYearCelebrationOverlay } from './new-year/NewYearCelebrationOverlay';
 import {
   dismissBootSplashElement,
   getAndroidBridge,
@@ -257,6 +258,15 @@ export function App() {
         boardBackHandlerRef={host.boardBackHandlerRef}
         onBoardScoreUpdated={host.handleBoardScoreUpdated}
         onCloseBoard={host.handleCloseBoard}
+      />
+
+      <NewYearCelebrationOverlay
+        ready={shellState === 'ready'}
+        theme={host.activeTheme}
+        containerMode="viewport"
+        safeAreaTop={host.safeAreaInsets.safeAreaTop}
+        safeAreaBottom={host.safeAreaInsets.safeAreaBottom}
+        bridge={getAndroidBridge()}
       />
     </div>
   );

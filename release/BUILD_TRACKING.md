@@ -2,19 +2,19 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.12 (`versionCode = 13`) - Live on S3
+## v1.0.13 (`versionCode = 14`) - Built & Verified (Ready for S3 Publish)
 
-- **Build Date (UTC)**: `2026-12-30`
-- **Published At (UTC)**: `2026-12-30T18:40:17Z`
-- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.12-release.apk`
+- **Build Date (UTC)**: `2026-12-31`
+- **Published At (UTC)**: `2026-12-31T02:28:25Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.13-release.apk`
 - **Application ID**: `com.codeandcafe.minigames`
 - **Application Label**: `CNC Mini Games`
-- **Version**: `1.0.12` (`versionCode = 13`, visible in Account/Profile UI as `v1.0.12 (build 13)`)
+- **Version**: `1.0.13` (`versionCode = 14`, visible in Account/Profile UI as `v1.0.13 (build 14)`)
 - **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
 - **Baked Production API URL**: `https://api-mini-games.codeandcafe.com`
 - **WebViewAssetLoader Origin**: `https://mini-games.codeandcafe.com/_mobile/`
-- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`, verified HTTP 200 + SHA-256):
-  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.12-release.apk`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.13-release.apk`
   - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
   - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
 - **Authentication**:
@@ -24,22 +24,29 @@ Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.
   - Profile / Logout: `GET /api/users/profile`, `GET /auth/logout`
   - Account Portal: `https://sso.codeandcafe.com/`
 - **Locale**: Vietnamese-only (`vi`)
-- **APK Size**: `8,515,862` bytes (`8.12 MiB`)
-- **SHA-256**: `9cc4560e60936fc09fecf2a18e7e3b8ff6472a0d3270ad475448b73a5f4e7a12`
+- **APK Size**: `8,521,163` bytes (`8.13 MiB`)
+- **SHA-256**: `f4b5c597bca8ab4c1ed1aeca2f405014529922d59fb6c5affa4f8d4ef3f65f2f`
 - **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
 - **Changelog (`vi`)**:
-  - Sửa triệt để lỗi Bot AI không phản hồi trong chế độ Domino và Cờ Vây (áp dụng trực tiếp nước đi AI trên API, bổ sung tự động retry và tự chuyển sang Bot ngoại tuyến mượt mà khi mất kết nối phòng solo).
-  - Cải thiện thao tác Cờ Domino: chạm 1 lần đánh ngay khi mở bàn hoặc quân chỉ khớp 1 đầu, giữ nguyên màn tổng kết điểm cuối ván trước khi sang ván mới.
-  - Reset sạch bộ máy ván đấu khi đổi game hoặc khai cuộc ván mới trên giao diện Mobile WebView.
-- **Offline Assets Bundled**: `199` files (`9920.8 KiB`, including `main.6801dd3529.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `25` JS bundles covering all 12 games including lazy `board-game` chunk `39.3 kB` gzip + CSS `2.8 kB` gzip, plus all `159` `.webp` art assets, `199/199` SHA-256 sync parity)
+  - Ra mắt hiệu ứng Chào Mừng Năm Mới tự động vào ngày 01/01 hằng năm: gạt bỏ năm cũ, lăn số 3D sang năm mới kèm pháo hoa giấy ánh kim rồi tự ẩn mượt mà.
+  - Hỗ trợ đổi nhiều chữ số động theo từng năm (2026 -> 2027, 2029 -> 2030), lưu trạng thái chỉ hiển thị 1 lần mỗi năm kèm nút Bỏ qua và chế độ giảm chuyển động.
+  - Tối ưu hiển thị responsive cho màn hình di động 360px, tương thích chế độ Sáng/Tối và safe-area trên Android.
+- **Offline Assets Bundled**: `199` files (`9939.8 KiB`, including `main.4f03911081.web.bundle`, `1` `.wasm` module `b66aed45d6.module.wasm`, `25` JS bundles covering all 12 games + New Year Intro Overlay, plus all `159` `.webp` art assets, `199/199` SHA-256 sync parity)
 - **Signing**: Release PKCS12 keystore (`cnc-mini-games-release`, `CN=Code and Cafe Mini Games, O=Code and Cafe, C=VN`, RSA-4096, non-debug, APK Signature Scheme v2 + v3 verified at `minSdk 26`, `zipalign -c -p 4` passed)
 - **Gradle Build & Unit Tests (`ghcr.io/cirruslabs/android-sdk:35`)**:
   - Command: `./gradlew --no-daemon clean testReleaseUnitTest lintVitalRelease assembleRelease`
-  - Result: **BUILD SUCCESSFUL** (`testReleaseUnitTest` and `lintVitalRelease` passed, R8 minification & resource shrinking enabled)
-- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.12` / `versionCode=13`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 159 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
+  - Result: **BUILD SUCCESSFUL** (`testReleaseUnitTest` 4/4 passed and `lintVitalRelease` passed, R8 minification & resource shrinking enabled)
+- **APK Verification (`scripts/verify-apk.sh`)**: **21 passed, 0 failed** (package ID, version `1.0.13` / `versionCode=14`, SDK 26/35, label, non-debuggable, permissions, adaptive icons, zipalign, apksigner v2+v3 non-debug, offline assets + 159 `.webp`, `https://api-mini-games.codeandcafe.com` in bundle + DEX, zero `localhost:3001`/stale `games-api`/host-path/secret leaks)
 - **JS/TS/Vitest Gates**:
   - `npm run check`: **PASS** (0 errors across root, `android-web-shell`, `web-preview`)
-  - `npm test`: **PASS** (`48/48` files, `217/217` tests: `test:lynx` 18/18 files, 79/79 tests incl. `appVersion.test.tsx` & `minigameBoard.test.tsx`; `test:shell` 30/30 files, 138/138 tests incl. `boardEngines.test.ts`)
+  - `npm test`: **PASS** (`50/50` files, `229/229` tests: `test:lynx` 18/18 files, 79/79 tests incl. `appVersion.test.tsx`; `test:shell` 32/32 files, 150/150 tests incl. `newYearCelebration.test.tsx`)
+
+## v1.0.12 (`versionCode = 13`) - Superseded
+
+- **Published At (UTC)**: `2026-12-30T18:40:17Z`
+- **APK Size**: `8,515,862` bytes (`8.12 MiB`, Domino & Go AI fix, single-tap Domino play, clean board engine reset)
+- **SHA-256**: `9cc4560e60936fc09fecf2a18e7e3b8ff6472a0d3270ad475448b73a5f4e7a12`
+- **Versioned APK**: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.12-release.apk`
 
 ## v1.0.11 (`versionCode = 12`) - Superseded
 

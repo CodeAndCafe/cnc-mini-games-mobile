@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MinigameOverlayHost } from '../../android-web-shell/src/components/MinigameOverlayHost';
+import { NewYearCelebrationOverlay } from '../../android-web-shell/src/new-year/NewYearCelebrationOverlay';
 import { fallbackStorageSet } from '../../android-web-shell/src/shell/storageAndCache';
 import { PRESET_CANVAS } from '../../android-web-shell/src/shell/themeSurface';
 import { useLynxHostBridge } from '../../android-web-shell/src/shell/useLynxHostBridge';
@@ -207,6 +208,12 @@ export function App() {
               boardBackHandlerRef={host.boardBackHandlerRef}
               onBoardScoreUpdated={host.handleBoardScoreUpdated}
               onCloseBoard={host.handleCloseBoard}
+            />
+
+            <NewYearCelebrationOverlay
+              ready={viewportReady}
+              theme={host.activeTheme}
+              containerMode="contained"
             />
           </div>
         </div>
