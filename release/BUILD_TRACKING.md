@@ -2,7 +2,30 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.15 (`versionCode = 16`) - Built, Verified & Published to S3
+## v1.0.16 (`versionCode = 17`) - Built, Verified & Published to S3
+
+- **Build Date (UTC)**: `2026-12-31`
+- **Published At (UTC)**: `2026-12-31T09:52:18Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.16-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.16` (`versionCode = 17`, visible in Account/Profile UI as `v1.0.16 (build 17)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.16-release.apk`
+  - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
+  - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
+- **APK Size**: `10,021,657` bytes (`9.56 MiB`)
+- **SHA-256**: `4aa3dbf755bedf8fa1d6906c23dfc814944da905b8a9d41c021f98b774f63bbb`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Cập nhật phân quyền đăng nhập thành viên: hiển thị công khai 5 trò chơi cờ truyền thống (Cờ Vua, Cờ Tướng, Cờ Domino, Cờ Vây, Cờ Cá Ngựa HD) và mở khóa trọn bộ kho trò chơi thành viên cùng bảng xếp hạng đầy đủ sau khi đăng nhập tài khoản Code & Cafe.
+  - Tối ưu hiệu năng hiển thị trên Android: giảm vẽ lại khung hình khi nhàn rỗi ở Cờ Cá Ngựa HD cùng các bàn cờ chiến thuật, đồng thời tối ưu bố cục màn hình gọn để tiết kiệm pin và mượt mà hơn.
+  - Nâng cấp cảnh tương tác, bộ điều khiển nhanh và cơ chế đồng bộ dữ liệu thời gian thực cho các chế độ chơi thành viên.
+- **Offline Assets Bundled**: `210` files (`11529.5 KiB`, `210/210` SHA-256 sync parity, `170` mini-game `.webp` art assets)
+- **Gradle & Verification**: `testReleaseUnitTest` + `lintVitalRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**; S3 live HTTP 200 + SHA-256 verified.
+
+## v1.0.15 (`versionCode = 16`) - Superseded
 
 - **Build Date (UTC)**: `2026-12-31`
 - **Published At (UTC)**: `2026-12-31T06:29:19Z`
