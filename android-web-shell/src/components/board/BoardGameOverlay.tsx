@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { acquireArcadeAudio } from '../../lib/arcadeAudio';
 import { verifyBoardMatchResult } from '../../lib/boardResultVerifier';
+import { useBoardPosition } from './boardClock';
 import { playBoardSound } from './boardAudio';
 import {
   fetchBoardRoom,
@@ -256,6 +257,11 @@ export default function BoardGameOverlay({
     (dominoSnap?.outcome as BoardMatchOutcome | null) ??
     (goSnap?.outcome as BoardMatchOutcome | null) ??
     localEngine.localOutcome;
+
+  // The canvases show positions, not clocks: a clock tick must not repaint them.
+  const chessBoard = useBoardPosition(chessSnap);
+  const xiangqiBoard = useBoardPosition(xiangqiSnap);
+  const goBoard = useBoardPosition(goSnap);
 
   const mySideLabel = useMemo(() => {
     if (config.game === 'chess') return mySeatIndex === 1 ? 'black' : 'white';
@@ -626,9 +632,9 @@ export default function BoardGameOverlay({
 
         <section className="bd-stage-wrap" data-flipped={flipped ? 'true' : 'false'}>
           <div className="bd-stage-inner">
-            {config.game === 'chess' && chessSnap ? (
+            {config.game === 'chess' && chessBoard ? (
               <ChessBoardCanvas
-                snapshot={chessSnap}
+                snapshot={chessBoard}
                 mySeatIndex={mySeatIndex}
                 themeSkin={skinId}
                 polarity={config.theme}
@@ -637,9 +643,9 @@ export default function BoardGameOverlay({
                 onAction={(action) => void handleDispatchAction(action)}
                 onPlaySound={(cue) => handlePlaySound(mapCanvasSound(cue))}
               />
-            ) : config.game === 'xiangqi' && xiangqiSnap ? (
+            ) : config.game === 'xiangqi' && xiangqiBoard ? (
               <XiangqiBoardCanvas
-                snapshot={xiangqiSnap}
+                snapshot={xiangqiBoard}
                 mySeatIndex={mySeatIndex}
                 themeSkin={skinId}
                 polarity={config.theme}
@@ -658,9 +664,9 @@ export default function BoardGameOverlay({
                 onAction={(type, payload) => void handleDispatchAction({ type, payload })}
                 onPlaySound={(cue) => handlePlaySound(mapCanvasSound(cue))}
               />
-            ) : config.game === 'go' && goSnap ? (
+            ) : config.game === 'go' && goBoard ? (
               <GoBoardCanvas
-                snapshot={goSnap}
+                snapshot={goBoard}
                 mySeatIndex={mySeatIndex}
                 themeSkin={skinId}
                 polarity={config.theme}

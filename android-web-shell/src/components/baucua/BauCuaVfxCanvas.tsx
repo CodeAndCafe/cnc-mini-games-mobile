@@ -30,6 +30,11 @@ interface Spark {
   kind: 'coin' | 'firework';
 }
 
+/** Speeds are written per 1/60 s step, so scale by real time or 120 Hz phones run twice as fast. */
+const STEP_MS = 1000 / 60;
+/** Falling petals alone only need about 30 fps. */
+const IDLE_FRAME_MS = 30;
+
 const PETAL_COLORS = ['#fde047', '#fda4af', '#fef08a', '#fb7185'];
 const FIREWORK_COLORS = ['#eab308', '#ef4444', '#fef08a', '#fb923c', '#f43f5e'];
 
@@ -39,6 +44,7 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
 
   useEffect(() => {
     if (!burst) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = canvasRef.current;
     const w = canvas?.clientWidth || 360;
     const h = canvas?.clientHeight || 640;
@@ -94,14 +100,16 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
     if (reduceMotion) return;
 
     let rafId = 0;
+    let lastTs = 0;
+    let w = 360;
+    let h = 640;
     let hidden = isDocumentHidden();
     const petals: Petal[] = [];
 
     const resize = () => {
-      const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.floor(rect.width));
-      const h = Math.max(1, Math.floor(rect.height));
+      w = Math.max(1, canvas.clientWidth || 360);
+      h = Math.max(1, canvas.clientHeight || 640);
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -123,20 +131,21 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
       }
     };
 
-    const tick = () => {
+    const tick = (ts: number) => {
       if (hidden) {
         rafId = 0;
         return;
       }
-      resize();
-      const w = canvas.clientWidth || 360;
-      const h = canvas.clientHeight || 640;
+      rafId = window.requestAnimationFrame(tick);
+      if (sparksRef.current.length === 0 && ts - lastTs < IDLE_FRAME_MS) return;
+      const step = lastTs ? Math.min(3, Math.max(0, ts - lastTs) / STEP_MS) : 1;
+      lastTs = ts;
       ctx.clearRect(0, 0, w, h);
 
       for (const p of petals) {
-        p.x += p.vx + Math.sin(p.rot) * 0.2;
-        p.y += p.vy;
-        p.rot += p.vrot;
+        p.x += (p.vx + Math.sin(p.rot) * 0.2) * step;
+        p.y += p.vy * step;
+        p.rot += p.vrot * step;
         if (p.y > h + 12) {
           p.y = -10;
           p.x = Math.random() * w;
@@ -154,11 +163,11 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
 
       const nextSparks: Spark[] = [];
       for (const s of sparksRef.current) {
-        s.life += 1;
+        s.life += step;
         if (s.life >= s.maxLife) continue;
-        s.x += s.vx;
-        s.y += s.vy;
-        s.vy += 0.14;
+        s.x += s.vx * step;
+        s.y += s.vy * step;
+        s.vy += 0.14 * step;
         const alpha = Math.max(0, 1 - s.life / s.maxLife);
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -175,7 +184,6 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
         nextSparks.push(s);
       }
       sparksRef.current = nextSparks;
-      rafId = window.requestAnimationFrame(tick);
     };
 
     const start = () => {
@@ -185,9 +193,13 @@ export function BauCuaVfxCanvas({ burst }: { burst: BauCuaVfxBurst | null }) {
       hidden = isHidden;
       if (!hidden) start();
     });
+    resize();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    observer?.observe(canvas);
     start();
 
     return () => {
+      observer?.disconnect();
       unsub();
       if (rafId) window.cancelAnimationFrame(rafId);
     };

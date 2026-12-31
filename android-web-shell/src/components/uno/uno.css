@@ -202,6 +202,14 @@
 .uno-seat--ko { opacity: 0.56; filter: grayscale(0.75); }
 .uno-seat--mercy-danger {
   border-color: #ef4444;
+}
+.uno-seat--mercy-danger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.78);
   animation: uno-mercy-pulse 1s ease-in-out infinite;
 }
 
@@ -688,6 +696,6 @@
 @keyframes uno-panic-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes uno-stack-bounce { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.06); } }
 @keyframes uno-mercy-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45); }
-  50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.78); }
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }

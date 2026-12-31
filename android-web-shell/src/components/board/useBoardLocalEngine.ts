@@ -7,6 +7,7 @@ import type {
   ChessSnapshot,
   XiangqiSnapshot,
 } from './boardTypes';
+import { createSnapshotCache } from './boardClock';
 import {
   applyLocalChessAction,
   chooseLocalChessAIMove,
@@ -111,21 +112,26 @@ export function useBoardLocalEngine({
     }
   }, [chessLocal, config, dominoLocal, enabled, goLocal, xiangqiLocal]);
 
+  const [snapshots] = useState(() => ({
+    chess: createSnapshotCache(getChessSnapshot),
+    xiangqi: createSnapshotCache(getXiangqiSnapshot),
+    go: createSnapshotCache(getGoSnapshot),
+  }));
   const chessSnap = useMemo(
-    () => (enabled && chessLocal ? getChessSnapshot(chessLocal) : null),
-    [chessLocal, enabled],
+    () => (enabled && chessLocal ? snapshots.chess(chessLocal) : null),
+    [chessLocal, enabled, snapshots],
   );
   const xiangqiSnap = useMemo(
-    () => (enabled && xiangqiLocal ? getXiangqiSnapshot(xiangqiLocal) : null),
-    [enabled, xiangqiLocal],
+    () => (enabled && xiangqiLocal ? snapshots.xiangqi(xiangqiLocal) : null),
+    [enabled, snapshots, xiangqiLocal],
   );
   const dominoSnap = useMemo(
     () => (enabled && dominoLocal ? getDominoSnapshot(dominoLocal, 0) : null),
     [dominoLocal, enabled],
   );
   const goSnap = useMemo(
-    () => (enabled && goLocal ? getGoSnapshot(goLocal) : null),
-    [enabled, goLocal],
+    () => (enabled && goLocal ? snapshots.go(goLocal) : null),
+    [enabled, goLocal, snapshots],
   );
 
   const localOutcome: BoardMatchOutcome | null =
@@ -236,7 +242,7 @@ export function useBoardLocalEngine({
       if (config.game === 'chess') {
         setChessLocal((prev) => {
           if (!prev || prev.outcome) return prev;
-          const next = cloneLocalChessGame(prev);
+          const next = { ...prev, timeLeftMs: { ...prev.timeLeftMs } };
           const active = next.turn;
           next.timeLeftMs[active] = Math.max(0, next.timeLeftMs[active] - 1000);
           if (next.timeLeftMs[active] <= 0) {
@@ -255,7 +261,7 @@ export function useBoardLocalEngine({
       } else if (config.game === 'xiangqi') {
         setXiangqiLocal((prev) => {
           if (!prev || prev.outcome) return prev;
-          const next = cloneLocalXiangqiGame(prev);
+          const next = { ...prev, timeLeftMs: { ...prev.timeLeftMs } };
           const active = next.turn;
           next.timeLeftMs[active] = Math.max(0, next.timeLeftMs[active] - 1000);
           if (next.timeLeftMs[active] <= 0) {

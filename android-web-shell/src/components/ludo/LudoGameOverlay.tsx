@@ -338,6 +338,7 @@ export function LudoGameOverlay({
     if (cameraMode === '3d') return;
     let rafId = 0;
     let lastTs = 0;
+    let lastDrawTs = 0;
     const frame = (ts: number) => {
       rafId = window.requestAnimationFrame(frame);
       if (isDocumentHidden()) {
@@ -363,6 +364,17 @@ export function LudoGameOverlay({
       if (wasDiceActive !== Boolean(timelineRef.current.activeDice)) {
         setHudTick((t) => t + 1);
       }
+
+      // Nothing moves while waiting for a player, so soft pulses at about 30 fps are enough.
+      const tl = timelineRef.current;
+      const idle =
+        !wasDiceActive &&
+        !isLudoTimelineBusy(tl) &&
+        !tl.victoryFireworksActive &&
+        tl.shakeTimer <= 0 &&
+        tl.particles.length + tl.callouts.length + tl.stairFlashes.length === 0;
+      if (idle && ts - lastDrawTs < 30) return;
+      lastDrawTs = ts;
 
       if (canvas && ctx) {
         metricsRef.current = renderLudoFrame(
