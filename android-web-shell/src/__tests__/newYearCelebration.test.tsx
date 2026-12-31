@@ -4,12 +4,9 @@ import path from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NewYearCelebrationOverlay } from '../new-year/NewYearCelebrationOverlay';
+import { NEW_YEAR_NORMAL_TIMINGS, NEW_YEAR_REDUCED_TIMINGS } from '../new-year/newYearTimeline';
 import {
-  NEW_YEAR_TIMELINE_MS,
-  NewYearCelebrationOverlay,
-} from '../new-year/NewYearCelebrationOverlay';
-import {
-  buildDigitReelSequence,
   computeYearTransition,
   getNewYearStorageKey,
   hasSeenNewYearCelebration,
@@ -81,11 +78,6 @@ describe('Annual January 1st New Year Celebration (Pure Logic & Storage)', () =>
     const t2100 = computeYearTransition(2100);
     expect(t2100.oldYear).toBe(2099);
     expect(t2100.digits.filter((d) => d.changed).map((d) => d.index)).toEqual([1, 2, 3]);
-
-    const reel = buildDigitReelSequence('6', '7');
-    expect(reel[0]).toBe('6');
-    expect(reel[reel.length - 1]).toBe('7');
-    expect(reel.length).toBeGreaterThanOrEqual(11);
   });
 
   it('parses preview query params without touching localStorage', () => {
@@ -173,6 +165,16 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
     resetNewYearMemoryCacheForTest();
   });
 
+  const status = () => container.querySelector('[data-testid="new-year-status"]')?.textContent;
+  /** Digits as text. The unchanged zero is drawn as the eclipse. */
+  const shownDigits = () =>
+    Array.from(container.querySelectorAll('.cnc-ny-digit')).map((el) => el.textContent);
+  /** The timeline starts after two painted frames. */
+  const paintFirstFrames = () =>
+    act(() => {
+      vi.advanceTimersByTime(40);
+    });
+
   it('stays completely unmounted on Dec 31 and Jan 2', () => {
     act(() => {
       root!.render(
@@ -204,48 +206,60 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
     const overlay = () =>
       container.querySelector('[data-testid="new-year-celebration-overlay"]') as HTMLElement | null;
 
-    // Stage 1: enter (marks seen immediately)
+    // Stage 1: enter
     expect(overlay()).not.toBeNull();
     expect(overlay()?.getAttribute('data-stage')).toBe('enter');
     expect(overlay()?.getAttribute('data-old-year')).toBe('2026');
     expect(overlay()?.getAttribute('data-new-year')).toBe('2027');
-    expect(container.querySelector('[data-testid="new-year-pill"]')?.textContent).toBe('Tạm biệt 2026');
+    expect(status()).toBe('Tạm biệt 2026');
+    expect(shownDigits()).toEqual(['2', '2', '6']);
+
+    // Marked seen as soon as it is on screen
+    paintFirstFrames();
     expect(window.localStorage.getItem('cnc_new_year_celebration_seen_2027')).toBe('1');
 
     // Stage 2: sweep
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.sweepStart);
+      vi.advanceTimersByTime(NEW_YEAR_NORMAL_TIMINGS.sweepAtMs);
     });
     expect(overlay()?.getAttribute('data-stage')).toBe('sweep');
 
-    // Stage 3: roll + confetti
+    // Stage 3: roll. The old line and digit are gone before new ones arrive
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.rollStart - NEW_YEAR_TIMELINE_MS.sweepStart);
+      vi.advanceTimersByTime(NEW_YEAR_NORMAL_TIMINGS.rollAtMs - NEW_YEAR_NORMAL_TIMINGS.sweepAtMs);
     });
     expect(overlay()?.getAttribute('data-stage')).toBe('roll');
-    expect(container.querySelectorAll('.ny-confetti').length).toBeGreaterThanOrEqual(12);
+    expect(status()).toBe('');
+    expect(shownDigits()).toEqual(['2', '2', '7']);
 
     // Stage 4: celebrate (Vietnamese copy strictly)
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.celebrateStart - NEW_YEAR_TIMELINE_MS.rollStart);
+      vi.advanceTimersByTime(
+        NEW_YEAR_NORMAL_TIMINGS.celebrateAtMs - NEW_YEAR_NORMAL_TIMINGS.rollAtMs,
+      );
     });
     expect(overlay()?.getAttribute('data-stage')).toBe('celebrate');
     expect(container.querySelector('[data-testid="new-year-greeting"]')?.textContent).toContain(
-      'Chúc Mừng Năm Mới 2027!',
+      'Chúc Mừng Năm Mới 2027',
     );
+    expect(status()).toBe('Chào 2027');
     expect(container.querySelector('[data-testid="new-year-greeting"]')?.textContent).toContain(
       'Bùng nổ ván đấu mới cùng Code & Cafe Mini-Games',
     );
 
     // Stage 5: exit
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.exitStart - NEW_YEAR_TIMELINE_MS.celebrateStart);
+      vi.advanceTimersByTime(
+        NEW_YEAR_NORMAL_TIMINGS.exitAtMs - NEW_YEAR_NORMAL_TIMINGS.celebrateAtMs,
+      );
     });
     expect(overlay()?.getAttribute('data-stage')).toBe('exit');
 
     // Clean auto-unmount
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.unmountAt - NEW_YEAR_TIMELINE_MS.exitStart + 20);
+      vi.advanceTimersByTime(
+        NEW_YEAR_NORMAL_TIMINGS.unmountAtMs - NEW_YEAR_NORMAL_TIMINGS.exitAtMs,
+      );
     });
     expect(overlay()).toBeNull();
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -275,13 +289,18 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
 
     const ov = container.querySelector('[data-testid="new-year-celebration-overlay"]');
     expect(ov).not.toBeNull();
-    expect(ov?.className).toContain('ny-overlay--light');
-    expect(ov?.className).toContain('ny-overlay--contained');
+    expect(ov?.className).toContain('cnc-ny-overlay--light');
+    expect(ov?.className).toContain('cnc-ny-overlay--contained');
     expect(ov?.getAttribute('data-preview')).toBe('true');
-    expect(container.querySelector('[data-testid="new-year-digit-0"]')?.getAttribute('data-changed')).toBe('false');
-    expect(container.querySelector('[data-testid="new-year-digit-1"]')?.getAttribute('data-changed')).toBe('false');
-    expect(container.querySelector('[data-testid="new-year-digit-2"]')?.getAttribute('data-changed')).toBe('true');
-    expect(container.querySelector('[data-testid="new-year-digit-3"]')?.getAttribute('data-changed')).toBe('true');
+    expect(container.querySelector('[data-testid="new-year-digit-0"]')?.getAttribute('data-ny-changed')).toBe('false');
+    expect(container.querySelector('[data-testid="new-year-digit-1"]')?.getAttribute('data-ny-changed')).toBe('false');
+    expect(container.querySelector('[data-testid="new-year-digit-2"]')?.getAttribute('data-ny-changed')).toBe('true');
+    expect(container.querySelector('[data-testid="new-year-digit-3"]')?.getAttribute('data-ny-changed')).toBe('true');
+    paintFirstFrames();
+    act(() => {
+      vi.advanceTimersByTime(NEW_YEAR_NORMAL_TIMINGS.rollAtMs);
+    });
+    expect(shownDigits()).toEqual(['2', '3', '0']);
     expect(window.localStorage.getItem('cnc_new_year_celebration_seen_2030')).toBeNull();
   });
 
@@ -297,7 +316,7 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
       );
     });
 
-    const skipBtn = container.querySelector('[data-testid="new-year-skip-btn"]') as HTMLButtonElement;
+    const skipBtn = container.querySelector('[data-testid="new-year-skip-button"]') as HTMLButtonElement;
     expect(skipBtn).not.toBeNull();
     expect(skipBtn.textContent?.trim()).toBe('Bỏ qua');
 
@@ -308,7 +327,7 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
       container.querySelector('[data-testid="new-year-celebration-overlay"]')?.getAttribute('data-stage'),
     ).toBe('exit');
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.skipExitDuration + 20);
+      vi.advanceTimersByTime(NEW_YEAR_NORMAL_TIMINGS.manualExitMs);
     });
     expect(container.querySelector('[data-testid="new-year-celebration-overlay"]')).toBeNull();
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -329,12 +348,12 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
       container.querySelector('[data-testid="new-year-celebration-overlay"]')?.getAttribute('data-stage'),
     ).toBe('exit');
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.skipExitDuration + 20);
+      vi.advanceTimersByTime(NEW_YEAR_NORMAL_TIMINGS.manualExitMs);
     });
     expect(container.querySelector('[data-testid="new-year-celebration-overlay"]')).toBeNull();
   });
 
-  it('respects prefers-reduced-motion with short 2.2s gentle crossfade and enforces zero forbidden glyphs/hex', () => {
+  it('respects prefers-reduced-motion with a single calm change and enforces zero forbidden glyphs/hex', () => {
     mockReducedMotion(true);
     const onComplete = vi.fn();
 
@@ -351,12 +370,21 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
     const ov = container.querySelector('[data-testid="new-year-celebration-overlay"]');
     expect(ov).not.toBeNull();
     expect(ov?.getAttribute('data-reduced-motion')).toBe('true');
+    expect(ov?.getAttribute('data-stage')).toBe('enter');
+    expect(status()).toBe('Tạm biệt 2026');
+
+    paintFirstFrames();
+    act(() => {
+      vi.advanceTimersByTime(NEW_YEAR_REDUCED_TIMINGS.celebrateAtMs);
+    });
     expect(ov?.getAttribute('data-stage')).toBe('celebrate');
-    expect(container.querySelector('.ny-confetti-layer')).toBeNull();
-    expect(container.querySelector('.ny-swipe-blade')).toBeNull();
+    expect(status()).toBe('Chào 2027');
+    expect(shownDigits()).toEqual(['2', '2', '7']);
 
     act(() => {
-      vi.advanceTimersByTime(NEW_YEAR_TIMELINE_MS.reducedExitStart);
+      vi.advanceTimersByTime(
+        NEW_YEAR_REDUCED_TIMINGS.exitAtMs - NEW_YEAR_REDUCED_TIMINGS.celebrateAtMs,
+      );
     });
     expect(
       container.querySelector('[data-testid="new-year-celebration-overlay"]')?.getAttribute('data-stage'),
@@ -364,7 +392,7 @@ describe('NewYearCelebrationOverlay DOM Lifecycle, Multi-Digit Rollover, Dismiss
 
     act(() => {
       vi.advanceTimersByTime(
-        NEW_YEAR_TIMELINE_MS.reducedUnmountAt - NEW_YEAR_TIMELINE_MS.reducedExitStart + 20,
+        NEW_YEAR_REDUCED_TIMINGS.unmountAtMs - NEW_YEAR_REDUCED_TIMINGS.exitAtMs,
       );
     });
     expect(container.querySelector('[data-testid="new-year-celebration-overlay"]')).toBeNull();

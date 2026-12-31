@@ -77,20 +77,6 @@ export function computeYearTransition(newYear: number): YearTransition {
   };
 }
 
-export function buildDigitReelSequence(oldDigit: string, newDigit: string): string[] {
-  const start = Number.parseInt(oldDigit, 10);
-  const end = Number.parseInt(newDigit, 10);
-  if (Number.isNaN(start) || Number.isNaN(end)) {
-    return [oldDigit, newDigit];
-  }
-  const steps = ((end - start + 10) % 10) + 10;
-  const reel: string[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    reel.push(String((start + i) % 10));
-  }
-  return reel;
-}
-
 export function getNewYearStorageKey(newYear: number): string {
   return `${NEW_YEAR_STORAGE_KEY_PREFIX}${Math.trunc(newYear)}`;
 }

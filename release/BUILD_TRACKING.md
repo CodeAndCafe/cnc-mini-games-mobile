@@ -2,7 +2,29 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.16 (`versionCode = 17`) - Built, Verified & Published to S3
+## v1.0.17 (`versionCode = 18`) - Built, Verified & Published to S3
+
+- **Build Date (UTC)**: `2026-12-31`
+- **Published At (UTC)**: `2026-12-31T18:41:53Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.17-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.17` (`versionCode = 18`, visible in Account/Profile UI as `v1.0.17 (build 18)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.17-release.apk`
+  - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
+  - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
+- **APK Size**: `10,408,081` bytes (`9.93 MiB`)
+- **SHA-256**: `6b4b2dcb3b7adbd37fd48d3c8fcc47c20ecd3c61919cc11d3c2a5ff2e84d677b`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Làm mới màn chào năm mới: số 0 là nhật thực, có bản sáng và tối riêng, đồng bộ với web.
+  - Dòng tạm biệt và lời chào hiện lần lượt. Vẫn bỏ qua được bất cứ lúc nào.
+- **Offline Assets Bundled**: `213` files (`213/213` SHA-256 sync parity, `170` mini-game `.webp` art assets)
+- **Gradle & Verification**: `testReleaseUnitTest` + `lintVitalRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**; S3 live HTTP 200 + SHA-256 verified.
+
+## v1.0.16 (`versionCode = 17`) - Superseded
 
 - **Build Date (UTC)**: `2026-12-31`
 - **Published At (UTC)**: `2026-12-31T09:52:18Z`
