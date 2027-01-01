@@ -2,7 +2,23 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.17 (`versionCode = 18`) - Built, Verified & Published to S3
+## v1.0.18 (`versionCode = 19`) - Built & Verified
+
+- **Build Date (UTC)**: `2027-01-01`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.18-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.18` (`versionCode = 19`, visible in Account/Profile UI as `v1.0.18 (build 19)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **APK Size**: `10,426,078` bytes (`9.94 MiB`)
+- **SHA-256**: `db9a72d5540928a28e79fc82b72f8a41323c797585128277534b8200c46e2aae`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Nâng cấp toàn bộ framework và thư viện lõi lên bản mới nhất: ReactLynx 0.130, Rsbuild 2.4, TypeScript 6.0, AGP 8.9.3, Kotlin 2.1.21 và AndroidX mới nhất.
+  - Đồng bộ ổn định với web arcade React 19 + Tailwind CSS 4 và Go 1.27 API.
+- **Gradle & Verification**: `testReleaseUnitTest` + `lintRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**.
+
+## v1.0.17 (`versionCode = 18`) - Superseded
 
 - **Build Date (UTC)**: `2026-12-31`
 - **Published At (UTC)**: `2026-12-31T18:41:53Z`

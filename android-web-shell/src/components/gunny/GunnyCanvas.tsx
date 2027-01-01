@@ -917,7 +917,11 @@ export function GunnyCanvas({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Synthetic pointer events may not have an active pointer id
+    }
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {

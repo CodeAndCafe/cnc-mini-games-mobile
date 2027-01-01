@@ -569,7 +569,11 @@ export function GunnyHud({
             data-testid="gunny-fire-btn"
             onPointerDown={(e) => {
               if (!canAct) return;
-              e.currentTarget.setPointerCapture?.(e.pointerId);
+              try {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+              } catch {
+                // Synthetic pointer events (e.g. jsdom 31+) may not have an active pointer id
+              }
               onStartCharge();
             }}
             onPointerUp={() => {
