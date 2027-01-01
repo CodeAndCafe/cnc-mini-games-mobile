@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { LynxViewElement } from '@lynx-js/web-core/client';
@@ -69,8 +70,12 @@ import { useLynxHostBridge, type LynxHostBridgeBaseProps } from '../shell/useLyn
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-const GOLDEN_VECTORS_PATH =
-  'D:\\NFCNCProjects\\cnc-mini-games\\cnc-mini-games-api\\internal\\minigame\\skygarden\\testdata\\skygarden_golden_vectors.json';
+// Copy of the file the Go engine tests export, so CI can read it without the API repo.
+const GOLDEN_VECTORS_PATH = path.resolve(__dirname, 'testdata/skygarden_golden_vectors.json');
+const API_GOLDEN_VECTORS_PATH = path.resolve(
+  __dirname,
+  '../../../../cnc-mini-games-api/internal/minigame/skygarden/testdata/skygarden_golden_vectors.json',
+);
 
 interface GoldenPlotSnapshot {
   plotIndex: number;
@@ -137,6 +142,11 @@ function nextLcg(state: { v: number }): number {
 }
 
 describe('Sky Garden 2.0 Deterministic Simulation, Go v2 Golden Vectors Parity, Hydration & 520x72h Fuzz', () => {
+  it.skipIf(!fs.existsSync(API_GOLDEN_VECTORS_PATH))('keeps the golden vectors identical to the Go export', () => {
+    const read = (file: string): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(read(GOLDEN_VECTORS_PATH)).toEqual(read(API_GOLDEN_VECTORS_PATH));
+  });
+
   it('achieves bit-exact 0-drift parity against Go v2 skygarden_golden_vectors.json (5 seeds + 48->80 hydration)', () => {
     expect(fs.existsSync(GOLDEN_VECTORS_PATH), `Missing ${GOLDEN_VECTORS_PATH}`).toBe(true);
     const golden = JSON.parse(fs.readFileSync(GOLDEN_VECTORS_PATH, 'utf8')) as GoldenVectorsFile;
