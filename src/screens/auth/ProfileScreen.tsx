@@ -30,6 +30,7 @@ import {
 } from '../../api/client';
 import { LynxInput } from '../../components/LynxInput';
 import { NavIcon } from '../../components/NavIcons';
+import { checkAppUpdate } from '../../lib/appUpdate';
 import { APP_DISPLAY_NAME, APP_VERSION_LABEL } from '../../lib/appVersion';
 import { RANK_TIER_VISUALS } from '../../lib/rankTier';
 import { useApp } from '../../store/AppContext';
@@ -593,7 +594,13 @@ export function ProfileScreen() {
                   leading={<AccountRowIcon name="info" />}
                   title={t('pages.profile.appVersion')}
                   subtitle={`${APP_DISPLAY_NAME} ${APP_VERSION_LABEL}`}
-                  staticRow
+                  trailing={
+                    <text className="account-row-action-text">{t('pages.profile.checkUpdate')}</text>
+                  }
+                  onTap={() => {
+                    'background only';
+                    checkAppUpdate();
+                  }}
                 />
               </AccountGroupCard>
             </>
@@ -754,7 +761,13 @@ export function ProfileScreen() {
                     leading={<AccountRowIcon name="info" />}
                     title={t('pages.profile.appVersion')}
                     subtitle={`${APP_DISPLAY_NAME} ${APP_VERSION_LABEL}`}
-                    staticRow
+                    trailing={
+                      <text className="account-row-action-text">{t('pages.profile.checkUpdate')}</text>
+                    }
+                    onTap={() => {
+                      'background only';
+                      checkAppUpdate();
+                    }}
                   />
                 </AccountGroupCard>
               </AccountSection>

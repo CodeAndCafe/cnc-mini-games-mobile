@@ -2,7 +2,29 @@
 
 Release binaries (`release/*.apk`) and local dry-run manifests (`release/latest.json`) are excluded from git via `.gitignore`; this file and `SHA256SUMS.txt` track verified release builds.
 
-## v1.0.18 (`versionCode = 19`) - Built & Verified
+## v1.0.19 (`versionCode = 20`) - Published & Verified
+
+- **Build Date (UTC)**: `2027-01-01`
+- **Published At (UTC)**: `2027-01-01T16:36:18Z`
+- **APK Artifact (local)**: `release/cnc-mini-games-v1.0.19-release.apk`
+- **Application ID**: `com.codeandcafe.minigames`
+- **Application Label**: `CNC Mini Games`
+- **Version**: `1.0.19` (`versionCode = 20`, visible in Account/Profile UI as `v1.0.19 (build 20)`)
+- **SDK Levels**: `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`
+- **S3 Distribution Targets** (shared `cnc-blog` bucket, prefix `releases/android/mini-games`):
+  - Versioned APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-v1.0.19-release.apk`
+  - Stable Latest APK: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/cnc-mini-games-latest.apk`
+  - Release Manifest: `https://s3.codeandcafe.com/cnc-blog/releases/android/mini-games/latest.json`
+- **APK Size**: `10,464,190` bytes (`9.98 MiB`)
+- **SHA-256**: `e427d8266ec31f460bba60823f885fad761fa5d0517c2762076a01529d45e0b7`
+- **Signer SHA-256**: `6b48a12740a263cbd4002ba74d7b5562f179caa9fb4a87d0078b590d2252317f`
+- **Changelog (`vi`)**:
+  - Ứng dụng tự báo khi có phiên bản mới và cho xem trước những gì thay đổi.
+  - Chạm vào số phiên bản trong Tài khoản để kiểm tra bản mới bất cứ lúc nào.
+- **Offline Assets Bundled**: `216` files (`216/216` SHA-256 sync parity)
+- **Gradle & Verification**: `testDebugUnitTest` + `testReleaseUnitTest` + `lintVitalRelease` + `assembleRelease` BUILD SUCCESSFUL; `scripts/verify-apk.sh`: **21 passed, 0 failed**; S3 live HTTP 200 + SHA-256 verified.
+
+## v1.0.18 (`versionCode = 19`) - Superseded (not published)
 
 - **Build Date (UTC)**: `2027-01-01`
 - **APK Artifact (local)**: `release/cnc-mini-games-v1.0.18-release.apk`

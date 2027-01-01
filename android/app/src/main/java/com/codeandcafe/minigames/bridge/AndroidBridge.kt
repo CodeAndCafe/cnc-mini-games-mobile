@@ -28,6 +28,9 @@ class AndroidBridge(
     private val hasNativeSplash: Boolean = false,
     private val readNativeSplashVisible: () -> Boolean = { hasNativeSplash },
     private val onWebReady: () -> Unit = {},
+    private val onCheckAppUpdate: () -> Boolean = { false },
+    private val onStartAppUpdate: () -> Boolean = { false },
+    private val onSnoozeAppUpdate: () -> Boolean = { false },
 ) {
 
     @JavascriptInterface
@@ -201,6 +204,17 @@ class AndroidBridge(
 
     @JavascriptInterface
     fun isNativeSplashVisible(): Boolean = readNativeSplashVisible()
+
+    /** Looks for a newer version now and always answers through `window.__cncAppUpdate`. */
+    @JavascriptInterface
+    fun checkAppUpdate(): Boolean = onCheckAppUpdate()
+
+    /** Opens the download of the version the native side verified. No address comes from JS. */
+    @JavascriptInterface
+    fun startAppUpdate(): Boolean = onStartAppUpdate()
+
+    @JavascriptInterface
+    fun snoozeAppUpdate(): Boolean = onSnoozeAppUpdate()
 
     @JavascriptInterface
     fun notifyWebReady() {

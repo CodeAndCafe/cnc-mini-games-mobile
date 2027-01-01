@@ -1,5 +1,8 @@
 package com.codeandcafe.minigames
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -8,14 +11,25 @@ import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
+import com.codeandcafe.minigames.update.AppUpdateController
+import com.codeandcafe.minigames.update.AppUpdateNotifier
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var vault: SecurePrefsVault
     private lateinit var webViewHost: MobileWebViewHost
     private lateinit var ssoDialogController: RauthySsoDialogController
+    private lateinit var appUpdateController: AppUpdateController
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            // Either answer is final: new versions are still offered inside the app.
+        }
 
     @Volatile
     private var isActivityResumed: Boolean = false
@@ -59,6 +73,14 @@ class MainActivity : AppCompatActivity() {
             },
         )
 
+        appUpdateController = AppUpdateController(
+            activity = this,
+            dispatchToWeb = { updateJson -> webViewHost.dispatchAppUpdate(updateJson) },
+        )
+        if (intent?.action == AppUpdateNotifier.ACTION_OPEN_UPDATE && savedInstanceState == null) {
+            appUpdateController.onOpenRequested()
+        }
+
         webViewHost = MobileWebViewHost(
             activity = this,
             vault = vault,
@@ -75,6 +97,13 @@ class MainActivity : AppCompatActivity() {
             onOpenRauthySso = { url ->
                 ssoDialogController.open(url)
             },
+            onWebReadyExtra = {
+                appUpdateController.onWebReady()
+                requestNotificationPermissionOnce()
+            },
+            onCheckAppUpdate = { appUpdateController.checkNow() },
+            onStartAppUpdate = { appUpdateController.startDownload() },
+            onSnoozeAppUpdate = { appUpdateController.snooze() },
         )
 
         val rootContainer = webViewHost.installRootViews()
@@ -204,6 +233,43 @@ class MainActivity : AppCompatActivity() {
         webViewHost.onResume()
         webViewHost.dispatchAppResumed()
         webViewHost.dispatchAppForegroundChanged(true)
+        appUpdateController.onResume()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == AppUpdateNotifier.ACTION_OPEN_UPDATE) {
+            appUpdateController.onOpenRequested()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isStartedForUser.set(true)
+    }
+
+    override fun onStop() {
+        isStartedForUser.set(false)
+        super.onStop()
+    }
+
+    /** Asked a single time, right after the first start, so it never interrupts a game later. */
+    private fun requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (isFinishing || isDestroyed || !isActivityResumed) return
+        if (vault.wasNotificationPermissionAsked()) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return
+        vault.markNotificationPermissionAsked()
+        try {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } catch (_: Throwable) {
+            // The in-app notice does not need this permission.
+        }
     }
 
     override fun onPause() {
@@ -228,6 +294,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private val isStartedForUser = AtomicBoolean(false)
+
+        /** True while the app is on screen, so the in-app notice can replace a notification. */
+        internal fun isVisibleToUser(): Boolean = isStartedForUser.get()
+
         internal fun isTrustedRauthyStartUrl(rawUrl: String): Boolean =
             RauthySsoDialogController.isTrustedRauthyStartUrl(rawUrl)
     }

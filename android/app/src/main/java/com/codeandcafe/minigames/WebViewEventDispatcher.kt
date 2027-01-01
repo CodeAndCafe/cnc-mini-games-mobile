@@ -108,6 +108,16 @@ internal class WebViewEventDispatcher(
         }
     }
 
+    fun dispatchAppUpdate(updateJson: String) {
+        val quotedJson = JSONObject.quote(updateJson)
+        activity.runOnUiThread {
+            getWebView()?.evaluateJavascript(
+                "window.__cncAppUpdate && window.__cncAppUpdate($quotedJson)",
+                null,
+            )
+        }
+    }
+
     fun dispatchSystemThemeChanged(systemTheme: String) {
         val quotedTheme = JSONObject.quote(systemTheme)
         getWebView()?.evaluateJavascript(

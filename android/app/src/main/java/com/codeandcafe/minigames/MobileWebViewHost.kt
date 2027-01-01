@@ -31,6 +31,10 @@ class MobileWebViewHost(
     private val getIsForeground: () -> Boolean,
     private val onCanGoBackChanged: (Boolean) -> Unit,
     private val onOpenRauthySso: (String) -> Unit,
+    private val onWebReadyExtra: () -> Unit = {},
+    private val onCheckAppUpdate: () -> Boolean = { false },
+    private val onStartAppUpdate: () -> Boolean = { false },
+    private val onSnoozeAppUpdate: () -> Boolean = { false },
 ) {
     lateinit var rootContainer: FrameLayout
         private set
@@ -245,6 +249,8 @@ class MobileWebViewHost(
 
     fun dispatchAppResumed() = eventDispatcher.dispatchAppResumed()
 
+    fun dispatchAppUpdate(updateJson: String) = eventDispatcher.dispatchAppUpdate(updateJson)
+
     fun dispatchAppForegroundChanged(isForeground: Boolean) =
         eventDispatcher.dispatchAppForegroundChanged(isForeground)
 
@@ -382,7 +388,13 @@ class MobileWebViewHost(
             onHideKeyboardKeepingFocus = { hideKeyboard(clearWebViewFocus = false) },
             hasNativeSplash = true,
             readNativeSplashVisible = { overlaysController.isSplashVisible() },
-            onWebReady = { dismissSplashOverlay(immediate = false) },
+            onWebReady = {
+                dismissSplashOverlay(immediate = false)
+                activity.runOnUiThread { onWebReadyExtra() }
+            },
+            onCheckAppUpdate = onCheckAppUpdate,
+            onStartAppUpdate = onStartAppUpdate,
+            onSnoozeAppUpdate = onSnoozeAppUpdate,
         )
     }
 

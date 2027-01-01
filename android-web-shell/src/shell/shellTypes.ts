@@ -36,6 +36,9 @@ export interface ExtendedAndroidBridge extends NativeAndroidBridge {
   isNativeSplashVisible?: () => boolean;
   notifyWebReady?: () => void;
   getSafeAreaInsetsJson?: () => string;
+  checkAppUpdate?: () => boolean;
+  startAppUpdate?: () => boolean;
+  snoozeAppUpdate?: () => boolean;
 }
 
 export type InitialPostListCachePayload = {
@@ -98,6 +101,7 @@ declare global {
       progress?: number,
     ) => void;
     __cncAppResumed?: () => void;
+    __cncAppUpdate?: (updateJson: string) => void;
     __cncAppForegroundChanged?: (isForeground: boolean) => void;
     __CNC_KEYBOARD_HEIGHT_DP__?: number;
     __CNC_IME_LIVE_HEIGHT_DP__?: number;

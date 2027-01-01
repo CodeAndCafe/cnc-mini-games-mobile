@@ -15,8 +15,16 @@ import { BUNDLE_URL, type ShellState } from './shell/shellTypes';
 import { PRESET_CANVAS } from './shell/themeSurface';
 import { useAndroidBootLifecycle } from './shell/useAndroidBootLifecycle';
 import { useLynxHostBridge } from './shell/useLynxHostBridge';
+import {
+  clearAppUpdateNotice,
+  installAppUpdateBridge,
+  useAppUpdateNotice,
+} from './update/appUpdateNotice';
 import { isWinterSnowSeason } from './winter/winterSeason';
 
+installAppUpdateBridge();
+
+const AppUpdateOverlay = lazy(() => import('./update/AppUpdateOverlay'));
 const WinterSnowfallOverlay = lazy(() => import('./winter/WinterSnowfallOverlay'));
 
 export function App() {
@@ -175,6 +183,26 @@ export function App() {
   const shouldMountSnowfall =
     host.snowfallEnabled && shellState === 'ready' && inWinterSeason && !host.snowfallSuppressed;
 
+  const gameOpen = Boolean(
+    host.monopolyConfig ||
+      host.gunnyConfig ||
+      host.unoConfig ||
+      host.kittensConfig ||
+      host.bomberConfig ||
+      host.ludoConfig ||
+      host.baucuaConfig ||
+      host.skygardenConfig ||
+      host.boardConfig,
+  );
+  const updateNotice = useAppUpdateNotice();
+  const handleStartUpdate = useCallback(() => {
+    getAndroidBridge()?.startAppUpdate?.();
+  }, []);
+  const handleSnoozeUpdate = useCallback(() => {
+    getAndroidBridge()?.snoozeAppUpdate?.();
+    clearAppUpdateNotice();
+  }, []);
+
   return (
     <div
       className={
@@ -259,6 +287,21 @@ export function App() {
         onBoardScoreUpdated={host.handleBoardScoreUpdated}
         onCloseBoard={host.handleCloseBoard}
       />
+
+      {/* Never over a running game: the card waits for the player to come back to the lobby. */}
+      {updateNotice && shellState === 'ready' && !gameOpen && (
+        <Suspense fallback={null}>
+          <AppUpdateOverlay
+            notice={updateNotice}
+            locale="vi"
+            theme={host.activeTheme}
+            safeAreaBottom={host.safeAreaInsets.safeAreaBottom}
+            onUpdate={handleStartUpdate}
+            onLater={handleSnoozeUpdate}
+            onClose={clearAppUpdateNotice}
+          />
+        </Suspense>
+      )}
 
       <NewYearCelebrationOverlay
         ready={shellState === 'ready'}

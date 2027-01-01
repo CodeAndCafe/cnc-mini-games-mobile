@@ -73,6 +73,14 @@ class SecurePrefsVault(context: Context) {
         uiPrefs.edit().putString(KEY_LOCALE, normalizeLocale(value)).apply()
     }
 
+    fun wasNotificationPermissionAsked(): Boolean = synchronized(vaultLock) {
+        uiPrefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
+    }
+
+    fun markNotificationPermissionAsked() = synchronized(vaultLock) {
+        uiPrefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, true).apply()
+    }
+
     fun getLastKeyboardHeightDp(): Int = synchronized(vaultLock) {
         val stored = uiPrefs.getInt(KEY_LAST_KEYBOARD_HEIGHT_DP, 0)
         if (stored in MIN_PERSISTED_KEYBOARD_HEIGHT_DP..MAX_PERSISTED_KEYBOARD_HEIGHT_DP) stored else 0
@@ -393,6 +401,7 @@ class SecurePrefsVault(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_THEME_PRESET = "themePreset"
         const val KEY_LOCALE = "locale"
+        const val KEY_NOTIFICATION_PERMISSION_ASKED = "notificationPermissionAsked"
         const val KEY_LAST_KEYBOARD_HEIGHT_DP = "last_keyboard_height_dp"
         const val KEY_MOBILE_KEYBOARD_HEIGHT_DP = "cnc_mobile_keyboard_height_dp"
 

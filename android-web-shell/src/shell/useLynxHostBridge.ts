@@ -345,6 +345,8 @@ export function useLynxHostBridge<TProps extends LynxHostBridgeBaseProps>(
           }
           onAppReady?.(data, lynxViewRef.current);
           return { ok: true };
+        case 'app.checkUpdate':
+          return { started: Boolean(bridge?.checkAppUpdate?.()) };
         case 'minigame.openMonopoly':
         case 'minigame.closeMonopoly':
         case 'minigame.openGunny':
